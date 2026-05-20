@@ -15,5 +15,6 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     css: false,
     include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
+    passWithNoTests: true,
   },
 });
