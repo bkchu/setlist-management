@@ -58,7 +58,12 @@ describe('computeRowReadiness', () => {
 import { buildAppearanceIndex } from './setlist-readiness';
 import type { Setlist } from '@/types/setlist';
 
-function makeSetlist(overrides: Partial<Setlist> & Pick<Setlist, 'id' | 'date'>): Setlist {
+type SetlistFixtureOverrides = Pick<Setlist, 'id' | 'date'> &
+  Partial<Omit<Setlist, 'id' | 'date' | 'songs'>> & {
+    songs?: readonly unknown[];
+  };
+
+function makeSetlist(overrides: SetlistFixtureOverrides): Setlist {
   return {
     name: 'Test',
     description: '',
