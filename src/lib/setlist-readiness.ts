@@ -99,3 +99,28 @@ export function computeRowMemo(
 
   return { kind: 'neutral', text: `Last ${dateLabel}, in ${lastKey}` };
 }
+
+const HISTORICAL_THRESHOLD = 3;
+
+export function applyAllNewSuppression(
+  memos: readonly RowMemo[],
+  historicalSetlistCount: number
+): readonly RowMemo[] {
+  if (historicalSetlistCount >= HISTORICAL_THRESHOLD) {
+    return memos;
+  }
+
+  if (memos.length === 0) {
+    return memos;
+  }
+
+  const allAreNewSong = memos.every(
+    (memo) => memo.kind === 'headsup' && memo.variant === 'new-song'
+  );
+
+  if (!allAreNewSong) {
+    return memos;
+  }
+
+  return memos.map(() => ({ kind: 'none' as const }));
+}

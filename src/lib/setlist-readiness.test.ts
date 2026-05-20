@@ -154,7 +154,7 @@ describe('formatMemoDate', () => {
 });
 
 import { computeRowMemo } from './setlist-readiness';
-import type { SetlistAppearance } from '@/types/setlist-readiness';
+import type { SetlistAppearance, RowMemo } from '@/types/setlist-readiness';
 
 describe('computeRowMemo', () => {
   const now = new Date('2026-05-20');
@@ -203,5 +203,41 @@ describe('computeRowMemo', () => {
       expect(memo.text).toContain('May 10');
       expect(memo.text).toContain('A');
     }
+  });
+});
+
+import { applyAllNewSuppression } from './setlist-readiness';
+
+describe('applyAllNewSuppression', () => {
+  const newSong: RowMemo = { kind: 'headsup', variant: 'new-song', text: 'New for the team' };
+  const keyChanged: RowMemo = { kind: 'headsup', variant: 'key-changed', text: 'Last Apr 12, in G → now E' };
+  const neutral: RowMemo = { kind: 'neutral', text: 'Last Apr 12, in E' };
+
+  it('suppresses every new-song memo when historicalCount < 3 and all memos are new-song', () => {
+    const memos = [newSong, newSong, newSong];
+    const result = applyAllNewSuppression(memos, 0);
+    expect(result.every((memo) => memo.kind === 'none')).toBe(true);
+  });
+
+  it('does not suppress when historicalCount >= 3 even if all memos are new-song', () => {
+    const memos = [newSong, newSong];
+    const result = applyAllNewSuppression(memos, 3);
+    expect(result).toEqual(memos);
+  });
+
+  it('does not suppress when memos include non-new-song variants', () => {
+    const memos = [newSong, keyChanged];
+    const result = applyAllNewSuppression(memos, 0);
+    expect(result).toEqual(memos);
+  });
+
+  it('does not suppress when memos include neutral variants', () => {
+    const memos = [newSong, neutral];
+    const result = applyAllNewSuppression(memos, 0);
+    expect(result).toEqual(memos);
+  });
+
+  it('handles empty memos array', () => {
+    expect(applyAllNewSuppression([], 0)).toEqual([]);
   });
 });
