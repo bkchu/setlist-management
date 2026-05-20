@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { SetlistSong, Setlist, Song } from "@/types";
 import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
-  PlusIcon,
   GripVertical,
   Pencil as EditIcon,
 } from "lucide-react";
@@ -584,11 +583,6 @@ export function SetlistPage() {
           <div className="pb-6 border-b border-hairline">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h1 className="text-headline text-fg">{setlist.name}</h1>
-              <span aria-hidden className="text-fg-dim">·</span>
-              <span className="text-mono text-fg-muted">
-                {setlist.songs.length}{" "}
-                {setlist.songs.length === 1 ? "song" : "songs"}
-              </span>
             </div>
             {readiness.summary.countdown ? (
               <p className="mt-1 font-mono text-label text-fg-muted">
@@ -597,25 +591,14 @@ export function SetlistPage() {
             ) : null}
           </div>
 
-          {/* Toolbar */}
-          <div className="flex items-center justify-between gap-2 py-4">
-            <div className="text-label text-fg-dim uppercase tracking-wide">
-              Songs
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button onClick={handleShowAddModal} aria-label="Add song">
-                <PlusIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                <span className="hidden sm:inline">Add song</span>
-              </Button>
-            </div>
-          </div>
-
           <SetlistStatusStrip
             summary={readiness.summary}
             onOpenRehearsal={handleOpenRehearsal}
             rehearsalDisabled={rehearsalDisabled}
+            onAddSong={handleShowAddModal}
           />
 
+          <div className="mt-3">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -644,6 +627,7 @@ export function SetlistPage() {
               ) : null}
             </DragOverlay>
           </DndContext>
+          </div>
         </div>
       </main>
 

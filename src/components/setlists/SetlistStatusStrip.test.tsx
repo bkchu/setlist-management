@@ -65,4 +65,41 @@ describe('SetlistStatusStrip', () => {
     await userEvent.click(screen.getByRole('button', { name: /open rehearsal/i }));
     expect(onOpen).toHaveBeenCalled();
   });
+
+  it('renders Add song button when onAddSong is provided', () => {
+    render(
+      <SetlistStatusStrip
+        summary={{ songCount: 4, needsAttention: 0, countdown: null }}
+        onOpenRehearsal={vi.fn()}
+        rehearsalDisabled={false}
+        onAddSong={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: /add song/i })).toBeInTheDocument();
+  });
+
+  it('invokes onAddSong when Add song button is clicked', async () => {
+    const onAddSong = vi.fn();
+    render(
+      <SetlistStatusStrip
+        summary={{ songCount: 4, needsAttention: 0, countdown: null }}
+        onOpenRehearsal={vi.fn()}
+        rehearsalDisabled={false}
+        onAddSong={onAddSong}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: /add song/i }));
+    expect(onAddSong).toHaveBeenCalled();
+  });
+
+  it('omits Add song button when onAddSong is not provided', () => {
+    render(
+      <SetlistStatusStrip
+        summary={{ songCount: 4, needsAttention: 0, countdown: null }}
+        onOpenRehearsal={vi.fn()}
+        rehearsalDisabled={false}
+      />
+    );
+    expect(screen.queryByRole('button', { name: /add song/i })).not.toBeInTheDocument();
+  });
 });

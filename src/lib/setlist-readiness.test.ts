@@ -177,7 +177,7 @@ describe('computeRowMemo', () => {
     expect(memo).toEqual({
       kind: 'headsup',
       variant: 'key-changed',
-      text: 'Last Apr 12, in G → now E',
+      text: 'Apr 12 · G → E',
     });
   });
 
@@ -186,7 +186,7 @@ describe('computeRowMemo', () => {
       { setlistId: 's1', date: new Date('2026-04-12'), key: 'E' },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
-    expect(memo).toEqual({ kind: 'neutral', text: 'Last Apr 12, in E' });
+    expect(memo).toEqual({ kind: 'neutral', text: 'Apr 12 · E' });
   });
 
   it('returns neutral memo without key when past appearance had no key', () => {
@@ -194,7 +194,7 @@ describe('computeRowMemo', () => {
       { setlistId: 's1', date: new Date('2026-04-12'), key: null },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
-    expect(memo).toEqual({ kind: 'neutral', text: 'Last Apr 12' });
+    expect(memo).toEqual({ kind: 'neutral', text: 'Apr 12' });
   });
 
   it('uses the most recent appearance when multiple exist', () => {
@@ -215,8 +215,8 @@ import { applyAllNewSuppression } from './setlist-readiness';
 
 describe('applyAllNewSuppression', () => {
   const newSong: RowMemo = { kind: 'headsup', variant: 'new-song', text: 'New for the team' };
-  const keyChanged: RowMemo = { kind: 'headsup', variant: 'key-changed', text: 'Last Apr 12, in G → now E' };
-  const neutral: RowMemo = { kind: 'neutral', text: 'Last Apr 12, in E' };
+  const keyChanged: RowMemo = { kind: 'headsup', variant: 'key-changed', text: 'Apr 12 · G → E' };
+  const neutral: RowMemo = { kind: 'neutral', text: 'Apr 12 · E' };
 
   it('suppresses every new-song memo when historicalCount < 3 and all memos are new-song', () => {
     const memos = [newSong, newSong, newSong];

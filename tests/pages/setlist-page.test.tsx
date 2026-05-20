@@ -259,8 +259,8 @@ describe('SetlistPage Phase A', () => {
 
   it('renders heads-up memo for key change and for new-song', async () => {
     renderWithProviders();
-    // Great Are You Lord was played in G → "in G" appears in the memo
-    expect(await screen.findByText(/in G/)).toBeInTheDocument();
+    // Great Are You Lord was played in G, now E → "G → E" appears in the memo
+    expect(await screen.findByText(/G → E/)).toBeInTheDocument();
     // Make Me a Bethany has no past appearance → "New for the team"
     expect(screen.getByText(/New for the team/)).toBeInTheDocument();
   });

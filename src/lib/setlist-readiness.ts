@@ -89,15 +89,15 @@ export function computeRowMemo(
     return {
       kind: 'headsup',
       variant: 'key-changed',
-      text: `Last ${dateLabel}, in ${lastKey} → now ${currentKey}`,
+      text: `${dateLabel} · ${lastKey} → ${currentKey}`,
     };
   }
 
   if (!lastKey) {
-    return { kind: 'neutral', text: `Last ${dateLabel}` };
+    return { kind: 'neutral', text: `${dateLabel}` };
   }
 
-  return { kind: 'neutral', text: `Last ${dateLabel}, in ${lastKey}` };
+  return { kind: 'neutral', text: `${dateLabel} · ${lastKey}` };
 }
 
 const HISTORICAL_THRESHOLD = 3;
