@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="The Sunday Setlist">
+  <rect width="100" height="100" rx="22" ry="22" fill="oklch(92% 0.008 60)"/>
+  <text x="50" y="50" dy=".35em" text-anchor="middle"
+        font-family="Geist, 'Geist Sans', ui-sans-serif, system-ui, -apple-system, sans-serif"
+        font-weight="700" font-size="72" fill="oklch(14% 0.008 60)">s</text>
+</svg>
