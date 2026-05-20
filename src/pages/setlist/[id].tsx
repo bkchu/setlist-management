@@ -3,13 +3,13 @@ import { useGetSetlist } from "@/api/setlists/get";
 import { useUpdateSetlist } from "@/api/setlists/put";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
+import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { SetlistSong, Setlist, Song } from "@/types";
+import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
-  FilesIcon,
   PlusIcon,
   GripVertical,
-  Loader2,
   Pencil as EditIcon,
 } from "lucide-react";
 import { useEffect, useState, useMemo, useCallback } from "react";
@@ -17,6 +17,7 @@ import React from "react";
 import { AddSongDialog } from "@/components/setlists/AddSongDialog";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
+import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
 import { getAllKeyedFiles } from "@/types";
 import { FileViewer } from "@/components/setlists/FileViewer";
 import { Header } from "@/components/layout/header";
@@ -24,13 +25,12 @@ import { OneTouchSongs } from "@/components/setlists/one-touch-songs";
 import { SetlistForm } from "@/components/setlists/setlist-form";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import {} from "@/components/ui/dialog";
 import {
@@ -52,7 +52,24 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 
-// Optimized drag preview component using the SetlistSongRow
+function renderCountdown(label: CountdownLabel): string {
+  switch (label.kind) {
+    case 'today': {
+      return 'Today';
+    }
+    case 'tomorrow': {
+      return 'Tomorrow';
+    }
+    case 'future': {
+      return `${label.dayName} in ${label.days} days`;
+    }
+    case 'past': {
+      return `${label.days} days ago`;
+    }
+  }
+}
+
+// Drag preview during reorder. Hairline border + ambient-modal shadow.
 const DragPreview = React.memo(function DragPreview({
   songId,
   setlist,
@@ -60,35 +77,34 @@ const DragPreview = React.memo(function DragPreview({
   songId: string;
   setlist: Setlist;
 }) {
-  const song = setlist.songs.find((s) => s.id === songId);
-  const songIndex = setlist.songs.findIndex((s) => s.id === songId);
+  const song = setlist.songs.find((setlistSong) => setlistSong.id === songId);
+  const songIndex = setlist.songs.findIndex(
+    (setlistSong) => setlistSong.id === songId
+  );
 
-  if (!song) return null;
+  if (!song) {
+    return null;
+  }
 
   return (
-    <div
-      className="flex items-center gap-3 rounded-md border p-3 bg-background shadow-2xl opacity-95 cursor-grabbing z-50"
-      style={{
-        transform: "rotate(5deg)",
-        boxShadow:
-          "0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05)",
-      }}
-    >
-      <GripVertical className="h-5 w-5 text-muted-foreground" />
-      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground aspect-square">
+    <div className="flex items-center gap-3 rounded-md border border-hairline bg-surface-overlay px-3 py-2.5 shadow-ambient-modal cursor-grabbing z-50">
+      <GripVertical className="h-3.5 w-3.5 text-fg-muted" strokeWidth={1.75} />
+      <span className="text-mono text-fg-dim w-5 text-right">
         {songIndex + 1}
+      </span>
+      <div className="min-w-0">
+        <p className="text-title text-fg truncate">{song.song.title}</p>
+        {song.song.artist ? (
+          <p className="text-label text-fg-muted truncate">
+            {song.song.artist}
+          </p>
+        ) : null}
       </div>
-      <div className="space-y-1">
-        <p className="text-sm font-medium">{song.song.title}</p>
-        {song.song.artist && (
-          <p className="text-xs text-muted-foreground">{song.song.artist}</p>
-        )}
-        <p className="text-xs text-muted-foreground">
-          {song.key && `Key: ${song.key}`}
-          {song.key && song.notes && " • "}
-          {song.notes}
-        </p>
-      </div>
+      {song.key ? (
+        <span className="ml-2 inline-flex items-center rounded-sm border border-hairline px-1.5 py-0.5 font-mono text-label text-fg">
+          {song.key}
+        </span>
+      ) : null}
     </div>
   );
 });
@@ -185,7 +201,6 @@ export default function SetlistPage() {
 
   const {
     flattenedSlides,
-    isLoading: isFileSlidesLoading,
     setNumPages,
   } = useFileSlides({
     songs,
@@ -432,10 +447,6 @@ export default function SetlistPage() {
     setIsEditingMetadata(true);
   }, []);
 
-  const handleShowCarouselButton = useCallback(() => {
-    setShowCarousel(true);
-  }, []);
-
   // Memoize arrays passed as props to prevent unnecessary re-renders
   const sortableItems = useMemo(
     () => [...(setlist?.songs.map((song) => song.id) ?? []), "end-drop-zone"],
@@ -452,12 +463,6 @@ export default function SetlistPage() {
         : []),
     ],
     [setlist]
-  );
-
-  // Memoize flattenedSlides length check to prevent flicker
-  const hasSlides = useMemo(
-    () => flattenedSlides.length > 0,
-    [flattenedSlides.length]
   );
 
   // Compute file availability per setlist song for the selected key
@@ -487,58 +492,45 @@ export default function SetlistPage() {
     return availability;
   }, [setlist, songs]);
 
-  // Calculate file status for contextual messaging
-  const fileStatus = useMemo(() => {
-    if (!setlist || setlist.songs.length === 0) {
-      return { hasFiles: false, message: "" };
-    }
+  const emptySetlist = useMemo<Setlist>(
+    () => ({ id: '', name: '', date: new Date().toISOString(), songs: [], createdAt: '', updatedAt: '' }),
+    []
+  );
+  const readiness = useSetlistReadiness(setlist ?? emptySetlist);
 
-    const songsWithFiles = setlist.songs.filter((setlistSong) => {
-      const song = songs.find((s) => s.id === setlistSong.songId);
-      if (!song) return false;
+  const rehearsalDisabled = Array.from(readiness.rowsBySetlistSongId.values()).every(
+    (row) => row.readiness.kind !== 'ready'
+  );
 
-      // Check if song has files (legacy or keyed)
-      const hasLegacyFiles = (song.files?.length ?? 0) > 0;
-      const hasKeyedFiles =
-        song.keyedFiles && Object.keys(song.keyedFiles).length > 0;
+  const handleOpenRehearsal = useCallback(() => {
+    setShowCarousel(true);
+  }, []);
 
-      return hasLegacyFiles || hasKeyedFiles;
-    });
+  const handleResolveBlocker = useCallback(
+    (setlistSongId: string, _target: 'pick-key' | 'add-chart') => {
+      const found = setlist?.songs.find((s) => s.id === setlistSongId) ?? null;
+      setEditingSong(found);
+    },
+    [setlist]
+  );
 
-    if (songsWithFiles.length === 0) {
-      return {
-        hasFiles: false,
-        message: "Add files to songs to view them here",
-      };
-    }
-
-    const songsWithKeys = setlist.songs.filter((setlistSong) => {
-      return setlistSong.key && setlistSong.key.trim() !== "";
-    });
-
-    if (songsWithKeys.length === 0 && songsWithFiles.length > 0) {
-      return {
-        hasFiles: false,
-        message: "Select keys for songs to view files",
-      };
-    }
-
-    return { hasFiles: true, message: "" };
-  }, [setlist, songs]);
-
-  // Show loading state only if we truly don't have data yet
-  // Prioritize showing cached data over loading state to prevent flicker on remount
-  // isLoading can flicker on remount even with cached data, so check data first
+  // Show loading only if no cached data
   if (!setlist && isLoading) {
     return (
       <div className="flex flex-col">
-        <Header title="Loading..." />
-        <div className="flex-1 flex items-center justify-center p-8">
-          <div className="flex flex-col items-center gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Loading setlist...</p>
+        <Header title="Setlist" />
+        <main className="flex-1 bg-surface-base">
+          <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+            <Skeleton className="h-3 w-32 mb-6" />
+            <Skeleton className="h-6 w-64 mb-2" />
+            <Skeleton className="h-4 w-40 mb-8" />
+            <Skeleton className="h-px w-full mb-4" />
+            <Skeleton className="h-12 w-full mb-1" />
+            <Skeleton className="h-12 w-full mb-1" />
+            <Skeleton className="h-12 w-full mb-1" />
+            <Skeleton className="h-12 w-full" />
           </div>
-        </div>
+        </main>
       </div>
     );
   }
@@ -549,16 +541,41 @@ export default function SetlistPage() {
 
   return (
     <div className="flex flex-col">
-      <Header title={setlist.name} />
+      <Header
+        title={
+          setlist.date
+            ? format(new Date(setlist.date), "EEEE, MMMM d")
+            : "Setlist"
+        }
+        subtitle={
+          readiness.summary.countdown
+            ? renderCountdown(readiness.summary.countdown)
+            : undefined
+        }
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleShowEditMetadata}
+              aria-label="Edit setlist"
+            >
+              <EditIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Edit setlist</TooltipContent>
+        </Tooltip>
+      </Header>
 
-      {showCarousel && (
+      {showCarousel ? (
         <FileViewer
           isOpen={showCarousel}
           onOpenChange={handleShowCarousel}
           slides={flattenedSlides}
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
         />
-      )}
+      ) : null}
 
       <AddSongDialog
         isOpen={showAddSongModal}
@@ -582,117 +599,73 @@ export default function SetlistPage() {
         onSubmit={handleEditSetlist}
       />
 
-      <div className="flex-1 space-y-8 overflow-auto bg-background/90 p-4 md:p-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <Breadcrumb items={breadcrumbItems} />
-        </div>
+      <main className="flex-1 bg-surface-base">
+        <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+          <div className="mb-6">
+            <Breadcrumb items={breadcrumbItems} />
+          </div>
 
-        {/* Minimal setlist summary */}
-        <div className="flex items-start justify-between gap-4 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-xl">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold tracking-tight truncate">
-              {setlist.name}
-            </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              {setlist.date && (
-                <span>{format(new Date(setlist.date), "MMM d, yyyy")}</span>
-              )}
-              <span>
-                {setlist.songs.length}{" "}
-                {setlist.songs.length === 1 ? "song" : "songs"}
-              </span>
+          {/* Doc-style headline (date already in header subtitle) */}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-6 border-b border-hairline">
+            <h1 className="text-headline text-fg">{setlist.name}</h1>
+            <span aria-hidden className="text-fg-dim">·</span>
+            <span className="text-mono text-fg-muted">
+              {setlist.songs.length}{" "}
+              {setlist.songs.length === 1 ? "song" : "songs"}
+            </span>
+          </div>
+
+          {/* Toolbar */}
+          <div className="flex items-center justify-between gap-2 py-4">
+            <div className="text-label text-fg-dim uppercase tracking-wide">
+              Songs
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button onClick={handleShowAddModal} aria-label="Add song">
+                <PlusIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span className="hidden sm:inline">Add song</span>
+              </Button>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleShowEditMetadata}
-            className="h-8 w-8 shrink-0"
+
+          <SetlistStatusStrip
+            summary={readiness.summary}
+            onOpenRehearsal={handleOpenRehearsal}
+            rehearsalDisabled={rehearsalDisabled}
+          />
+
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+            onDragStart={handleDragStart}
+            onDragCancel={handleDragCancel}
           >
-            <EditIcon className="h-4 w-4" />
-            <span className="sr-only">Edit setlist</span>
-          </Button>
+            <SortableContext
+              items={sortableItems}
+              strategy={verticalListSortingStrategy}
+            >
+              <SetlistSongList
+                songs={setlist.songs}
+                onReorder={handleReorderSong}
+                onEdit={setEditingSong}
+                onRemove={handleRemoveSong}
+                onAdd={handleShowAddModal}
+                fileAvailabilityBySongId={fileAvailabilityBySongId}
+                rowsBySetlistSongId={readiness.rowsBySetlistSongId}
+                onResolveBlocker={handleResolveBlocker}
+              />
+            </SortableContext>
+
+            <DragOverlay>
+              {activeId ? (
+                <DragPreview songId={activeId} setlist={setlist} />
+              ) : null}
+            </DragOverlay>
+          </DndContext>
         </div>
+      </main>
 
-        <Card className="!mt-4 border border-white/10 bg-card/80 shadow-glass">
-          <CardContent className="p-4">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <h2 className="text-lg font-semibold">Songs</h2>
-
-                <div className="flex items-center gap-2">
-                  {setlist.songs.length > 0 && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          onClick={
-                            hasSlides && !isFileSlidesLoading
-                              ? handleShowCarouselButton
-                              : undefined
-                          }
-                          className={cn(
-                            "gap-2",
-                            (!hasSlides || isFileSlidesLoading) &&
-                              "opacity-50 cursor-not-allowed"
-                          )}
-                          aria-disabled={!hasSlides || isFileSlidesLoading}
-                        >
-                          <FilesIcon className="h-4 w-4" />
-                          View Files
-                        </Button>
-                      </TooltipTrigger>
-                      {(!hasSlides || isFileSlidesLoading) && (
-                        <TooltipContent side="top" align="end">
-                          <p>
-                            {isFileSlidesLoading
-                              ? "Loading files..."
-                              : fileStatus.message || "No files available"}
-                          </p>
-                        </TooltipContent>
-                      )}
-                    </Tooltip>
-                  )}
-                  <Button variant="secondary" onClick={handleShowAddModal}>
-                    <PlusIcon className="mr-2 h-4 w-4" />
-                    Add Song
-                  </Button>
-                </div>
-              </div>
-
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={handleDragEnd}
-                onDragStart={handleDragStart}
-                onDragCancel={handleDragCancel}
-              >
-                <SortableContext
-                  items={sortableItems}
-                  strategy={verticalListSortingStrategy}
-                >
-                  <SetlistSongList
-                    songs={setlist.songs}
-                    onReorder={handleReorderSong}
-                    onEdit={setEditingSong}
-                    onRemove={handleRemoveSong}
-                    onAdd={handleShowAddModal}
-                    fileAvailabilityBySongId={fileAvailabilityBySongId}
-                  />
-                </SortableContext>
-
-                <DragOverlay>
-                  {activeId ? (
-                    <DragPreview songId={activeId} setlist={setlist} />
-                  ) : null}
-                </DragOverlay>
-              </DndContext>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Floating OneTouchSongs Button */}
       <OneTouchSongs onSaveNotes={handleSaveNotesInViewer} asFloatingButton />
     </div>
   );
