@@ -76,7 +76,6 @@ interface SetlistSongRowProps {
   onRemove: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
   isOverlay?: boolean;
-  hasFileForSelectedKeyOverride?: boolean;
   rowState: RowState;
 }
 
@@ -357,7 +356,6 @@ interface SetlistSongListProps {
   onEdit: (song: SetlistSong) => void;
   onRemove: (songId: string) => void;
   onAdd?: () => void;
-  fileAvailabilityBySongId?: Record<string, boolean>;
   rowsBySetlistSongId?: ReadonlyMap<string, RowState>;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
 }
@@ -368,7 +366,6 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onEdit,
   onRemove,
   onAdd,
-  fileAvailabilityBySongId,
   rowsBySetlistSongId = new Map(),
   onResolveBlocker = () => {},
 }: SetlistSongListProps) {
@@ -408,7 +405,6 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onEdit={onEdit}
               onRemove={onRemove}
               onResolveBlocker={onResolveBlocker}
-              hasFileForSelectedKeyOverride={fileAvailabilityBySongId?.[song.id]}
               rowState={rowState}
             />
           );

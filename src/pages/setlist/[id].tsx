@@ -18,7 +18,6 @@ import { AddSongDialog } from "@/components/setlists/AddSongDialog";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
 import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
-import { getAllKeyedFiles } from "@/types";
 import { FileViewer } from "@/components/setlists/FileViewer";
 import { Header } from "@/components/layout/header";
 import { OneTouchSongs } from "@/components/setlists/one-touch-songs";
@@ -465,33 +464,6 @@ export function SetlistPage() {
     [setlist]
   );
 
-  // Compute file availability per setlist song for the selected key
-  const fileAvailabilityBySongId = useMemo(() => {
-    const availability: Record<string, boolean> = {};
-    if (!setlist) return availability;
-    for (const setlistSong of setlist.songs) {
-      const details = songs.find((s) => s.id === setlistSong.songId);
-      if (!details) {
-        availability[setlistSong.id] = false;
-        continue;
-      }
-      const selectedKey = (setlistSong.key ?? "").trim();
-      if (!selectedKey) {
-        availability[setlistSong.id] = false;
-        continue;
-      }
-      const keyed = (getAllKeyedFiles(details) ?? {}) as Record<
-        string,
-        unknown[] | undefined
-      >;
-      const count = Array.isArray(keyed[selectedKey])
-        ? (keyed[selectedKey] as unknown[]).length
-        : 0;
-      availability[setlistSong.id] = count > 0;
-    }
-    return availability;
-  }, [setlist, songs]);
-
   const emptySetlist = useMemo<Setlist>(
     () => ({ id: '', name: '', date: new Date().toISOString(), songs: [], createdAt: '', updatedAt: '' }),
     []
@@ -507,8 +479,16 @@ export function SetlistPage() {
   }, []);
 
   const handleResolveBlocker = useCallback(
-    (setlistSongId: string, _target: 'pick-key' | 'add-chart') => {
+    (setlistSongId: string, target: 'pick-key' | 'add-chart') => {
       const found = setlist?.songs.find((s) => s.id === setlistSongId) ?? null;
+
+      if (!found) {
+        return;
+      }
+
+      // `target` reserved for a future dialog anchor; opening the dialog at the
+      // song is sufficient for Phase A.
+      void target;
       setEditingSong(found);
     },
     [setlist]
@@ -546,11 +526,6 @@ export function SetlistPage() {
           setlist.date
             ? format(new Date(setlist.date), "EEEE, MMMM d")
             : "Setlist"
-        }
-        subtitle={
-          readiness.summary.countdown
-            ? renderCountdown(readiness.summary.countdown)
-            : undefined
         }
       >
         <Tooltip>
@@ -605,14 +580,21 @@ export function SetlistPage() {
             <Breadcrumb items={breadcrumbItems} />
           </div>
 
-          {/* Doc-style headline (date already in header subtitle) */}
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-6 border-b border-hairline">
-            <h1 className="text-headline text-fg">{setlist.name}</h1>
-            <span aria-hidden className="text-fg-dim">·</span>
-            <span className="text-mono text-fg-muted">
-              {setlist.songs.length}{" "}
-              {setlist.songs.length === 1 ? "song" : "songs"}
-            </span>
+          {/* Doc-style headline */}
+          <div className="pb-6 border-b border-hairline">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="text-headline text-fg">{setlist.name}</h1>
+              <span aria-hidden className="text-fg-dim">·</span>
+              <span className="text-mono text-fg-muted">
+                {setlist.songs.length}{" "}
+                {setlist.songs.length === 1 ? "song" : "songs"}
+              </span>
+            </div>
+            {readiness.summary.countdown ? (
+              <p className="mt-1 font-mono text-label text-fg-muted">
+                {renderCountdown(readiness.summary.countdown)}
+              </p>
+            ) : null}
           </div>
 
           {/* Toolbar */}
@@ -651,7 +633,6 @@ export function SetlistPage() {
                 onEdit={setEditingSong}
                 onRemove={handleRemoveSong}
                 onAdd={handleShowAddModal}
-                fileAvailabilityBySongId={fileAvailabilityBySongId}
                 rowsBySetlistSongId={readiness.rowsBySetlistSongId}
                 onResolveBlocker={handleResolveBlocker}
               />

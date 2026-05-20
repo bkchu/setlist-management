@@ -34,7 +34,7 @@ export function SetlistStatusStrip({
 
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
         onClick={onOpenRehearsal}
         disabled={rehearsalDisabled}
