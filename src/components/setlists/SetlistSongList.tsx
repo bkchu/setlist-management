@@ -4,11 +4,11 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   Edit as EditIcon,
-  Music2Icon,
   Trash2Icon,
   GripVertical,
   PlusIcon,
   Loader2Icon,
+  StickyNoteIcon,
 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -16,6 +16,19 @@ import { useDroppable } from "@dnd-kit/core";
 import React from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontal } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,27 +39,31 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
-import { StickyNoteIcon } from "lucide-react";
+import type { RowState } from "@/types/setlist-readiness";
+import { SetlistRowChip } from "./SetlistRowChip";
+import { SetlistRowMemo } from "./SetlistRowMemo";
 
-// Drop zone indicator component for the end of the list
+/**
+ * Setlist song list — the document layout. Hairline-separated rows,
+ * mono key chip, ghost row actions visible at hover.
+ */
+
 const EndDropZone = React.memo(function EndDropZone() {
-  const { setNodeRef, isOver } = useDroppable({
-    id: "end-drop-zone",
-  });
+  const { setNodeRef, isOver } = useDroppable({ id: "end-drop-zone" });
 
   return (
     <div
       ref={setNodeRef}
-      className={`relative h-4 transition-all duration-200 ${
-        isOver ? "h-8" : ""
-      }`}
-    >
-      {isOver && (
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full h-0.5 bg-primary rounded-full" />
-        </div>
+      className={cn(
+        "relative transition-all duration-fast ease-out-quart",
+        isOver ? "h-8" : "h-3"
       )}
+    >
+      {isOver ? (
+        <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-honey" />
+      ) : null}
     </div>
   );
 });
@@ -57,8 +74,10 @@ interface SetlistSongRowProps {
   onReorder: (songId: string, direction: "up" | "down") => void;
   onEdit: (song: SetlistSong) => void;
   onRemove: (songId: string) => void;
+  onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
   isOverlay?: boolean;
   hasFileForSelectedKeyOverride?: boolean;
+  rowState: RowState;
 }
 
 const SetlistSongRow = React.memo(function SetlistSongRow({
@@ -67,8 +86,9 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onReorder,
   onEdit,
   onRemove,
+  onResolveBlocker = () => {},
   isOverlay = false,
-  hasFileForSelectedKeyOverride,
+  rowState,
 }: SetlistSongRowProps) {
   const [showRemoveDialog, setShowRemoveDialog] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -88,23 +108,8 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
     transition,
   };
 
-  // Subtle indicators next to title
   const selectedKey = (song.key ?? "").trim();
   const hasKey = selectedKey !== "";
-  const keyedFiles = (song.song.keyedFiles ?? {}) as Record<
-    string,
-    unknown[] | undefined
-  >;
-  const fileCountForSelectedKey = hasKey
-    ? Array.isArray(keyedFiles[selectedKey])
-      ? (keyedFiles[selectedKey] as unknown[]).length
-      : 0
-    : 0;
-  const computedHasFileForSelectedKey = hasKey && fileCountForSelectedKey > 0;
-  const hasFileForSelectedKey =
-    typeof hasFileForSelectedKeyOverride === "boolean"
-      ? hasFileForSelectedKeyOverride
-      : computedHasFileForSelectedKey;
 
   const handleConfirmRemove = async () => {
     setIsRemoving(true);
@@ -116,33 +121,24 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
     }
   };
 
-  // Don't render drag handles and actions for overlay
   if (isOverlay) {
     return (
-      <div className="flex items-center gap-3 rounded-md border p-3 bg-background shadow-xl opacity-95 cursor-grabbing">
-        <GripVertical className="h-5 w-5 text-muted-foreground" />
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground aspect-square">
-          {index + 1}
+      <div className="flex items-center gap-3 rounded-md border border-hairline bg-surface-overlay p-3 shadow-ambient-modal cursor-grabbing">
+        <GripVertical className="h-4 w-4 text-fg-muted" strokeWidth={1.75} />
+        <span className="text-mono text-fg-dim w-5 text-right">{index + 1}</span>
+        <div className="min-w-0">
+          <p className="text-title text-fg truncate">{song.song.title}</p>
+          {song.song.artist ? (
+            <p className="text-label text-fg-muted truncate">
+              {song.song.artist}
+            </p>
+          ) : null}
         </div>
-        <div className="space-y-1">
-          <p className="text-sm font-medium">{song.song.title}</p>
-          {song.song.artist && (
-            <p className="text-xs text-muted-foreground">{song.song.artist}</p>
-          )}
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {song.key && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/15 text-primary border border-primary/30">
-                {song.key}
-              </span>
-            )}
-            {song.notes && (
-              <span className="flex items-center gap-1">
-                <StickyNoteIcon className="h-3 w-3" />
-                <span className="line-clamp-1">{song.notes}</span>
-              </span>
-            )}
-          </div>
-        </div>
+        {hasKey ? (
+          <span className="ml-auto inline-flex items-center rounded-sm border border-hairline px-1.5 py-0.5 font-mono text-label text-fg">
+            {selectedKey}
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -155,120 +151,182 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           ...style,
           touchAction: "manipulation",
         }}
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0 }}
         layout
-        transition={{
-          type: "spring",
-          stiffness: 500,
-          damping: 30,
-        }}
-        className={`relative flex flex-col md:flex-row md:items-center md:justify-between rounded-md border p-3 gap-3 ${
-          isDragging ? "opacity-50 shadow-lg" : ""
-        } ${isOver ? "ring-2 ring-primary/50 bg-primary/5" : ""}`}
-      >
-        {/* Drop indicator line at the top */}
-        {isOver && (
-          <div className="absolute -top-2 left-0 right-0 h-0.5 bg-primary rounded-full" />
+        transition={{ duration: 0.15, ease: [0.25, 1, 0.5, 1] }}
+        className={cn(
+          "group relative flex items-center gap-3 border-b border-hairline px-2 py-3",
+          "transition-colors duration-fast ease-out-quart",
+          "hover:bg-surface-elevated",
+          isDragging && "opacity-40",
+          isOver && "bg-surface-elevated"
         )}
+      >
+        {isOver ? (
+          <div className="absolute -top-px inset-x-0 h-px bg-honey" />
+        ) : null}
 
-        <div className="flex items-center gap-3 flex-1 min-w-0">
-          {/* Drag handle */}
-          <div
-            {...attributes}
-            {...listeners}
-            className="cursor-grab hover:text-foreground text-muted-foreground touch-manipulation p-1 -m-1 min-w-[32px] min-h-[32px] flex items-center justify-center"
-            style={{ touchAction: "none" }}
-          >
-            <GripVertical className="h-5 w-5" />
-          </div>
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground aspect-square shrink-0">
-            {index + 1}
-          </div>
-          <div className="space-y-0.5 flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">{song.song.title}</p>
-            {song.song.artist && (
-              <p className="text-xs text-muted-foreground truncate">
-                {song.song.artist}
-              </p>
-            )}
-            {song.notes && (
-              <div className="flex items-start gap-1.5 mt-1">
-                <StickyNoteIcon className="h-3 w-3 text-primary/60 shrink-0 mt-0.5" />
-                <p className="text-xs text-muted-foreground line-clamp-2">
-                  {song.notes}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+        {/* Drag handle */}
+        <button
+          type="button"
+          aria-label="Reorder"
+          {...attributes}
+          {...listeners}
+          className="cursor-grab active:cursor-grabbing text-fg-dim hover:text-fg-muted touch-manipulation -m-1 p-1 inline-flex items-center justify-center"
+          style={{ touchAction: "none" }}
+        >
+          <GripVertical className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </button>
+
+        {/* Position number (mono) */}
+        <span className="text-mono text-fg-dim w-6 text-right shrink-0">
+          {index + 1}
+        </span>
+
+        {/* Title + meta */}
+        <div className="min-w-0 flex-1 flex flex-col">
+          <div className="flex items-baseline gap-2 min-w-0">
             <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap border ${
-                hasKey
-                  ? "bg-primary/15 text-primary border-primary/30"
-                  : "bg-white/5 text-muted-foreground/60 border-white/10"
-              }`}
+              title={song.song.title}
+              className="min-w-0 block overflow-hidden text-ellipsis whitespace-nowrap text-title text-fg"
             >
-              {hasKey ? selectedKey : "no key"}
+              {song.song.title}
             </span>
-            {hasKey && !hasFileForSelectedKey && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400/90 border border-amber-500/30 text-[10px] font-medium whitespace-nowrap">
-                no slides
+            {song.song.artist ? (
+              <span className="text-label text-fg-muted truncate hidden sm:inline">
+                · {song.song.artist}
               </span>
-            )}
+            ) : null}
           </div>
+          <SetlistRowMemo memo={rowState.memo} />
+          {song.notes ? (
+            <div className="mt-1 flex items-start gap-1.5">
+              <StickyNoteIcon
+                className="h-3 w-3 text-fg-dim shrink-0 mt-0.5"
+                strokeWidth={1.75}
+              />
+              <p className="text-label text-fg-muted line-clamp-2">
+                {song.notes}
+              </p>
+            </div>
+          ) : null}
         </div>
-        <div className="flex items-center justify-between md:justify-end gap-1 md:gap-1 w-full md:w-auto">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onReorder(song.id, "up")}
-            disabled={index === 0}
-            className="h-8 flex-1 md:flex-none"
-          >
-            <span className="sr-only">Move up</span>
-            <ArrowUpIcon className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onReorder(song.id, "down")}
-            className="h-8 flex-1 md:flex-none"
-          >
-            <span className="sr-only">Move down</span>
-            <ArrowDownIcon className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onEdit(song)}
-            className="h-8 flex-1 md:flex-none"
-          >
-            <EditIcon className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 flex-1 md:flex-none text-destructive hover:text-destructive"
-            onClick={() => setShowRemoveDialog(true)}
-          >
-            <Trash2Icon className="h-3.5 w-3.5" />
-          </Button>
+
+        {/* Key chip — readiness-aware */}
+        <div className="flex items-center shrink-0">
+          <SetlistRowChip
+            state={rowState.readiness}
+            onResolveBlocker={(target) => onResolveBlocker(song.id, target)}
+          />
+        </div>
+
+        {/* Row actions. Mobile: single overflow menu. Desktop: inline icons,
+            hover-revealed. Drag handle on the left lets touch users reorder. */}
+        <div className="md:hidden shrink-0">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Song actions"
+              >
+                <MoreHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => onReorder(song.id, "up")}
+                disabled={index === 0}
+              >
+                <ArrowUpIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Move up
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onReorder(song.id, "down")}>
+                <ArrowDownIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Move down
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onEdit(song)}>
+                <EditIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Edit key &amp; notes
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-coral focus:text-coral data-[highlighted]:text-coral"
+                onSelect={() => setShowRemoveDialog(true)}
+              >
+                <Trash2Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Remove from setlist
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <div className="hidden md:flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-out-quart">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onReorder(song.id, "up")}
+                disabled={index === 0}
+              >
+                <ArrowUpIcon className="h-3 w-3" strokeWidth={1.75} />
+                <span className="sr-only">Move up</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Move up</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onReorder(song.id, "down")}
+              >
+                <ArrowDownIcon className="h-3 w-3" strokeWidth={1.75} />
+                <span className="sr-only">Move down</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Move down</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onEdit(song)}
+              >
+                <EditIcon className="h-3 w-3" strokeWidth={1.75} />
+                <span className="sr-only">Edit</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Edit key &amp; notes</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="destructive"
+                size="icon-sm"
+                onClick={() => setShowRemoveDialog(true)}
+              >
+                <Trash2Icon className="h-3 w-3" strokeWidth={1.75} />
+                <span className="sr-only">Remove</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Remove from setlist</TooltipContent>
+          </Tooltip>
         </div>
       </motion.div>
 
-      {/* Remove confirmation dialog */}
       <AlertDialog open={showRemoveDialog} onOpenChange={setShowRemoveDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Remove from setlist?</AlertDialogTitle>
             <AlertDialogDescription>
-              <span className="font-medium text-foreground">
-                {song.song.title}
-              </span>{" "}
-              will be removed from this setlist. The song will still be
-              available in your library.
+              <span className="text-fg">{song.song.title}</span> will be
+              removed from this setlist. The song stays in your library.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -276,12 +334,11 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
             <AlertDialogAction
               onClick={handleConfirmRemove}
               disabled={isRemoving}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isRemoving ? (
                 <>
-                  <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                  Removing...
+                  <Loader2Icon className="h-3 w-3 animate-spin" />
+                  Removing
                 </>
               ) : (
                 "Remove"
@@ -301,6 +358,8 @@ interface SetlistSongListProps {
   onRemove: (songId: string) => void;
   onAdd?: () => void;
   fileAvailabilityBySongId?: Record<string, boolean>;
+  rowsBySetlistSongId?: ReadonlyMap<string, RowState>;
+  onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
 }
 
 export const SetlistSongList = React.memo(function SetlistSongList({
@@ -310,44 +369,50 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onRemove,
   onAdd,
   fileAvailabilityBySongId,
+  rowsBySetlistSongId = new Map(),
+  onResolveBlocker = () => {},
 }: SetlistSongListProps) {
   if (songs.length === 0) {
     return (
-      <div className="rounded-md border border-dashed p-6 text-center">
-        <Music2Icon className="mx-auto h-8 w-8 text-muted-foreground" />
-        <h3 className="mt-2 text-sm font-medium">No songs added yet</h3>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Add songs to your setlist to get started
-        </p>
-        {onAdd && (
-          <Button
-            size="xl"
-            variant="secondary"
-            className="flex-1 min-h-12 mt-4"
-            onClick={onAdd}
-          >
-            <PlusIcon className="mr-2 h-4 w-4" />
-            Add Song
-          </Button>
-        )}
+      <div className="border-t border-hairline">
+        <div className="py-10 flex flex-col items-center gap-3">
+          <p className="text-body text-fg-muted text-center">
+            No songs yet. Add the first.
+          </p>
+          {onAdd ? (
+            <Button onClick={onAdd}>
+              <PlusIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Add song
+            </Button>
+          ) : null}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-1.5" style={{ touchAction: "pan-y" }}>
+    <div className="border-t border-hairline" style={{ touchAction: "pan-y" }}>
       <AnimatePresence>
-        {songs.map((song, index) => (
-          <SetlistSongRow
-            key={song.id}
-            song={song}
-            index={index}
-            onReorder={onReorder}
-            onEdit={onEdit}
-            onRemove={onRemove}
-            hasFileForSelectedKeyOverride={fileAvailabilityBySongId?.[song.id]}
-          />
-        ))}
+        {songs.map((song, index) => {
+          const rowState = rowsBySetlistSongId.get(song.id) ?? {
+            readiness: { kind: "no-key" as const },
+            memo: { kind: "none" as const },
+          };
+
+          return (
+            <SetlistSongRow
+              key={song.id}
+              song={song}
+              index={index}
+              onReorder={onReorder}
+              onEdit={onEdit}
+              onRemove={onRemove}
+              onResolveBlocker={onResolveBlocker}
+              hasFileForSelectedKeyOverride={fileAvailabilityBySongId?.[song.id]}
+              rowState={rowState}
+            />
+          );
+        })}
       </AnimatePresence>
       <EndDropZone />
     </div>
