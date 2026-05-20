@@ -109,7 +109,7 @@ const DragPreview = React.memo(function DragPreview({
   );
 });
 
-export default function SetlistPage() {
+export function SetlistPage() {
   const { id } = useParams<{ id: string }>();
   const { data: setlist, isLoading } = useGetSetlist({ setlistId: id });
   const updateSetlistMutation = useUpdateSetlist();

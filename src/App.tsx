@@ -21,13 +21,15 @@ import Songs from "@/pages/songs";
 import Setlists from "@/pages/setlists";
 import Settings from "@/pages/settings";
 import SongPage from "@/pages/song/[id]";
-import SetlistPage from "@/pages/setlist/[id]";
+import { SetlistPage } from "@/pages/setlist/[id]";
 import Onboarding from "@/pages/onboarding";
 import JoinOrganization from "@/pages/join-organization";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { CommandPalette } from "@/components/layout/command-palette";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { MotionConfig } from "framer-motion";
 import ResetPasswordPage from "@/pages/reset-password";
 // import { useUserOrganizations } from "@/api/organizations/get";
 
@@ -48,7 +50,9 @@ const queryClient = new QueryClient({
 // Lightweight loading components
 function LoadingScreen() {
   return (
-    <div className="flex h-screen items-center justify-center">Loading...</div>
+    <div className="flex h-screen items-center justify-center bg-surface-base text-fg-muted text-body">
+      Loading
+    </div>
   );
 }
 
@@ -158,12 +162,12 @@ function AppContent() {
 
   // Protected routes with persistent app shell
   return (
-    <div className="relative flex w-full min-h-dvh">
-      <div className="hidden md:block fixed left-0 top-0">
+    <div className="relative flex w-full min-h-dvh bg-surface-base text-fg">
+      <div className="hidden md:block fixed left-0 top-0 z-10">
         <Sidebar />
       </div>
-      <div className="flex-1 flex flex-col min-h-0 md:ml-40">
-        <div className="flex-1 overflow-auto pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 md:ml-60">
+        <div className="flex-1 overflow-auto pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/songs" element={<Songs />} />
@@ -175,10 +179,12 @@ function AppContent() {
           </Routes>
         </div>
       </div>
-      {/* Global Mobile Navigation */}
+      {/* Mobile bottom nav */}
       <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden pb-[env(safe-area-inset-bottom)]">
         <MobileNav />
       </div>
+      {/* App-wide command palette */}
+      <CommandPalette />
     </div>
   );
 }
@@ -186,6 +192,7 @@ function AppContent() {
 function App() {
   return (
     <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
+      <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
           <AuthProvider>
@@ -202,6 +209,7 @@ function App() {
         </TooltipProvider>
         <ReactQueryDevtools initialIsOpen={false} />
       </QueryClientProvider>
+      </MotionConfig>
     </ThemeProvider>
   );
 }
