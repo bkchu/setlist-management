@@ -152,3 +152,56 @@ describe('formatMemoDate', () => {
     expect(formatMemoDate(date, now)).toBe('Nov 30, 2025');
   });
 });
+
+import { computeRowMemo } from './setlist-readiness';
+import type { SetlistAppearance } from '@/types/setlist-readiness';
+
+describe('computeRowMemo', () => {
+  const now = new Date('2026-05-20');
+
+  it('returns new-song heads-up when there are no appearances', () => {
+    const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), [], now);
+    expect(memo).toEqual({ kind: 'headsup', variant: 'new-song', text: 'New for the team' });
+  });
+
+  it('returns key-changed heads-up when most recent appearance had a different key', () => {
+    const appearances: SetlistAppearance[] = [
+      { setlistId: 's1', date: new Date('2026-04-12'), key: 'G' },
+    ];
+    const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
+    expect(memo).toEqual({
+      kind: 'headsup',
+      variant: 'key-changed',
+      text: 'Last Apr 12, in G → now E',
+    });
+  });
+
+  it('returns neutral memo when most recent appearance had the same key', () => {
+    const appearances: SetlistAppearance[] = [
+      { setlistId: 's1', date: new Date('2026-04-12'), key: 'E' },
+    ];
+    const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
+    expect(memo).toEqual({ kind: 'neutral', text: 'Last Apr 12, in E' });
+  });
+
+  it('returns neutral memo without key when past appearance had no key', () => {
+    const appearances: SetlistAppearance[] = [
+      { setlistId: 's1', date: new Date('2026-04-12'), key: null },
+    ];
+    const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
+    expect(memo).toEqual({ kind: 'neutral', text: 'Last Apr 12' });
+  });
+
+  it('uses the most recent appearance when multiple exist', () => {
+    const appearances: SetlistAppearance[] = [
+      { setlistId: 'recent', date: new Date('2026-05-10'), key: 'A' },
+      { setlistId: 'old', date: new Date('2026-04-12'), key: 'G' },
+    ];
+    const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
+    expect(memo.kind).toBe('headsup');
+    if (memo.kind === 'headsup') {
+      expect(memo.text).toContain('May 10');
+      expect(memo.text).toContain('A');
+    }
+  });
+});

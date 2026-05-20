@@ -1,5 +1,5 @@
 import type { MusicalKey, SetlistSong } from '@/types/song';
-import type { RowReadiness, SetlistAppearance } from '@/types/setlist-readiness';
+import type { RowMemo, RowReadiness, SetlistAppearance } from '@/types/setlist-readiness';
 import type { Setlist } from '@/types/setlist';
 
 export function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
@@ -69,4 +69,33 @@ export function formatMemoDate(date: Date, now: Date): string {
   }
 
   return `${month} ${day}, ${year}`;
+}
+
+export function computeRowMemo(
+  setlistSong: SetlistSong,
+  appearances: readonly SetlistAppearance[],
+  now: Date
+): RowMemo {
+  if (appearances.length === 0) {
+    return { kind: 'headsup', variant: 'new-song', text: 'New for the team' };
+  }
+
+  const lastAppearance = appearances[0];
+  const lastKey = lastAppearance.key;
+  const currentKey = setlistSong.key;
+  const dateLabel = formatMemoDate(lastAppearance.date, now);
+
+  if (currentKey && lastKey && currentKey !== lastKey) {
+    return {
+      kind: 'headsup',
+      variant: 'key-changed',
+      text: `Last ${dateLabel}, in ${lastKey} → now ${currentKey}`,
+    };
+  }
+
+  if (!lastKey) {
+    return { kind: 'neutral', text: `Last ${dateLabel}` };
+  }
+
+  return { kind: 'neutral', text: `Last ${dateLabel}, in ${lastKey}` };
 }
