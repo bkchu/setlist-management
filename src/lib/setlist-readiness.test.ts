@@ -54,3 +54,85 @@ describe('computeRowReadiness', () => {
     expect(result).toEqual({ kind: 'ready', key: 'E' });
   });
 });
+
+import { buildAppearanceIndex } from './setlist-readiness';
+import type { Setlist } from '@/types/setlist';
+
+function makeSetlist(overrides: Partial<Setlist> & Pick<Setlist, 'id' | 'date'>): Setlist {
+  return {
+    name: 'Test',
+    description: '',
+    location: '',
+    createdAt: '',
+    updatedAt: '',
+    songs: [],
+    ...overrides,
+  } as Setlist;
+}
+
+describe('buildAppearanceIndex', () => {
+  const currentId = 'current';
+  const currentDate = new Date('2026-05-24');
+
+  it('excludes the current setlist by id', () => {
+    const setlists: Setlist[] = [
+      makeSetlist({
+        id: currentId,
+        date: '2026-05-24',
+        songs: [{ id: 'a', songId: 'song-1', order: 0, key: 'G', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+      }),
+    ];
+    const index = buildAppearanceIndex(setlists, currentId, currentDate);
+    expect(index.has('song-1')).toBe(false);
+  });
+
+  it('excludes setlists dated at or after the current setlist', () => {
+    const setlists: Setlist[] = [
+      makeSetlist({
+        id: 'future',
+        date: '2026-06-01',
+        songs: [{ id: 'a', songId: 'song-1', order: 0, key: 'G', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+      }),
+      makeSetlist({
+        id: 'same-day',
+        date: '2026-05-24',
+        songs: [{ id: 'b', songId: 'song-1', order: 0, key: 'A', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+      }),
+    ];
+    const index = buildAppearanceIndex(setlists, currentId, currentDate);
+    expect(index.has('song-1')).toBe(false);
+  });
+
+  it('sorts appearances by date descending so [0] is most recent', () => {
+    const setlists: Setlist[] = [
+      makeSetlist({
+        id: 'old',
+        date: '2026-04-12',
+        songs: [{ id: 'a', songId: 'song-1', order: 0, key: 'G', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+      }),
+      makeSetlist({
+        id: 'recent',
+        date: '2026-05-10',
+        songs: [{ id: 'b', songId: 'song-1', order: 0, key: 'E', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+      }),
+    ];
+    const index = buildAppearanceIndex(setlists, currentId, currentDate);
+    const appearances = index.get('song-1') ?? [];
+    expect(appearances).toHaveLength(2);
+    expect(appearances[0].setlistId).toBe('recent');
+    expect(appearances[0].key).toBe('E');
+    expect(appearances[1].setlistId).toBe('old');
+  });
+
+  it('preserves null keys when past appearance had no key', () => {
+    const setlists: Setlist[] = [
+      makeSetlist({
+        id: 'old',
+        date: '2026-04-12',
+        songs: [{ id: 'a', songId: 'song-1', order: 0, key: undefined, notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+      }),
+    ];
+    const index = buildAppearanceIndex(setlists, currentId, currentDate);
+    expect(index.get('song-1')?.[0].key).toBeNull();
+  });
+});
