@@ -1,4 +1,4 @@
-import { SectionOrder, Setlist } from "@/types";
+import { SectionOrder, Setlist, Song } from "@/types";
 import { Tables } from "@/types/supabase";
 
 type SupabaseSongRow = Tables<"songs">;
@@ -37,6 +37,9 @@ export function transformSetlist(data: SupabaseSetlistJoined): Setlist {
             defaultSectionOrder:
               (item.songs.default_section_order as SectionOrder | null) ||
               undefined,
+            files: (item.songs.files as unknown as Song["files"]) || [],
+            keyedFiles:
+              (item.songs.keyed_files as unknown as Song["keyedFiles"]) || {},
           },
         }))
         .sort((a, b) => a.order - b.order) || [],
