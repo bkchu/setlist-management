@@ -580,7 +580,7 @@ export function SetlistPage() {
           </div>
 
           {/* Doc-style headline */}
-          <div className="pb-6 border-b border-hairline">
+          <div className="pb-4">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h1 className="text-headline text-fg">{setlist.name}</h1>
             </div>
