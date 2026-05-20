@@ -42,7 +42,7 @@ export function buildAppearanceIndex(
       existing.push({
         setlistId: setlist.id,
         date: setlistDate,
-        key: setlistSong.key ?? null,
+        key: (setlistSong.key as MusicalKey | undefined) ?? null,
       });
 
       index.set(setlistSong.songId, existing);
