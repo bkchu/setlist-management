@@ -136,3 +136,19 @@ describe('buildAppearanceIndex', () => {
     expect(index.get('song-1')?.[0].key).toBeNull();
   });
 });
+
+import { formatMemoDate } from './setlist-readiness';
+
+describe('formatMemoDate', () => {
+  it('formats same-year date as "MMM d"', () => {
+    const date = new Date('2026-04-12');
+    const now = new Date('2026-05-20');
+    expect(formatMemoDate(date, now)).toBe('Apr 12');
+  });
+
+  it('formats prior-year date as "MMM d, yyyy"', () => {
+    const date = new Date('2025-11-30');
+    const now = new Date('2026-05-20');
+    expect(formatMemoDate(date, now)).toBe('Nov 30, 2025');
+  });
+});

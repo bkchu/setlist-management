@@ -55,3 +55,18 @@ export function buildAppearanceIndex(
 
   return index;
 }
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function formatMemoDate(date: Date, now: Date): string {
+  const month = MONTH_NAMES[date.getUTCMonth()];
+  const day = date.getUTCDate();
+  const year = date.getUTCFullYear();
+  const nowYear = now.getUTCFullYear();
+
+  if (year === nowYear) {
+    return `${month} ${day}`;
+  }
+
+  return `${month} ${day}, ${year}`;
+}
