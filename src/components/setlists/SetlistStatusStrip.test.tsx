@@ -12,8 +12,8 @@ describe('SetlistStatusStrip', () => {
           needsAttention: 0,
           countdown: { kind: 'future', days: 4, dayName: 'Sunday' },
         }}
-        onOpenRehearsal={vi.fn()}
-        rehearsalDisabled={false}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
       />
     );
     expect(screen.getByText(/8 songs/)).toBeInTheDocument();
@@ -23,8 +23,8 @@ describe('SetlistStatusStrip', () => {
     render(
       <SetlistStatusStrip
         summary={{ songCount: 8, needsAttention: 0, countdown: null }}
-        onOpenRehearsal={vi.fn()}
-        rehearsalDisabled={false}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
       />
     );
     expect(screen.queryByText(/need attention/i)).not.toBeInTheDocument();
@@ -34,35 +34,35 @@ describe('SetlistStatusStrip', () => {
     render(
       <SetlistStatusStrip
         summary={{ songCount: 8, needsAttention: 2, countdown: null }}
-        onOpenRehearsal={vi.fn()}
-        rehearsalDisabled={false}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
       />
     );
     const el = screen.getByText(/2 need attention/i);
     expect(el.className).toMatch(/destructive|coral/);
   });
 
-  it('disables the rehearsal button when rehearsalDisabled is true', () => {
+  it('disables the charts button when chartsDisabled is true', () => {
     render(
       <SetlistStatusStrip
         summary={{ songCount: 8, needsAttention: 0, countdown: null }}
-        onOpenRehearsal={vi.fn()}
-        rehearsalDisabled
+        onOpenCharts={vi.fn()}
+        chartsDisabled
       />
     );
-    expect(screen.getByRole('button', { name: /open rehearsal/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /open charts/i })).toBeDisabled();
   });
 
-  it('invokes onOpenRehearsal when the button is clicked', async () => {
+  it('invokes onOpenCharts when the button is clicked', async () => {
     const onOpen = vi.fn();
     render(
       <SetlistStatusStrip
         summary={{ songCount: 8, needsAttention: 0, countdown: null }}
-        onOpenRehearsal={onOpen}
-        rehearsalDisabled={false}
+        onOpenCharts={onOpen}
+        chartsDisabled={false}
       />
     );
-    await userEvent.click(screen.getByRole('button', { name: /open rehearsal/i }));
+    await userEvent.click(screen.getByRole('button', { name: /open charts/i }));
     expect(onOpen).toHaveBeenCalled();
   });
 
@@ -70,8 +70,8 @@ describe('SetlistStatusStrip', () => {
     render(
       <SetlistStatusStrip
         summary={{ songCount: 4, needsAttention: 0, countdown: null }}
-        onOpenRehearsal={vi.fn()}
-        rehearsalDisabled={false}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
         onAddSong={vi.fn()}
       />
     );
@@ -83,8 +83,8 @@ describe('SetlistStatusStrip', () => {
     render(
       <SetlistStatusStrip
         summary={{ songCount: 4, needsAttention: 0, countdown: null }}
-        onOpenRehearsal={vi.fn()}
-        rehearsalDisabled={false}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
         onAddSong={onAddSong}
       />
     );
@@ -96,8 +96,8 @@ describe('SetlistStatusStrip', () => {
     render(
       <SetlistStatusStrip
         summary={{ songCount: 4, needsAttention: 0, countdown: null }}
-        onOpenRehearsal={vi.fn()}
-        rehearsalDisabled={false}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
       />
     );
     expect(screen.queryByRole('button', { name: /add song/i })).not.toBeInTheDocument();

@@ -469,11 +469,11 @@ export function SetlistPage() {
   );
   const readiness = useSetlistReadiness(setlist ?? emptySetlist);
 
-  const rehearsalDisabled = Array.from(readiness.rowsBySetlistSongId.values()).every(
+  const chartsDisabled = Array.from(readiness.rowsBySetlistSongId.values()).every(
     (row) => row.readiness.kind !== 'ready'
   );
 
-  const handleOpenRehearsal = useCallback(() => {
+  const handleOpenCharts = useCallback(() => {
     setShowCarousel(true);
   }, []);
 
@@ -593,8 +593,8 @@ export function SetlistPage() {
 
           <SetlistStatusStrip
             summary={readiness.summary}
-            onOpenRehearsal={handleOpenRehearsal}
-            rehearsalDisabled={rehearsalDisabled}
+            onOpenCharts={handleOpenCharts}
+            chartsDisabled={chartsDisabled}
             onAddSong={handleShowAddModal}
           />
 

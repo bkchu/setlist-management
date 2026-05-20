@@ -5,16 +5,16 @@ import type { SetlistSummary } from '@/types/setlist-readiness';
 
 interface SetlistStatusStripProps {
   summary: SetlistSummary;
-  onOpenRehearsal: () => void;
-  rehearsalDisabled: boolean;
+  onOpenCharts: () => void;
+  chartsDisabled: boolean;
   onAddSong?: () => void;
   addSongDisabled?: boolean;
 }
 
 export function SetlistStatusStrip({
   summary,
-  onOpenRehearsal,
-  rehearsalDisabled,
+  onOpenCharts,
+  chartsDisabled,
   onAddSong,
   addSongDisabled,
 }: SetlistStatusStripProps): JSX.Element {
@@ -58,11 +58,11 @@ export function SetlistStatusStrip({
         type="button"
         variant="ghost"
         size="sm"
-        onClick={onOpenRehearsal}
-        disabled={rehearsalDisabled}
-        aria-label="Open rehearsal"
+        onClick={onOpenCharts}
+        disabled={chartsDisabled}
+        aria-label="Open charts"
       >
-        Open rehearsal
+        Open charts
       </Button>
     </div>
   );
