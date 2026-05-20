@@ -22,6 +22,14 @@ export function SetlistStatusStrip({
   const attentionLabel =
     summary.needsAttention > 0 ? `${summary.needsAttention} need attention` : null;
 
+  // Honey follows the page's primary verb. Empty → Add the first song.
+  // Ready (has songs + zero blockers) → Open charts (consume what's built).
+  // Blockers → neither; the coral chips on the rows are the loud voice.
+  const isEmpty = summary.songCount === 0;
+  const isReady = !isEmpty && summary.needsAttention === 0;
+  const addSongVariant = isEmpty ? 'default' : 'ghost';
+  const chartsVariant = isReady ? 'default' : 'ghost';
+
   return (
     <div
       className={cn(
@@ -43,7 +51,7 @@ export function SetlistStatusStrip({
       {onAddSong ? (
         <Button
           type="button"
-          variant="default"
+          variant={addSongVariant}
           size="sm"
           onClick={onAddSong}
           disabled={addSongDisabled}
@@ -56,7 +64,7 @@ export function SetlistStatusStrip({
 
       <Button
         type="button"
-        variant="ghost"
+        variant={chartsVariant}
         size="sm"
         onClick={onOpenCharts}
         disabled={chartsDisabled}
