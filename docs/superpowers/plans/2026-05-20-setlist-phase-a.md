@@ -8,7 +8,7 @@
 
 **Tech Stack:** React 18, TypeScript 5.5, Vite 5, `@tanstack/react-query`, `framer-motion`, `date-fns` 3, Tailwind. Tests via Vitest + React Testing Library + jsdom (added by Task 0).
 
-**Branch strategy:** This plan is currently committed on branch `05-20-docs_superpowers_add_phase_a_setlist_readiness_design_spec`. Implementation starts by creating a child branch via `gt create` in Task 0. Subsequent tasks add commits with `gt modify -c -a -m "..."`. Per project convention, never use raw `git commit`/`git rebase` — use `gt` for commit/branch/rebase.
+**Branch strategy:** Solo project — all commits land directly on the current branch (`05-20-docs_superpowers_add_phase_a_setlist_readiness_design_spec`). Use plain `git add` + `git commit -m "..."` per task. No Graphite stacking; no PR ceremony.
 
 **Spec reference:** `docs/superpowers/specs/2026-05-20-setlist-phase-a-design.md` — read this first; this plan implements that spec verbatim.
 
@@ -32,7 +32,7 @@ Before starting Task 0, confirm:
 - Create: `vitest.config.ts`
 - Create: `tests/setup.ts`
 - Modify: `tsconfig.app.json` (extend `include`)
-- Create branch: `setlist-phase-a-impl` (via `gt create`)
+- No branch creation — commits land on the current branch directly.
 
 The project has no existing test runner. This task installs Vitest + React Testing Library + jsdom, wires the config, and adds an `npm test` script. All subsequent tasks rely on this.
 
@@ -115,17 +115,11 @@ Example resulting top-level structure (merge into the existing file; do not over
 }
 ```
 
-- [ ] **Step 6: Create branch + verify Vitest boots**
-
-```bash
-gt create -m "chore(test): bootstrap vitest + testing-library + jsdom"
-```
-
-`gt create` will refuse if nothing is staged. Stage the changes first:
+- [ ] **Step 6: Commit + verify Vitest boots**
 
 ```bash
 git add package.json package-lock.json vitest.config.ts tests/setup.ts tsconfig.app.json
-gt create -m "chore(test): bootstrap vitest + testing-library + jsdom"
+git commit -m "chore(test): bootstrap vitest + testing-library + jsdom"
 ```
 
 Then run the test runner to confirm it boots (it will report zero tests):
@@ -206,7 +200,7 @@ Expected: no NEW errors in `src/types/setlist-readiness.ts` (pre-existing errors
 
 ```bash
 git add src/types/setlist-readiness.ts
-gt modify -c -m "feat(setlist): add readiness type definitions"
+git commit -m "feat(setlist): add readiness type definitions"
 ```
 
 ---
@@ -323,7 +317,7 @@ Expected: PASS. All 3 tests green.
 
 ```bash
 git add src/lib/setlist-readiness.ts src/lib/setlist-readiness.test.ts
-gt modify -c -m "feat(setlist): add computeRowReadiness helper"
+git commit -m "feat(setlist): add computeRowReadiness helper"
 ```
 
 ---
@@ -487,7 +481,7 @@ Expected: PASS. All 7 tests green (3 from Task 2 + 4 new).
 
 ```bash
 git add src/lib/setlist-readiness.ts src/lib/setlist-readiness.test.ts
-gt modify -c -m "feat(setlist): add buildAppearanceIndex helper"
+git commit -m "feat(setlist): add buildAppearanceIndex helper"
 ```
 
 ---
@@ -556,7 +550,7 @@ Expected: PASS. All 9 tests green.
 
 ```bash
 git add src/lib/setlist-readiness.ts src/lib/setlist-readiness.test.ts
-gt modify -c -m "feat(setlist): add formatMemoDate helper"
+git commit -m "feat(setlist): add formatMemoDate helper"
 ```
 
 ---
@@ -682,7 +676,7 @@ Expected: PASS. All 14 tests green.
 
 ```bash
 git add src/lib/setlist-readiness.ts src/lib/setlist-readiness.test.ts
-gt modify -c -m "feat(setlist): add computeRowMemo helper"
+git commit -m "feat(setlist): add computeRowMemo helper"
 ```
 
 ---
@@ -785,7 +779,7 @@ Expected: PASS. All 19 tests green.
 
 ```bash
 git add src/lib/setlist-readiness.ts src/lib/setlist-readiness.test.ts
-gt modify -c -m "feat(setlist): add applyAllNewSuppression helper"
+git commit -m "feat(setlist): add applyAllNewSuppression helper"
 ```
 
 ---
@@ -888,7 +882,7 @@ Expected: PASS. All 5 tests green.
 
 ```bash
 git add src/lib/dates.ts src/lib/dates.test.ts
-gt modify -c -m "feat(dates): add formatSetlistCountdown helper"
+git commit -m "feat(dates): add formatSetlistCountdown helper"
 ```
 
 ---
@@ -995,7 +989,7 @@ Expected: no new errors in the new file.
 
 ```bash
 git add src/hooks/useSetlistReadiness.ts
-gt modify -c -m "feat(setlist): add useSetlistReadiness hook"
+git commit -m "feat(setlist): add useSetlistReadiness hook"
 ```
 
 ---
@@ -1135,7 +1129,7 @@ Expected: PASS.
 
 ```bash
 git add src/components/setlists/SetlistRowChip.tsx src/components/setlists/SetlistRowChip.test.tsx
-gt modify -c -m "feat(setlist): add SetlistRowChip component"
+git commit -m "feat(setlist): add SetlistRowChip component"
 ```
 
 ---
@@ -1235,7 +1229,7 @@ Expected: PASS.
 
 ```bash
 git add src/components/setlists/SetlistRowMemo.tsx src/components/setlists/SetlistRowMemo.test.tsx
-gt modify -c -m "feat(setlist): add SetlistRowMemo component"
+git commit -m "feat(setlist): add SetlistRowMemo component"
 ```
 
 ---
@@ -1397,7 +1391,7 @@ Expected: PASS.
 
 ```bash
 git add src/components/setlists/SetlistStatusStrip.tsx src/components/setlists/SetlistStatusStrip.test.tsx
-gt modify -c -m "feat(setlist): add SetlistStatusStrip component"
+git commit -m "feat(setlist): add SetlistStatusStrip component"
 ```
 
 ---
@@ -1487,7 +1481,7 @@ Expected: no new type errors in `SetlistSongList.tsx`.
 
 ```bash
 git add src/components/setlists/SetlistSongList.tsx
-gt modify -c -m "refactor(setlist): wire row chip + memo into SetlistSongList"
+git commit -m "refactor(setlist): wire row chip + memo into SetlistSongList"
 ```
 
 ---
@@ -1644,7 +1638,7 @@ Open `http://localhost:5173/`, sign in, open any setlist. Confirm:
 
 ```bash
 git add src/pages/setlist/[id].tsx
-gt modify -c -m "feat(setlist): wire readiness hook + strip + countdown into setlist page"
+git commit -m "feat(setlist): wire readiness hook + strip + countdown into setlist page"
 ```
 
 ---
@@ -1804,7 +1798,7 @@ Expected: All tests pass (the unit tests from Tasks 2–7 + component tests from
 
 ```bash
 git add tests/pages/setlist-page.test.tsx src/pages/setlist/[id].tsx
-gt modify -c -m "test(setlist): add Phase A integration test for setlist page"
+git commit -m "test(setlist): add Phase A integration test for setlist page"
 ```
 
 (`src/pages/setlist/[id].tsx` is included in the stage if the named-export change from Step 2 was needed.)
@@ -1862,16 +1856,16 @@ Expected: zero new errors in any of the new or modified files.
 ```bash
 git status
 # If anything is uncommitted (e.g. lint fixes):
-gt modify -c -a -m "chore(setlist): final polish from manual verification"
+git commit -am "chore(setlist): final polish from manual verification"
 ```
 
-- [ ] **Step 8: Push the stack**
+- [ ] **Step 8: Push the branch (optional, solo project)**
 
 ```bash
-gt submit
+git push -u origin HEAD
 ```
 
-Expected: gt creates the PRs for the spec branch (already committed) and the implementation branch.
+Solo project — no PR required. Push only if you want a remote backup.
 
 ---
 
