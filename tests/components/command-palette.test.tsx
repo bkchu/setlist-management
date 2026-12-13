@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { LocationProbe } from '../location-probe';
+import { renderWithRouter } from '../render-with-router';
 
 const SONG_COUNT = 120;
 const SETLIST_COUNT = 60;
@@ -33,22 +34,13 @@ vi.mock('@/api/setlists/list', () => ({
 
 import { CommandPalette } from '@/components/layout/command-palette';
 
-function LocationProbe() {
-  const location = useLocation();
-
-  return (
-    <output data-testid="location">
-      {location.pathname}|{JSON.stringify(location.state)}
-    </output>
-  );
-}
-
 function renderPalette(initialPath = '/settings') {
-  return render(
-    <MemoryRouter initialEntries={[initialPath]}>
+  return renderWithRouter(
+    <>
       <CommandPalette />
       <LocationProbe />
-    </MemoryRouter>
+    </>,
+    { initialPath }
   );
 }
 
@@ -71,14 +63,14 @@ describe('CommandPalette', () => {
   });
 
   it('should open on the shortcut when Caps Lock reports an uppercase key', async () => {
-    renderPalette();
+    await renderPalette();
     openPalette('K');
 
     expect(await screen.findByPlaceholderText(/search setlists, songs/i)).toBeInTheDocument();
   });
 
   it('should render only the first 50 songs and 30 setlists before a query is typed', async () => {
-    renderPalette();
+    await renderPalette();
     openPalette();
 
     expect(await screen.findByText('Hymn 49')).toBeInTheDocument();
@@ -89,7 +81,7 @@ describe('CommandPalette', () => {
 
   it('should find a song and a setlist that sit beyond the render limit', async () => {
     const user = userEvent.setup();
-    renderPalette();
+    await renderPalette();
     openPalette();
 
     const input = await screen.findByPlaceholderText(/search setlists, songs/i);
@@ -106,7 +98,7 @@ describe('CommandPalette', () => {
 
   it('should filter the static actions by label and keyword', async () => {
     const user = userEvent.setup();
-    renderPalette();
+    await renderPalette();
     openPalette();
 
     const input = await screen.findByPlaceholderText(/search setlists, songs/i);
@@ -120,7 +112,7 @@ describe('CommandPalette', () => {
 
   it('should show the empty message when nothing matches', async () => {
     const user = userEvent.setup();
-    renderPalette();
+    await renderPalette();
     openPalette();
 
     await user.type(await screen.findByPlaceholderText(/search setlists, songs/i), 'qqqqzzzz');
@@ -130,7 +122,7 @@ describe('CommandPalette', () => {
 
   it('should navigate to the setlists route with the open-new state for "New setlist"', async () => {
     const user = userEvent.setup();
-    renderPalette('/settings');
+    await renderPalette('/settings');
     openPalette();
 
     await user.click(await screen.findByRole('option', { name: 'New setlist' }));
@@ -140,7 +132,7 @@ describe('CommandPalette', () => {
 
   it('should navigate to the songs route with the open-new state for "New song"', async () => {
     const user = userEvent.setup();
-    renderPalette('/setlist/abc');
+    await renderPalette('/setlist/abc');
     openPalette();
 
     await user.click(await screen.findByRole('option', { name: 'New song' }));
@@ -150,7 +142,7 @@ describe('CommandPalette', () => {
 
   it('should navigate without state for a plain navigation action', async () => {
     const user = userEvent.setup();
-    renderPalette('/settings');
+    await renderPalette('/settings');
     openPalette();
 
     await user.click(await screen.findByRole('option', { name: 'Songs' }));

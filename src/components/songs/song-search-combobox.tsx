@@ -1,6 +1,6 @@
 import * as React from "react";
 import { matchSorter } from "match-sorter";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Command,
   CommandInput,
@@ -88,7 +88,7 @@ export function SongSearchCombobox({
       onSelect(songId);
     } else {
       setInternalValue(songId);
-      navigate(`/song/${songId}`);
+      navigate({ to: "/song/$id", params: { id: songId } });
     }
     setOpen(false);
   };

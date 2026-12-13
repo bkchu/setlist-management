@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,14 +14,13 @@ type OnboardingChoice = "create" | "join" | null;
 export default function Onboarding() {
   const { createOrganization, user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const { code } = useSearch({ from: "/onboarding" });
   const [choice, setChoice] = useState<OnboardingChoice>(null);
   const [organizationName, setOrganizationName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
-  const code = searchParams.get("code");
 
   if (user?.organizationId) {
-    navigate("/");
+    navigate({ to: "/" });
     return null;
   }
 
@@ -38,7 +37,7 @@ export default function Onboarding() {
     try {
       await createOrganization(organizationName);
       toast.success("Organization ready");
-      navigate("/");
+      navigate({ to: "/" });
     } catch (error) {
       console.error("Failed to create organization:", error);
       toast.error("Couldn't create organization");
@@ -164,7 +163,10 @@ export default function Onboarding() {
                 <Button
                   variant="outline"
                   onClick={() =>
-                    navigate(code ? `/join?code=${code}` : "/join")
+                    navigate({
+                      to: "/join",
+                      search: { code: code || undefined },
+                    })
                   }
                 >
                   I already have a code

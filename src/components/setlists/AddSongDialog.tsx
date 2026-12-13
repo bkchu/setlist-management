@@ -23,7 +23,7 @@ import {
 } from "@/types";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { SuggestedKeys } from "@/components/setlists/SuggestedKeys";
 import { FileSection } from "@/components/setlists/FileSection";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -168,7 +168,7 @@ export function AddSongDialog({
           ? undefined
           : {
               label: "Upload file",
-              onClick: () => navigate(`/song/${song.id}`),
+              onClick: () => navigate({ to: "/song/$id", params: { id: song.id } }),
             },
       });
     } catch (error) {

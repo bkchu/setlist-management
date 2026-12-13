@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +30,7 @@ export default function ResetPasswordPage() {
       toast.error("Invalid link", {
         description: "The password reset link is invalid or expired.",
       });
-      navigate("/login");
+      navigate({ to: "/login" });
     }
   }, [user, navigate, isLoading, isSubmitting]);
 
@@ -49,7 +49,7 @@ export default function ResetPasswordPage() {
       toast.success("Password updated", {
         description: "Sign in with your new password.",
       });
-      navigate("/login");
+      navigate({ to: "/login" });
     } catch (error) {
       let description = "Could not update password.";
 

@@ -1,7 +1,7 @@
 import { AppLayout } from "@/components/layout/app-layout";
 import { useSongs } from "@/hooks/use-songs";
 import { Plus, ArrowRight } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { Button } from "@/components/ui/button";
@@ -165,7 +165,7 @@ export default function Dashboard() {
       toast.success("Setlist created", {
         description: `${setlistData.name} ready to plan.`,
       });
-      navigate(`/setlist/${created.id}`);
+      navigate({ to: "/setlist/$id", params: { id: created.id } });
     } catch (error) {
       toast.error("Couldn't create setlist", {
         description:
@@ -221,7 +221,8 @@ export default function Dashboard() {
             </div>
           ) : nextSetlist ? (
             <Link
-              to={`/setlist/${nextSetlist.id}`}
+              to="/setlist/$id"
+              params={{ id: nextSetlist.id }}
               className="group block rounded-lg bg-surface-elevated p-6 transition-colors duration-fast ease-out-quart hover:bg-[oklch(20%_0.008_60)]"
             >
               <div
@@ -297,7 +298,8 @@ export default function Dashboard() {
               {emptyThisWeek.map((setlist) => (
                 <li key={setlist.id}>
                   <Link
-                    to={`/setlist/${setlist.id}`}
+                    to="/setlist/$id"
+                    params={{ id: setlist.id }}
                     className="group flex items-center justify-between gap-4 border-b border-hairline px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
                   >
                     <div className="min-w-0">
@@ -344,7 +346,8 @@ export default function Dashboard() {
               {restUpcoming.map((setlist) => (
                 <li key={setlist.id}>
                   <Link
-                    to={`/setlist/${setlist.id}`}
+                    to="/setlist/$id"
+                    params={{ id: setlist.id }}
                     className="flex items-center justify-between gap-4 border-b border-hairline px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
                   >
                     <div className="min-w-0 flex-1">

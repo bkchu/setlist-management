@@ -1,4 +1,8 @@
-import { useParams, useNavigate } from "react-router-dom";
+import {
+  linkOptions,
+  useNavigate,
+  useParams,
+} from "@tanstack/react-router";
 import { useGetSong } from "@/api/songs/get";
 import { useUpdateSong } from "@/api/songs/put";
 import { useDeleteSong } from "@/api/songs/delete";
@@ -43,7 +47,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function SongPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams({ strict: false });
   const navigate = useNavigate();
   const { data: song, isLoading: isSongLoading } = useGetSong({ songId: id });
   const updateSongMutation = useUpdateSong();
@@ -59,7 +63,7 @@ export default function SongPage() {
     }
 
     if (!song) {
-      navigate("/songs");
+      navigate({ to: "/songs" });
       toast.error("Song not found", {
         description: "The requested song could not be found.",
       });
@@ -135,7 +139,7 @@ export default function SongPage() {
       await deleteSongMutation.mutateAsync(song.id);
       toast.success("Song deleted");
       setIsDeleteDialogOpen(false);
-      navigate("/songs");
+      navigate({ to: "/songs" });
     } catch {
       toast.error("Couldn't delete song");
     }
@@ -197,8 +201,14 @@ export default function SongPage() {
           <div className="mb-6">
             <Breadcrumb
               items={[
-                { href: "/songs", label: "Songs" },
-                { href: `/song/${song.id}`, label: song.title },
+                { label: "Songs", link: linkOptions({ to: "/songs" }) },
+                {
+                  label: song.title,
+                  link: linkOptions({
+                    to: "/song/$id",
+                    params: { id: song.id },
+                  }),
+                },
               ]}
             />
           </div>

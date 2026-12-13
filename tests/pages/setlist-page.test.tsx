@@ -1,7 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
@@ -237,25 +236,23 @@ vi.mock('@/api/setlists/put', () => ({
 // Import the page under test (after all mocks are declared)
 // ------------------------------------------------------------------
 import { SetlistPage } from '@/pages/setlist/[id]';
+import { renderWithRouter } from '../render-with-router';
 
 function renderWithProviders() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  return renderWithRouter(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <MemoryRouter initialEntries={['/setlist/current']}>
-          <Routes>
-            <Route path="/setlist/:id" element={<SetlistPage />} />
-          </Routes>
-        </MemoryRouter>
+        <SetlistPage />
       </TooltipProvider>
-    </QueryClientProvider>
+    </QueryClientProvider>,
+    { initialPath: '/setlist/current' }
   );
 }
 
 describe('SetlistPage Phase A', () => {
   it('renders 4 songs and reports 2 need attention', async () => {
-    renderWithProviders();
+    await renderWithProviders();
     // "4 songs" appears in both the heading area and the status strip — check that at least one is present
     const songCountEls = await screen.findAllByText(/4 songs/);
     expect(songCountEls.length).toBeGreaterThanOrEqual(1);
@@ -264,7 +261,7 @@ describe('SetlistPage Phase A', () => {
   });
 
   it('renders blocker chips with their action verbs', async () => {
-    renderWithProviders();
+    await renderWithProviders();
     // song-holy has no key → "+ key" chip
     expect(await screen.findByRole('button', { name: /add a key/i })).toBeInTheDocument();
     // song-with has key E but no chart for E → "no chart" chip
@@ -272,7 +269,7 @@ describe('SetlistPage Phase A', () => {
   });
 
   it('renders heads-up memo for key change and for new-song', async () => {
-    renderWithProviders();
+    await renderWithProviders();
     // Great Are You Lord was played in G, now E → "G → E" appears in the memo
     expect(await screen.findByText(/G → E/)).toBeInTheDocument();
     // Make Me a Bethany has no past appearance → "New for the team"
@@ -280,7 +277,7 @@ describe('SetlistPage Phase A', () => {
   });
 
   it('does not render the legacy "View files" toolbar button', async () => {
-    renderWithProviders();
+    await renderWithProviders();
     // Wait for the page to render song titles
     expect(await screen.findByText(/Great Are You Lord/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^view files$/i })).not.toBeInTheDocument();
@@ -304,7 +301,7 @@ describe('SetlistPage Phase A', () => {
     });
 
     it('should stay disabled when ready rows exist but no slides resolved', async () => {
-      renderWithProviders();
+      await renderWithProviders();
 
       expect(await screen.findByRole('button', { name: /open charts/i })).toBeDisabled();
     });
@@ -312,14 +309,14 @@ describe('SetlistPage Phase A', () => {
     it('should stay disabled while file slides are still loading', async () => {
       fileSlidesState.flattenedSlides = [imageSlide];
       fileSlidesState.isLoading = true;
-      renderWithProviders();
+      await renderWithProviders();
 
       expect(await screen.findByRole('button', { name: /open charts/i })).toBeDisabled();
     });
 
     it('should enable once slides are loaded', async () => {
       fileSlidesState.flattenedSlides = [imageSlide];
-      renderWithProviders();
+      await renderWithProviders();
 
       expect(await screen.findByRole('button', { name: /open charts/i })).toBeEnabled();
     });

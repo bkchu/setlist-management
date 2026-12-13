@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -33,13 +33,11 @@ export default function Login() {
     user,
   } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const { mode: qpMode } = useSearch({ from: "/login" });
 
   const [mode, setMode] = useState<Mode>("login");
 
   useEffect(() => {
-    const qpMode = searchParams.get("mode");
-
     if (qpMode === "register") {
       setMode("register");
     }
@@ -47,7 +45,7 @@ export default function Login() {
     if (qpMode === "forgotPassword") {
       setMode("forgotPassword");
     }
-  }, [searchParams]);
+  }, [qpMode]);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -59,9 +57,9 @@ export default function Login() {
   useEffect(() => {
     if (!isLoading && user) {
       if (user.organizationId) {
-        navigate("/", { replace: true });
+        navigate({ to: "/", replace: true });
       } else {
-        navigate("/onboarding", { replace: true });
+        navigate({ to: "/onboarding", replace: true });
       }
     }
   }, [user, isLoading, navigate]);

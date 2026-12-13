@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useJoinCodes } from "@/hooks/use-join-codes";
 import { useOrganizationAccess } from "@/hooks/use-organization-access";
@@ -39,13 +39,13 @@ export default function JoinOrganization() {
   const { validateJoinCode, useJoinCode: joinWithCode } = useJoinCodes();
   const { hasLocalOrganizationAccess } = useOrganizationAccess();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const { code: codeParam } = useSearch({ from: "/join" });
   const [validation, setValidation] = useState<JoinCodeValidation | null>(null);
   const [isValidating, setIsValidating] = useState(true);
   const [isJoining, setIsJoining] = useState(false);
   const [manualCode, setManualCode] = useState("");
   const [recentlyJoined, setRecentlyJoined] = useState(false);
-  const joinCode = searchParams.get("code");
+  const joinCode = codeParam ?? null;
   const [currentCode, setCurrentCode] = useState<string | null>(joinCode);
   const redirectTimeoutRef = useRef<number | null>(null);
   // Track the last code we successfully validated to prevent duplicate requests
@@ -155,7 +155,7 @@ export default function JoinOrganization() {
       await refreshUser();
       setRecentlyJoined(true);
       redirectTimeoutRef.current = window.setTimeout(() => {
-        navigate("/?joined=1", { replace: true });
+        navigate({ to: "/", search: { joined: "1" }, replace: true });
       }, 1400);
     } catch (error) {
       console.error("Error joining organization:", error);
@@ -174,7 +174,7 @@ export default function JoinOrganization() {
     if (joinCode) {
       localStorage.setItem("pendingJoinCode", joinCode);
     }
-    navigate("/login");
+    navigate({ to: "/login" });
   };
 
   const handleCreateAccount = () => {
@@ -182,13 +182,13 @@ export default function JoinOrganization() {
     if (joinCode) {
       localStorage.setItem("pendingJoinCode", joinCode);
     }
-    navigate("/login?mode=register");
+    navigate({ to: "/login", search: { mode: "register" } });
   };
 
   useEffect(() => {
     // If user is already authenticated and has an organization, redirect to dashboard
     if (user?.organizationId && !authLoading) {
-      navigate("/");
+      navigate({ to: "/" });
       return;
     }
 
@@ -424,13 +424,13 @@ export default function JoinOrganization() {
                       </Button>
                     </div>
                     <Button
-                      onClick={() => navigate("/onboarding")}
+                      onClick={() => navigate({ to: "/onboarding" })}
                       className="w-full"
                     >
                       Go to Onboarding
                     </Button>
                     <Button
-                      onClick={() => navigate("/")}
+                      onClick={() => navigate({ to: "/" })}
                       variant="outline"
                       className="w-full"
                     >

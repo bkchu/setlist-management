@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowRightIcon } from "lucide-react";
 import {
@@ -34,7 +34,8 @@ export function SongKeyHistory({ keyHistory }: SongKeyHistoryProps) {
         <HoverCard key={entry.id} openDelay={200} closeDelay={100}>
           <HoverCardTrigger asChild>
             <Link
-              to={`/setlist/${entry.setlistId}`}
+              to="/setlist/$id"
+              params={{ id: entry.setlistId }}
               className="group inline-flex items-center gap-2 rounded-sm border border-hairline px-2 py-1 transition-colors duration-fast ease-out-quart hover:border-hairline-strong hover:bg-surface-elevated"
             >
               <span className="font-mono text-label text-fg">{entry.key}</span>

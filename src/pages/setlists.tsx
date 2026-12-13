@@ -1,7 +1,7 @@
 import { SetlistList } from "@/components/setlists/setlist-list";
 import { toast } from "sonner";
 import { Setlist } from "@/types";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useCreateSetlist } from "@/api/setlists/post";
@@ -32,7 +32,7 @@ export default function Setlists() {
       toast.success("Setlist created", {
         description: `"${setlistData.name}" has been created`,
       });
-      navigate(`/setlist/${created.id}`);
+      navigate({ to: "/setlist/$id", params: { id: created.id } });
     } catch (error) {
       toast.error("Error", {
         description:

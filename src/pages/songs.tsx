@@ -9,7 +9,7 @@ import { useCreateSong } from "@/api/songs/post";
 import { useUpdateSong } from "@/api/songs/put";
 import { useDeleteSong } from "@/api/songs/delete";
 import { AppLayout } from "@/components/layout/app-layout";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 
 export default function Songs() {
   const { user } = useAuth();
@@ -39,7 +39,7 @@ export default function Songs() {
       toast.success("Song created", {
         description: "Add chord sheets and set up the default section order.",
       });
-      navigate(`/song/${created.id}`);
+      navigate({ to: "/song/$id", params: { id: created.id } });
     } catch (error) {
       toast.error("Couldn't create song", {
         description:

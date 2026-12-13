@@ -11,7 +11,7 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { SetlistForm } from "./setlist-form";
 import { format, isToday, isTomorrow, isYesterday, startOfDay } from "date-fns";
 import { AnimatePresence, motion } from "framer-motion";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { SetlistSearchCombobox } from "./setlist-search-combobox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -62,11 +62,10 @@ export function SetlistList({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSetlist, setEditingSetlist] = useState<Setlist | null>(null);
 
-  const location = useLocation();
+  const shouldOpenNew = useLocation({
+    select: (location) => Boolean(location.state.openNew),
+  });
   const navigate = useNavigate();
-  const shouldOpenNew = Boolean(
-    (location.state as { openNew?: boolean } | null)?.openNew
-  );
 
   useEffect(() => {
     if (!shouldOpenNew) {
@@ -75,8 +74,8 @@ export function SetlistList({
 
     setEditingSetlist(null);
     setIsFormOpen(true);
-    navigate(location.pathname, { replace: true });
-  }, [shouldOpenNew, navigate, location.pathname]);
+    navigate({ to: ".", replace: true });
+  }, [shouldOpenNew, navigate]);
 
   const sortedSetlists = useMemo(() => {
     return [...setlists].sort((setlistA, setlistB) => {
@@ -173,7 +172,8 @@ export function SetlistList({
                   className="border-b border-hairline"
                 >
                   <Link
-                    to={`/setlist/${setlist.id}`}
+                    to="/setlist/$id"
+                    params={{ id: setlist.id }}
                     className="group flex items-center gap-2 sm:gap-3 px-1.5 sm:px-2 py-3 w-full overflow-hidden transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
                   >
                     {/* Name. min-w-0 + overflow:hidden on parent forces

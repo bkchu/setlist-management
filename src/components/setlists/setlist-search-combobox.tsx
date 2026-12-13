@@ -1,6 +1,6 @@
 import * as React from "react";
 import { matchSorter } from "match-sorter";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Command,
   CommandInput,
@@ -150,7 +150,7 @@ export function SetlistSearchCombobox({
                         setValue(setlist.id);
                         setOpen(false);
                         setQuery("");
-                        navigate(`/setlist/${setlist.id}`);
+                        navigate({ to: "/setlist/$id", params: { id: setlist.id } });
                       }}
                       className="w-full text-left rounded-md px-3 py-2 outline-none transition hover:bg-accent focus:bg-accent"
                     >
@@ -218,7 +218,7 @@ export function SetlistSearchCombobox({
                   onSelect={() => {
                     setValue(setlist.id);
                     setOpen(false);
-                    navigate(`/setlist/${setlist.id}`);
+                    navigate({ to: "/setlist/$id", params: { id: setlist.id } });
                   }}
                 >
                   <div className="flex flex-col">

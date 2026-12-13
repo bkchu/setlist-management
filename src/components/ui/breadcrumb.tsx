@@ -1,10 +1,10 @@
-import { Link } from "react-router-dom";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRightIcon, HomeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface BreadcrumbItem {
-  href: string;
   label: string;
+  link: LinkProps;
 }
 
 interface BreadcrumbProps {
@@ -28,13 +28,16 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
         <HomeIcon className="h-3 w-3" strokeWidth={1.75} />
       </Link>
       {items.map((item, index) => (
-        <div key={item.href} className="flex items-center gap-1.5">
+        <div
+          key={`${index}-${item.label}`}
+          className="flex items-center gap-1.5"
+        >
           <ChevronRightIcon
             className="h-3 w-3 text-fg-dim"
             strokeWidth={1.75}
           />
           <Link
-            to={item.href}
+            {...item.link}
             className={cn(
               "hover:text-fg transition-colors duration-fast ease-out-quart",
               index === items.length - 1 && "text-fg"

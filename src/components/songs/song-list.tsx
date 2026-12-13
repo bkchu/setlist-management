@@ -12,7 +12,7 @@ import {
   Trash2Icon,
   Loader2,
 } from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { Song, SongFile, getAllKeyedFiles } from "@/types";
@@ -54,11 +54,10 @@ export function SongList({
   const [isDeleting, setIsDeleting] = useState(false);
   const { settings, updateOneTouchSongs } = useSettings();
 
-  const location = useLocation();
+  const shouldOpenNew = useLocation({
+    select: (location) => Boolean(location.state.openNew),
+  });
   const navigate = useNavigate();
-  const shouldOpenNew = Boolean(
-    (location.state as { openNew?: boolean } | null)?.openNew
-  );
 
   useEffect(() => {
     if (!shouldOpenNew) {
@@ -66,8 +65,8 @@ export function SongList({
     }
 
     setShowAddForm(true);
-    navigate(location.pathname, { replace: true });
-  }, [shouldOpenNew, navigate, location.pathname]);
+    navigate({ to: ".", replace: true });
+  }, [shouldOpenNew, navigate]);
 
   const handleAddSubmit = async (songData: Partial<Song>) => {
     await Promise.resolve(onAddSong(songData));
@@ -200,7 +199,8 @@ export function SongList({
                   className="border-b border-hairline"
                 >
                   <Link
-                    to={`/song/${song.id}`}
+                    to="/song/$id"
+                    params={{ id: song.id }}
                     className="group flex items-center gap-4 px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
                   >
                     <div className="min-w-0 flex-1">

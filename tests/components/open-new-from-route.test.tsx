@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { screen, waitFor } from '@testing-library/react';
+import type { HistoryState } from '@tanstack/react-router';
+import { LocationProbe } from '../location-probe';
+import { renderWithRouter } from '../render-with-router';
 
 vi.mock('@/components/setlists/setlist-form', () => ({
   SetlistForm: ({ open }: { open: boolean }) =>
@@ -22,19 +24,9 @@ vi.mock('@/hooks/use-settings', () => ({
 import { SetlistList } from '@/components/setlists/setlist-list';
 import { SongList } from '@/components/songs/song-list';
 
-function LocationProbe() {
-  const location = useLocation();
-
-  return (
-    <output data-testid="location">
-      {location.pathname}|{JSON.stringify(location.state)}
-    </output>
-  );
-}
-
-function renderSetlistList(state: unknown) {
-  return render(
-    <MemoryRouter initialEntries={[{ pathname: '/setlists', state }]}>
+function renderSetlistList(initialState: HistoryState | null) {
+  return renderWithRouter(
+    <>
       <SetlistList
         setlists={[]}
         onAddSetlist={vi.fn()}
@@ -42,13 +34,14 @@ function renderSetlistList(state: unknown) {
         onDeleteSetlist={vi.fn()}
       />
       <LocationProbe />
-    </MemoryRouter>
+    </>,
+    { initialPath: '/setlists', initialState }
   );
 }
 
-function renderSongList(state: unknown) {
-  return render(
-    <MemoryRouter initialEntries={[{ pathname: '/songs', state }]}>
+function renderSongList(initialState: HistoryState | null) {
+  return renderWithRouter(
+    <>
       <SongList
         songs={[]}
         onAddSong={vi.fn()}
@@ -56,13 +49,14 @@ function renderSongList(state: unknown) {
         onDeleteSong={vi.fn()}
       />
       <LocationProbe />
-    </MemoryRouter>
+    </>,
+    { initialPath: '/songs', initialState }
   );
 }
 
 describe('SetlistList opened with the open-new route state', () => {
   it('should open the new-setlist form and clear the route state', async () => {
-    renderSetlistList({ openNew: true });
+    await renderSetlistList({ openNew: true });
 
     expect(await screen.findByRole('dialog', { name: 'New setlist' })).toBeInTheDocument();
     await waitFor(() => {
@@ -71,8 +65,8 @@ describe('SetlistList opened with the open-new route state', () => {
     expect(screen.getByRole('dialog', { name: 'New setlist' })).toBeInTheDocument();
   });
 
-  it('should leave the form closed without the route state', () => {
-    renderSetlistList(null);
+  it('should leave the form closed without the route state', async () => {
+    await renderSetlistList(null);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -80,7 +74,7 @@ describe('SetlistList opened with the open-new route state', () => {
 
 describe('SongList opened with the open-new route state', () => {
   it('should open the new-song form and clear the route state', async () => {
-    renderSongList({ openNew: true });
+    await renderSongList({ openNew: true });
 
     expect(await screen.findByRole('dialog', { name: 'New song' })).toBeInTheDocument();
     await waitFor(() => {
@@ -89,8 +83,8 @@ describe('SongList opened with the open-new route state', () => {
     expect(screen.getByRole('dialog', { name: 'New song' })).toBeInTheDocument();
   });
 
-  it('should leave the form closed without the route state', () => {
-    renderSongList(null);
+  it('should leave the form closed without the route state', async () => {
+    await renderSongList(null);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

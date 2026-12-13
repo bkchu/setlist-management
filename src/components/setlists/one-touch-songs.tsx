@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Song, getAllKeyedFiles } from "@/types";
 import { StarIcon } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { FileViewer } from "@/components/setlists/FileViewer";
 import {
   Command,
@@ -97,7 +97,7 @@ export function OneTouchSongs({
     ) {
       setShowFileViewer(false);
       setSelectedSongId(null);
-      navigate(`/song/${selectedSongId}`);
+      navigate({ to: "/song/$id", params: { id: selectedSongId } });
     }
   }, [
     selectedSongId,

@@ -1,5 +1,5 @@
 import { Home, ListMusic, Music, Settings } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { isNavItemActive } from "@/lib/nav-match";
 
@@ -30,7 +30,7 @@ const NAV_ITEMS = [
  * the 1px accent edge + foreground color. No gradient, no glass.
  */
 export function MobileNav() {
-  const { pathname } = useLocation();
+  const pathname = useLocation({ select: (location) => location.pathname });
 
   return (
     <nav className="border-t border-hairline bg-surface-sunken">

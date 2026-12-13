@@ -1,4 +1,8 @@
-import { useParams, useNavigate } from "react-router-dom";
+import {
+  linkOptions,
+  useNavigate,
+  useParams,
+} from "@tanstack/react-router";
 import { useGetSetlist } from "@/api/setlists/get";
 import { useUpdateSetlist } from "@/api/setlists/put";
 import { useSongs } from "@/hooks/use-songs";
@@ -109,7 +113,7 @@ const DragPreview = React.memo(function DragPreview({
 });
 
 export function SetlistPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams({ strict: false });
   const { data: setlist, isLoading } = useGetSetlist({ setlistId: id });
   const updateSetlistMutation = useUpdateSetlist();
   const { songs } = useSongs();
@@ -242,7 +246,7 @@ export function SetlistPage() {
 
   useEffect(() => {
     if (!setlist && !isLoading) {
-      navigate("/setlists");
+      navigate({ to: "/setlists" });
       toast.error("Setlist not found");
     }
   }, [setlist, navigate, isLoading]);
@@ -457,9 +461,17 @@ export function SetlistPage() {
 
   const breadcrumbItems = useMemo(
     () => [
-      { href: "/setlists", label: "Setlists" },
+      { label: "Setlists", link: linkOptions({ to: "/setlists" }) },
       ...(setlist
-        ? [{ href: `/setlist/${setlist.id}`, label: setlist.name }]
+        ? [
+            {
+              label: setlist.name,
+              link: linkOptions({
+                to: "/setlist/$id",
+                params: { id: setlist.id },
+              }),
+            },
+          ]
         : []),
     ],
     [setlist]

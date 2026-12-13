@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   CommandDialog,
   CommandEmpty,
@@ -22,11 +22,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useSongs } from "@/hooks/use-songs";
 import { filterPaletteEntries } from "@/lib/palette-filter";
+import type { StaticRoutePath } from "@/lib/route-paths";
 import { format } from "date-fns";
 
 interface PaletteAction {
   label: string;
-  path: string;
+  path: StaticRoutePath;
   keywords: string[];
   icon: LucideIcon;
   openNew?: boolean;
@@ -91,7 +92,7 @@ function CommandPalette() {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const pathname = useLocation({ select: (location) => location.pathname });
   const { user } = useAuth();
   const { data: setlists = [] } = useGetSetlistsByOrganization(
     user?.organizationId
@@ -121,20 +122,21 @@ function CommandPalette() {
     }
   };
 
-  const go = (path: string) => {
+  const go = (to: "/setlist/$id" | "/song/$id", id: string) => {
     handleOpenChange(false);
-    navigate(path);
+    navigate({ to, params: { id } });
   };
 
   const runAction = (action: PaletteAction) => {
     handleOpenChange(false);
 
     if (!action.openNew) {
-      navigate(action.path);
+      navigate({ to: action.path });
       return;
     }
 
-    navigate(action.path, {
+    navigate({
+      to: action.path,
       state: { openNew: true },
       replace: pathname === action.path,
     });
@@ -234,7 +236,7 @@ function CommandPalette() {
                 <CommandItem
                   key={setlist.id}
                   value={`setlist-${setlist.id}`}
-                  onSelect={() => go(`/setlist/${setlist.id}`)}
+                  onSelect={() => go("/setlist/$id", setlist.id)}
                 >
                   <SearchIcon
                     className="h-3.5 w-3.5"
@@ -258,7 +260,7 @@ function CommandPalette() {
                 <CommandItem
                   key={song.id}
                   value={`song-${song.id}`}
-                  onSelect={() => go(`/song/${song.id}`)}
+                  onSelect={() => go("/song/$id", song.id)}
                 >
                   <MusicIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span className="flex-1 truncate">{song.title}</span>
