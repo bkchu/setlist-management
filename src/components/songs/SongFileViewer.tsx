@@ -123,7 +123,7 @@ export function SongFileViewer({ song }: SongFileViewerProps) {
   // Empty state
   if (keysWithFiles.length === 0) {
     return (
-      <div className="rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl">
+      <div className="rounded-md border border-hairline bg-surface-elevated p-6">
         <div className="flex flex-col items-center justify-center py-8 text-center">
           <FolderOpenIcon className="mb-3 h-10 w-10 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">No files uploaded yet</p>
@@ -138,14 +138,14 @@ export function SongFileViewer({ song }: SongFileViewerProps) {
   const maxPdfWidth = Math.min(containerWidth * 0.95, 800);
 
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 backdrop-blur-xl">
+    <div className="rounded-md border border-hairline bg-surface-elevated">
       {/* Key tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-white/10 p-3">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-hairline p-3">
         <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
         <span className="shrink-0 text-sm font-medium text-foreground">
           Files
         </span>
-        <div className="mx-2 h-4 w-px bg-white/10" />
+        <div className="mx-2 h-4 w-px bg-hairline" />
         <div className="flex gap-1.5">
           {keysWithFiles.map(([key, files]) => (
             <button
@@ -155,19 +155,19 @@ export function SongFileViewer({ song }: SongFileViewerProps) {
                 setSelectedFileIndex(0);
               }}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                "flex items-center gap-1.5 rounded-sm border px-2 py-1 font-mono text-label transition-colors duration-fast ease-out-quart",
                 selectedKey === key
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                  ? "border-honey text-honey bg-honey-soft"
+                  : "border-hairline text-fg-muted hover:text-fg hover:bg-surface-elevated"
               )}
             >
               {key}
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px]",
+                  "rounded-sm px-1 py-0 font-mono text-label",
                   selectedKey === key
-                    ? "bg-primary-foreground/20 text-primary-foreground"
-                    : "bg-white/10"
+                    ? "text-honey/70"
+                    : "text-fg-dim"
                 )}
               >
                 {files!.length}
@@ -188,8 +188,8 @@ export function SongFileViewer({ song }: SongFileViewerProps) {
               className={cn(
                 "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-all",
                 selectedFileIndex === index
-                  ? "border border-primary/20 bg-primary/10 text-foreground"
-                  : "border border-transparent hover:bg-white/5"
+                  ? "border border-honey/40 bg-honey-soft text-fg"
+                  : "border border-transparent hover:bg-surface-elevated"
               )}
             >
               <FileIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -201,14 +201,14 @@ export function SongFileViewer({ song }: SongFileViewerProps) {
         {/* Preview */}
         <div className="lg:col-span-3" ref={containerRef}>
           {currentFile && (
-            <div className="rounded-lg border border-white/10 bg-card/50">
+            <div className="rounded-md border border-hairline">
               {/* File header */}
-              <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+              <div className="flex items-center justify-between border-b border-hairline px-4 py-2.5">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="truncate text-sm font-medium">
                     {currentFile.name}
                   </span>
-                  <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  <span className="shrink-0 rounded-sm border border-honey/40 px-1.5 py-0.5 font-mono text-label text-honey">
                     {selectedKey}
                   </span>
                 </div>

@@ -65,8 +65,8 @@ const STATUS_ORDER: InviteStatus[] = ["active", "used", "expired"];
 // Status badge styling based on design.json
 function StatusBadge({ status }: { status: InviteStatus }) {
   const styles = {
-    active: "bg-primary/15 text-primary border-primary/20",
-    used: "bg-white/5 text-muted-foreground border-white/10",
+    active: "border-honey/40 bg-honey-soft text-honey",
+    used: "border-hairline bg-transparent text-fg-muted",
     expired: "bg-destructive/15 text-destructive border-destructive/20",
   };
 
@@ -79,7 +79,7 @@ function StatusBadge({ status }: { status: InviteStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 font-mono text-label",
         styles[status]
       )}
     >
@@ -103,12 +103,12 @@ function StatCard({
 }) {
   const variantStyles = {
     default: "text-foreground",
-    primary: "text-primary",
+    primary: "text-honey",
     muted: "text-muted-foreground",
   };
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-white/5 bg-white/[0.02] p-4 transition-colors hover:bg-white/[0.04]">
+    <div className="rounded-md border border-hairline p-4 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated">
       <div className="flex items-start justify-between">
         <div>
           <p className={cn("text-2xl font-bold", variantStyles[variant])}>
@@ -116,7 +116,7 @@ function StatCard({
           </p>
           <p className="text-xs text-muted-foreground mt-1">{label}</p>
         </div>
-        <div className="rounded-lg bg-white/5 p-2">
+        <div className="rounded-md bg-surface-elevated p-2">
           <Icon className="h-4 w-4 text-muted-foreground" />
         </div>
       </div>
@@ -140,17 +140,17 @@ function FilterPill({
     <button
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+        "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-label transition-colors duration-fast ease-out-quart",
         isActive
-          ? "bg-primary/15 text-primary border border-primary/30"
-          : "bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+          ? "border-honey/40 bg-honey-soft text-honey"
+          : "border-hairline text-fg-muted hover:bg-surface-elevated hover:text-fg"
       )}
     >
       {label}
       <span
         className={cn(
-          "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-          isActive ? "bg-primary/20" : "bg-white/10"
+          "rounded-sm px-1 font-mono text-label",
+          isActive ? "text-honey" : "text-fg-dim"
         )}
       >
         {count}
@@ -187,9 +187,9 @@ function InviteTableRow({
   );
 
   return (
-    <tr className="border-b border-white/5 transition-colors hover:bg-white/[0.02]">
+    <tr className="border-b border-hairline transition-colors duration-fast ease-out-quart hover:bg-surface-elevated">
       <td className="py-4 px-4">
-        <span className="font-mono text-sm font-medium text-foreground">
+        <span className="font-mono text-label text-fg">
           {code.code}
         </span>
       </td>
@@ -199,11 +199,11 @@ function InviteTableRow({
       <td className="py-4 px-4">
         {status === "active" ? (
           <span className="flex items-center gap-1.5 text-sm text-foreground">
-            <ClockIcon className="h-3.5 w-3.5 text-primary" />
+            <ClockIcon className="h-3 w-3 text-honey" />
             {hoursRemaining}h {minutesRemaining}m
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground">—</span>
+          <span className="text-body text-fg-dim font-mono">·</span>
         )}
       </td>
       <td className="py-4 px-4">
@@ -223,7 +223,7 @@ function InviteTableRow({
             {code.usedBy}
           </span>
         ) : (
-          <span className="text-sm text-muted-foreground">—</span>
+          <span className="text-body text-fg-dim font-mono">·</span>
         )}
       </td>
       <td className="py-4 px-4">
@@ -311,7 +311,7 @@ function InviteMobileCard({
   );
 
   return (
-    <div className="rounded-xl border border-white/10 bg-card/50 p-4 space-y-4">
+    <div className="rounded-md border border-hairline bg-transparent p-4 space-y-4">
       <div className="flex items-start justify-between">
         <div>
           <span className="font-mono text-base font-semibold text-foreground">
@@ -319,7 +319,7 @@ function InviteMobileCard({
           </span>
           {status === "active" && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
-              <ClockIcon className="h-3 w-3 text-primary" />
+              <ClockIcon className="h-3 w-3 text-honey" />
               {hoursRemaining}h {minutesRemaining}m remaining
             </p>
           )}
@@ -449,7 +449,7 @@ export function JoinCodeManager() {
       const expiryText = expiresAt
         ? ` (expires ${format(new Date(expiresAt), "MMM d 'at' h:mm a")})`
         : "";
-      const message = `Join our Setlify team: ${joinUrl}${expiryText}`;
+      const message = `Join our worship team on The Sunday Setlist: ${joinUrl}${expiryText}`;
       await navigator.clipboard.writeText(message);
       toast.success("Message copied!");
     } catch {
@@ -459,12 +459,12 @@ export function JoinCodeManager() {
 
   const handleComposeEmailInvite = (code: string, expiresAt: string) => {
     const joinUrl = getJoinUrl(code);
-    const subject = encodeURIComponent("Join our Setlify team");
+    const subject = encodeURIComponent("Join our worship team on The Sunday Setlist");
     const expiryText = expiresAt
       ? format(new Date(expiresAt), "MMM d 'at' h:mm a")
       : null;
     const body = encodeURIComponent(
-      `Hi!\n\nJoin our worship team on Setlify:\n${joinUrl}\n\n${
+      `Hi!\n\nJoin our worship team on The Sunday Setlist:\n${joinUrl}\n\n${
         expiryText ? `This link expires ${expiryText}.` : ""
       }\n\nSee you there!`
     );
@@ -524,10 +524,10 @@ export function JoinCodeManager() {
 
   if (!isOwner) {
     return (
-      <Card className="border-white/10 bg-card/50">
+      <Card className="border border-hairline">
         <CardContent className="p-6">
           <div className="flex items-start gap-4">
-            <div className="rounded-xl bg-white/5 p-3">
+            <div className="rounded-md bg-surface-elevated p-3">
               <LinkIcon className="h-5 w-5 text-muted-foreground" />
             </div>
             <div>
@@ -545,7 +545,7 @@ export function JoinCodeManager() {
   return (
     <div className="space-y-6">
       {/* Create Invite Card */}
-      <Card className="border-white/10 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-xl">
+      <Card className="border border-hairline">
         <CardContent className="p-6">
           {/* Stats Row */}
           <div className="grid grid-cols-3 gap-3 mb-6">
@@ -577,7 +577,7 @@ export function JoinCodeManager() {
                   Expires in
                 </Label>
                 <Select value={expiresInHours} onValueChange={setExpiresInHours}>
-                  <SelectTrigger id="expiration" className="bg-white/5 border-white/10">
+                  <SelectTrigger id="expiration" className="border-hairline bg-surface-sunken">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -612,10 +612,10 @@ export function JoinCodeManager() {
 
             {/* Latest invite success banner */}
             {latestInvite && (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-3">
+              <div className="rounded-md border border-hairline p-4 flex flex-col gap-3">
                 <div className="flex items-start gap-3">
-                  <div className="rounded-lg bg-primary/10 p-2">
-                    <SparklesIcon className="h-4 w-4 text-primary" />
+                  <div className="rounded-md bg-honey-soft p-2">
+                    <SparklesIcon className="h-3.5 w-3.5 text-honey" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-foreground">Invite ready!</p>
@@ -623,7 +623,7 @@ export function JoinCodeManager() {
                       Expires {format(new Date(latestInvite.expiresAt), "MMM d 'at' h:mm a")}
                     </p>
                   </div>
-                  <code className="hidden sm:block rounded-md bg-background/50 px-2 py-1 text-xs font-mono text-foreground">
+                  <code className="hidden sm:block rounded-sm border border-hairline px-2 py-1 font-mono text-label text-fg">
                     {latestInvite.code}
                   </code>
                 </div>
@@ -660,10 +660,10 @@ export function JoinCodeManager() {
       </Card>
 
       {/* Invite Links Table Card */}
-      <Card className="border-white/10 bg-card/50 backdrop-blur-xl">
+      <Card className="border border-hairline">
         <CardContent className="p-0">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 border-b border-white/5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 border-b border-hairline">
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { value: "all" as const, label: "All", count: joinCodes.length },
@@ -698,7 +698,7 @@ export function JoinCodeManager() {
             </div>
           ) : joinCodes.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-              <div className="rounded-xl bg-white/5 p-4 mb-4">
+              <div className="rounded-md bg-surface-elevated p-4 mb-4">
                 <LinkIcon className="h-8 w-8 text-muted-foreground" />
               </div>
               <h3 className="font-semibold text-foreground">No invites yet</h3>
@@ -716,7 +716,7 @@ export function JoinCodeManager() {
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-white/5 bg-white/[0.02]">
+                    <tr className="border-b border-hairline bg-surface-sunken">
                       <th className="py-3 px-4 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Code
                       </th>

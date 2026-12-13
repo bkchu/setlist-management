@@ -1,8 +1,7 @@
-import * as React from 'react';
+import * as React from "react";
 
-import { cn } from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
-// Using type instead of interface to avoid empty interface linting error
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
@@ -11,7 +10,21 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          'flex h-10 w-full rounded-lg border border-white/10 bg-card px-3 py-2 text-sm text-[#f8faf8] shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-[#f8faf8] placeholder:text-muted-foreground hover:border-white/20 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 autofill:bg-card autofill:text-[#f8faf8] [&:-webkit-autofill]:bg-card [&:-webkit-autofill]:text-[#f8faf8] [&:-webkit-autofill]:[-webkit-text-fill-color:#f8faf8] [&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_var(--card)]',
+          [
+            "flex h-[34px] w-full rounded-md",
+            "border border-hairline bg-surface-sunken",
+            "px-3 py-2 text-body text-fg",
+            "transition-colors duration-fast ease-out-quart",
+            "file:border-0 file:bg-transparent file:text-body file:font-medium file:text-fg",
+            "placeholder:text-fg-dim",
+            "hover:border-hairline-strong",
+            "focus-visible:outline-none focus-visible:border-hairline-strong",
+            "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base",
+            "disabled:cursor-not-allowed disabled:opacity-40",
+            // Defeat autofill yellow flash
+            "[&:-webkit-autofill]:[-webkit-text-fill-color:var(--fg-default)]",
+            "[&:-webkit-autofill]:shadow-[inset_0_0_0px_1000px_var(--bg-sunken)]",
+          ].join(" "),
           className
         )}
         ref={ref}
@@ -20,6 +33,6 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
     );
   }
 );
-Input.displayName = 'Input';
+Input.displayName = "Input";
 
 export { Input };

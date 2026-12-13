@@ -1,19 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { AuthError } from "@supabase/supabase-js";
+import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
 
 function isSupabaseAuthError(
   error: unknown
@@ -30,21 +23,19 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     if (isLoading || isSubmitting) {
-      return; // Wait for auth/submission to complete
+      return;
     }
-    // Supabase redirects here with the user session in the `useAuth` hook
-    // after they click the password reset link.
-    // If there's no user after loading is complete, they shouldn't be here.
+
     if (!user) {
-      toast.error("Invalid Link", {
-        description: "The password reset link is invalid or has expired.",
+      toast.error("Invalid link", {
+        description: "The password reset link is invalid or expired.",
       });
       navigate("/login");
     }
   }, [user, navigate, isLoading, isSubmitting]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (eventArgs: React.FormEvent) => {
+    eventArgs.preventDefault();
 
     if (password !== confirmPassword) {
       toast.error("Passwords do not match");
@@ -52,17 +43,17 @@ export default function ResetPasswordPage() {
     }
 
     setIsSubmitting(true);
+
     try {
       await updatePassword(password);
-      toast.success("Password Updated", {
-        description: "You can now sign in with your new password.",
+      toast.success("Password updated", {
+        description: "Sign in with your new password.",
       });
       navigate("/login");
     } catch (error) {
-      console.log("error", error);
       let description = "Could not update password.";
+
       if (isSupabaseAuthError(error) && error.code === "same_password") {
-        console.log("same_password");
         description =
           "Your new password must be different from your old password.";
       } else if (error instanceof Error) {
@@ -77,55 +68,51 @@ export default function ResetPasswordPage() {
     }
   };
 
-  // if (isLoading || !user) {
-  //   return (
-  //     <div className="flex h-screen items-center justify-center">
-  //       Loading...
-  //     </div>
-  //   );
-  // }
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <Card className="w-full max-w-md border-white/10 bg-card/90 backdrop-blur-xl">
-        <CardHeader>
-          <CardTitle>Reset Your Password</CardTitle>
-          <CardDescription>
-            Enter a new password for your account.
-          </CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">New Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={6}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm-password">Confirm New Password</Label>
-              <Input
-                id="confirm-password"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                minLength={6}
-              />
-            </div>
-          </CardContent>
-          <CardFooter>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? "Updating..." : "Update Password"}
-            </Button>
-          </CardFooter>
+    <div className="min-h-dvh bg-surface-base flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-sm flex flex-col gap-8">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <SundaySetlistLogo className="h-8 w-8 text-fg" />
+          <div>
+            <h1 className="text-headline text-fg">Reset password</h1>
+            <p className="mt-1 text-body text-fg-muted">
+              Enter a new password for your account.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="password">New password</Label>
+            <Input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(eventArgs) => setPassword(eventArgs.target.value)}
+              required
+              minLength={6}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="confirm-password">Confirm new password</Label>
+            <Input
+              id="confirm-password"
+              type="password"
+              value={confirmPassword}
+              onChange={(eventArgs) =>
+                setConfirmPassword(eventArgs.target.value)
+              }
+              required
+              minLength={6}
+            />
+          </div>
+
+          <Button type="submit" disabled={isLoading || isSubmitting}>
+            {isLoading || isSubmitting ? "Updating" : "Update password"}
+          </Button>
         </form>
-      </Card>
+      </div>
     </div>
   );
 }

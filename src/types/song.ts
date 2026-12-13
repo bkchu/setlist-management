@@ -66,6 +66,39 @@ export interface SongSection {
 
 export type SectionOrder = SongSection[];
 
+/**
+ * Legacy persisted section orders may have non-unique or missing ids
+ * (e.g. id === "verse" repeated). React keys and dnd-kit sortable ids
+ * must be unique, so assign a fresh id to any section whose id is
+ * missing or already seen. Returns a new array; safe to call once when
+ * seeding editable state.
+ */
+export function normalizeSectionOrder(
+  order: SectionOrder | undefined | null
+): SectionOrder {
+  if (!order || order.length === 0) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+
+  return order.map((section) => {
+    const hasUniqueId =
+      typeof section.id === "string" &&
+      section.id.length > 0 &&
+      !seen.has(section.id);
+
+    if (hasUniqueId) {
+      seen.add(section.id);
+      return section;
+    }
+
+    const freshId = crypto.randomUUID();
+    seen.add(freshId);
+    return { ...section, id: freshId };
+  });
+}
+
 export interface Song {
   id: string;
   title: string;

@@ -14,7 +14,11 @@ import { useNavigate } from "react-router-dom";
 export default function Songs() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: songs = [] } = useGetSongsByOrganization(user?.organizationId);
+  const {
+    data: songs = [],
+    isLoading,
+    isPending,
+  } = useGetSongsByOrganization(user?.organizationId);
   const createSong = useCreateSong();
   const updateSong = useUpdateSong();
   const deleteSong = useDeleteSong();
@@ -24,7 +28,7 @@ export default function Songs() {
   const handleAddSong = async (songData: Partial<Song>) => {
     try {
       if (!user?.organizationId) throw new Error("No organization selected");
-      await createSong.mutateAsync({
+      const created = await createSong.mutateAsync({
         title: songData.title!,
         artist: songData.artist,
         notes: songData.notes,
@@ -37,9 +41,9 @@ export default function Songs() {
       });
       navigate(`/song/${created.id}`);
     } catch (error) {
-      toast.error("Error", {
+      toast.error("Couldn't create song", {
         description:
-          error instanceof Error ? error.message : "Failed to add song",
+          error instanceof Error ? error.message : "Try again in a moment.",
       });
     }
   };
@@ -75,9 +79,10 @@ export default function Songs() {
   };
 
   return (
-    <AppLayout title="Songs" subtitle="Manage your song library">
+    <AppLayout title="Songs">
       <SongList
         songs={songs}
+        isLoading={isLoading || isPending}
         onAddSong={handleAddSong}
         onEditSong={(id, data) => {
           setSelectedSong(songs.find((s) => s.id === id) || null);

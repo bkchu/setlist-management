@@ -121,14 +121,14 @@ function SortableRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2",
+        "flex items-center justify-between gap-2 rounded-md border border-hairline px-3 py-2",
         isDragging && "ring-1 ring-primary/40 shadow-lg"
       )}
     >
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/10 bg-white/5 text-muted-foreground hover:text-foreground"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-hairline text-fg-muted hover:text-fg hover:bg-surface-elevated"
           {...attributes}
           {...listeners}
           aria-label="Reorder section"
@@ -228,7 +228,7 @@ export function SectionOrderEditor({
         <div className="flex items-center justify-between">
           <div className="space-y-0.5">
             <p className="text-sm font-medium text-foreground">Section order</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-label text-fg-muted">
               Tap to add, drag to reorder, tap × to remove.
             </p>
           </div>
@@ -248,11 +248,11 @@ export function SectionOrderEditor({
       <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2">
         {SECTION_PRESETS.map((section) => (
           <Button
-            key={section.type}
+            key={section.label}
             type="button"
             variant="secondary"
             size="sm"
-            className="h-9 justify-center px-2 text-xs sm:text-sm font-semibold border-white/10 bg-white/8 hover:bg-white/12"
+            className="h-8 justify-center px-2 text-title border-hairline bg-transparent hover:bg-surface-elevated"
             onClick={() => handleAddSection(section.type, section.label)}
           >
             {section.displayLabel || section.label}
@@ -260,9 +260,9 @@ export function SectionOrderEditor({
         ))}
       </div>
 
-      <div className="rounded-lg border border-white/10 bg-white/5 p-3">
+      <div className="rounded-md border border-hairline p-3">
         {value.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-label text-fg-muted">
             Build the order. Add sections in the order you plan to play them.
           </p>
         ) : (

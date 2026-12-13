@@ -40,9 +40,9 @@ export function OneTouchSongItem({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "group flex items-center gap-3 rounded-xl border border-white/10 bg-card/80 p-4 shadow-sm transition-all duration-200",
+        "group flex items-center gap-3 border-b border-hairline px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated",
         isDragging && "z-50 scale-[1.02] shadow-lg shadow-black/20 ring-2 ring-primary/50",
-        !isDragging && "hover:border-white/20 hover:bg-card"
+        !isDragging && "hover:border-hairline-strong"
       )}
     >
       {/* Drag Handle */}
@@ -53,7 +53,7 @@ export function OneTouchSongItem({
             {...listeners}
             className={cn(
               "flex h-8 w-8 cursor-grab items-center justify-center rounded-lg text-muted-foreground transition-colors",
-              "hover:bg-white/5 hover:text-foreground",
+              "hover:bg-surface-elevated hover:text-fg",
               "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
               isDragging && "cursor-grabbing"
             )}
@@ -68,7 +68,7 @@ export function OneTouchSongItem({
 
       {/* Slot Number */}
       <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 ring-2 ring-primary/30">
-        <span className="text-sm font-bold text-primary">{index + 1}</span>
+        <span className="font-mono text-label text-fg-dim">{index + 1}</span>
       </div>
 
       {/* Song Info */}

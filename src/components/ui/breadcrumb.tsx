@@ -14,21 +14,30 @@ interface BreadcrumbProps {
 
 export function Breadcrumb({ items, className }: BreadcrumbProps) {
   return (
-    <nav className={cn("flex items-center space-x-1 text-sm text-muted-foreground", className)}>
+    <nav
+      className={cn(
+        "flex items-center gap-1.5 text-label text-fg-muted",
+        className
+      )}
+    >
       <Link
         to="/"
-        className="flex items-center hover:text-foreground"
+        className="inline-flex items-center text-fg-dim hover:text-fg transition-colors duration-fast ease-out-quart"
+        aria-label="Home"
       >
-        <HomeIcon className="h-4 w-4" />
+        <HomeIcon className="h-3 w-3" strokeWidth={1.75} />
       </Link>
       {items.map((item, index) => (
-        <div key={item.href} className="flex items-center">
-          <ChevronRightIcon className="h-4 w-4" />
+        <div key={item.href} className="flex items-center gap-1.5">
+          <ChevronRightIcon
+            className="h-3 w-3 text-fg-dim"
+            strokeWidth={1.75}
+          />
           <Link
             to={item.href}
             className={cn(
-              "ml-1 hover:text-foreground",
-              index === items.length - 1 && "text-foreground font-medium"
+              "hover:text-fg transition-colors duration-fast ease-out-quart",
+              index === items.length - 1 && "text-fg"
             )}
           >
             {item.label}

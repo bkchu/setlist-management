@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-05-14T00:00:00.000Z",
+  "title": "Design System: The Sunday Setlist",
+  "extensions": {
+    "colorMeta": {
+      "bg-base": {
+        "role": "neutral",
+        "displayName": "Lamp-Lit Black",
+        "canonical": "oklch(14% 0.008 60)",
+        "tonalRamp": [
+          "oklch(8% 0.006 60)",
+          "oklch(11% 0.006 60)",
+          "oklch(14% 0.008 60)",
+          "oklch(18% 0.008 60)",
+          "oklch(22% 0.008 60)",
+          "oklch(28% 0.008 60)",
+          "oklch(38% 0.005 60)",
+          "oklch(50% 0.006 60)"
+        ]
+      },
+      "bg-elevated": {
+        "role": "neutral",
+        "displayName": "Elevated Slate",
+        "canonical": "oklch(18% 0.008 60)",
+        "tonalRamp": [
+          "oklch(11% 0.006 60)",
+          "oklch(14% 0.008 60)",
+          "oklch(18% 0.008 60)",
+          "oklch(22% 0.008 60)",
+          "oklch(28% 0.008 60)",
+          "oklch(38% 0.005 60)",
+          "oklch(50% 0.006 60)",
+          "oklch(68% 0.008 60)"
+        ]
+      },
+      "bg-sunken": {
+        "role": "neutral",
+        "displayName": "Sunken Slate",
+        "canonical": "oklch(11% 0.006 60)",
+        "tonalRamp": [
+          "oklch(8% 0.006 60)",
+          "oklch(11% 0.006 60)",
+          "oklch(14% 0.008 60)",
+          "oklch(18% 0.008 60)",
+          "oklch(22% 0.008 60)",
+          "oklch(28% 0.008 60)",
+          "oklch(38% 0.005 60)",
+          "oklch(50% 0.006 60)"
+        ]
+      },
+      "bg-overlay": {
+        "role": "neutral",
+        "displayName": "Overlay Slate",
+        "canonical": "oklch(20% 0.008 60)",
+        "tonalRamp": [
+          "oklch(11% 0.006 60)",
+          "oklch(14% 0.008 60)",
+          "oklch(18% 0.008 60)",
+          "oklch(20% 0.008 60)",
+          "oklch(28% 0.008 60)",
+          "oklch(38% 0.005 60)",
+          "oklch(50% 0.006 60)",
+          "oklch(68% 0.008 60)"
+        ]
+      },
+      "fg-default": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "oklch(92% 0.008 60)",
+        "tonalRamp": [
+          "oklch(50% 0.006 60)",
+          "oklch(60% 0.008 60)",
+          "oklch(68% 0.008 60)",
+          "oklch(78% 0.008 60)",
+          "oklch(85% 0.008 60)",
+          "oklch(92% 0.008 60)",
+          "oklch(96% 0.005 60)",
+          "oklch(98% 0.003 60)"
+        ]
+      },
+      "fg-muted": {
+        "role": "neutral",
+        "displayName": "Margin Gray",
+        "canonical": "oklch(68% 0.008 60)"
+      },
+      "fg-dim": {
+        "role": "neutral",
+        "displayName": "Whisper Gray",
+        "canonical": "oklch(50% 0.006 60)"
+      },
+      "fg-on-accent": {
+        "role": "neutral",
+        "displayName": "Lamp-Lit On-Accent",
+        "canonical": "oklch(18% 0.04 60)"
+      },
+      "border-hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(28% 0.005 60)"
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "oklch(38% 0.005 60)"
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Honey Accent",
+        "canonical": "oklch(78% 0.13 75)",
+        "tonalRamp": [
+          "oklch(20% 0.03 75)",
+          "oklch(30% 0.05 75)",
+          "oklch(40% 0.07 75)",
+          "oklch(50% 0.09 75)",
+          "oklch(60% 0.11 75)",
+          "oklch(70% 0.12 75)",
+          "oklch(78% 0.13 75)",
+          "oklch(88% 0.10 75)"
+        ]
+      },
+      "accent-muted": {
+        "role": "primary",
+        "displayName": "Muted Honey",
+        "canonical": "oklch(58% 0.09 75)"
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Soft Honey",
+        "canonical": "oklch(30% 0.04 75)"
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "Destructive Coral",
+        "canonical": "oklch(60% 0.18 25)"
+      },
+      "destructive-soft": {
+        "role": "tertiary",
+        "displayName": "Destructive Coral Soft",
+        "canonical": "oklch(28% 0.06 25)"
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Quiet Success",
+        "canonical": "oklch(70% 0.10 150)"
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Warning Amber",
+        "canonical": "oklch(75% 0.14 85)"
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Dashboard hero only. At most once per page." },
+      "headline": { "displayName": "Headline", "purpose": "Page titles, setlist names on the setlist detail page." },
+      "title": { "displayName": "Title", "purpose": "Card titles, row titles, sidebar items, button labels." },
+      "body": { "displayName": "Body", "purpose": "Paragraphs, descriptions, helper text. Cap at 65-75ch." },
+      "label": { "displayName": "Label", "purpose": "Form field labels, metadata captions." },
+      "mono": { "displayName": "Mono", "purpose": "Musical and temporal data: keys, durations, tempos, numeric dates." }
+    },
+    "shadows": [
+      { "name": "ambient-low", "value": "0 4px 16px -4px oklch(0% 0 0 / 0.5)", "purpose": "Popovers, dropdowns, hover cards." },
+      { "name": "ambient-modal", "value": "0 16px 40px -12px oklch(0% 0 0 / 0.6)", "purpose": "Dialogs and command palettes. One on screen at a time." }
+    ],
+    "motion": [
+      { "name": "ease-out-quart", "value": "cubic-bezier(0.25, 1, 0.5, 1)", "purpose": "Default easing for all state transitions." },
+      { "name": "duration-fast", "value": "150ms", "purpose": "Hover, focus, row-state transitions." },
+      { "name": "duration-medium", "value": "200ms", "purpose": "Drawer open, popover reveal, skeleton fade-in." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary CTA per page. Honey accent fill, dark text.",
+      "html": "<button class=\"ds-btn-primary\">Create setlist</button>",
+      "css": ".ds-btn-primary { background: oklch(78% 0.13 75); color: oklch(18% 0.04 60); font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.005em; padding: 8px 14px; height: 32px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; transition: background 150ms cubic-bezier(0.25, 1, 0.5, 1); } .ds-btn-primary:hover { background: oklch(58% 0.09 75); } .ds-btn-primary:focus-visible { outline: 1px solid oklch(78% 0.13 75); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary actions, toolbar buttons, row actions.",
+      "html": "<button class=\"ds-btn-ghost\">Cancel</button>",
+      "css": ".ds-btn-ghost { background: transparent; color: oklch(92% 0.008 60); font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; padding: 8px 12px; height: 32px; border: 1px solid oklch(28% 0.005 60); border-radius: 6px; cursor: pointer; transition: background 150ms cubic-bezier(0.25, 1, 0.5, 1), border-color 150ms cubic-bezier(0.25, 1, 0.5, 1); } .ds-btn-ghost:hover { background: oklch(18% 0.008 60); border-color: oklch(38% 0.005 60); } .ds-btn-ghost:focus-visible { outline: 1px solid oklch(78% 0.13 75); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "Standard form field. Sunken background, hairline border, accent focus ring.",
+      "html": "<input class=\"ds-input-text\" type=\"text\" placeholder=\"Search songs\" />",
+      "css": ".ds-input-text { background: oklch(11% 0.006 60); color: oklch(92% 0.008 60); font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.55; padding: 8px 12px; height: 34px; width: 100%; border: 1px solid oklch(28% 0.005 60); border-radius: 6px; outline: none; transition: border-color 150ms cubic-bezier(0.25, 1, 0.5, 1); } .ds-input-text::placeholder { color: oklch(50% 0.006 60); } .ds-input-text:hover { border-color: oklch(38% 0.005 60); } .ds-input-text:focus-visible { border-color: oklch(38% 0.005 60); outline: 1px solid oklch(78% 0.13 75); outline-offset: 1px; }"
+    },
+    {
+      "name": "Song Key Chip",
+      "kind": "chip",
+      "refersTo": "chip-key",
+      "description": "Mono-text notation chip. Hairline border, no fill. Used for song keys, time signatures, tempo.",
+      "html": "<span class=\"ds-chip-key\">Em</span>",
+      "css": ".ds-chip-key { background: transparent; color: oklch(92% 0.008 60); font-family: 'Geist Mono', ui-monospace, SFMono-Regular, monospace; font-size: 0.8125rem; font-weight: 500; line-height: 1.3; padding: 2px 6px; height: 22px; display: inline-flex; align-items: center; border: 1px solid oklch(28% 0.005 60); border-radius: 4px; }"
+    },
+    {
+      "name": "Setlist Row",
+      "kind": "custom",
+      "refersTo": "row-list",
+      "description": "The dominant list-item pattern. Hairline bottom border, hover background, optional 1px accent left edge when active.",
+      "html": "<a class=\"ds-row\" href=\"#\"><div class=\"ds-row-left\"><div class=\"ds-row-title\">Sunday Morning Service</div><div class=\"ds-row-meta\"><span>May 18</span><span class=\"ds-row-dot\">·</span><span>9 songs</span></div></div><svg class=\"ds-row-chevron\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><polyline points=\"9 18 15 12 9 6\"/></svg></a>",
+      "css": ".ds-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; min-height: 44px; border-bottom: 1px solid oklch(28% 0.005 60); color: oklch(92% 0.008 60); text-decoration: none; transition: background 150ms cubic-bezier(0.25, 1, 0.5, 1); position: relative; } .ds-row:hover { background: oklch(18% 0.008 60); } .ds-row-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; } .ds-row-title { font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; line-height: 1.35; color: oklch(92% 0.008 60); } .ds-row-meta { display: flex; align-items: center; gap: 6px; font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; line-height: 1.3; color: oklch(68% 0.008 60); } .ds-row-meta .ds-row-dot { opacity: 0.6; } .ds-row-chevron { color: oklch(50% 0.006 60); flex-shrink: 0; }"
+    },
+    {
+      "name": "Sidebar Item",
+      "kind": "nav",
+      "refersTo": "sidebar-item",
+      "description": "Quiet sidebar nav item. Muted at rest, hover lifts to default fg, active gets bg-elevated and 1px accent left edge.",
+      "html": "<a class=\"ds-sidebar-item ds-active\" href=\"#\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18\"/></svg><span>Setlists</span></a>",
+      "css": ".ds-sidebar-item { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; height: 30px; width: 100%; border-radius: 6px; color: oklch(68% 0.008 60); font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 500; line-height: 1.35; text-decoration: none; transition: background 150ms cubic-bezier(0.25, 1, 0.5, 1), color 150ms cubic-bezier(0.25, 1, 0.5, 1); position: relative; } .ds-sidebar-item:hover { color: oklch(92% 0.008 60); background: oklch(18% 0.008 60); } .ds-sidebar-item.ds-active { color: oklch(92% 0.008 60); background: oklch(18% 0.008 60); } .ds-sidebar-item.ds-active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 1px; background: oklch(78% 0.13 75); }"
+    },
+    {
+      "name": "Hero Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The only card the system regularly endorses: a single highlighted next-up setlist on the dashboard.",
+      "html": "<section class=\"ds-card-hero\"><div class=\"ds-card-label\">This Sunday</div><h1 class=\"ds-card-title\">May 18 · Morning Service</h1><div class=\"ds-card-meta\"><span>9 songs</span><span class=\"ds-row-dot\">·</span><span>32 min</span></div></section>",
+      "css": ".ds-card-hero { background: oklch(18% 0.008 60); padding: 20px; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; } .ds-card-hero .ds-card-label { font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; font-weight: 500; color: oklch(78% 0.13 75); text-transform: uppercase; letter-spacing: 0.06em; } .ds-card-hero .ds-card-title { font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 1.625rem; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; color: oklch(92% 0.008 60); margin: 0; } .ds-card-hero .ds-card-meta { display: flex; gap: 8px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 0.8125rem; color: oklch(68% 0.008 60); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Lectern",
+    "overview": "A worship setlist is a service order: a small, sacred document a leader hands to a team. The interface should feel like that document — a focused page on a quiet desk, lit by a single warm lamp. Nothing on the page demands attention for itself; the words, dates, keys, and song names carry all the meaning. The tool is the lectern, not the sermon. The system rejects every music-app reflex: no neon-green-on-black DAW costume, no glow effects, no glassmorphism, no card grids tiled across the dashboard pretending each tile is equally important. It also rejects the generic shadcn default — the look of components arranged without conviction.",
+    "keyCharacteristics": [
+      "Warm dark neutrals (slight orange-yellow hue, not cold blue).",
+      "One accent — muted honey — used on ≤10% of any surface.",
+      "Hairline 1px borders carry structure; shadows are nearly absent.",
+      "Rows, not cards. Cards exist only for true single objects.",
+      "Fixed type scale (1.18 ratio), one family with mono for data.",
+      "Tight radius scale (4 / 6 / 8 px). Nothing softer.",
+      "Motion is 150-200ms ease-out-quart, state-conveying only."
+    ],
+    "rules": [
+      { "name": "The One Voice Rule", "body": "The honey accent is used on ≤10% of any rendered surface. If you have two amber elements competing in the viewport, one is wrong.", "section": "colors" },
+      { "name": "The Warm Black Rule", "body": "The base canvas is never #000 and never cool. The scene is 'kitchen-table laptop under a warm overhead light,' not 'SRE console at 2am.'", "section": "colors" },
+      { "name": "The Hairline Rule", "body": "Borders are 1px. Side-stripe accents wider than 1px are forbidden. Emphasis is always type weight, color, or scale.", "section": "colors" },
+      { "name": "The One Family Rule", "body": "No display/body pairing. Geist Sans carries everything; Geist Mono carries data values only.", "section": "typography" },
+      { "name": "The Display-Per-Page Rule", "body": "Display type appears at most once per page, anchoring the primary user action.", "section": "typography" },
+      { "name": "The Mono-For-Data Rule", "body": "If the value is musical (key, time, tempo, duration, count), it is Mono. If narrative, Sans.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Surfaces are flat at rest. Use tonal layering (sunken/elevated) to distinguish regions, not shadow.", "section": "elevation" },
+      { "name": "The No-Glow Rule", "body": "Glow effects are forbidden. Focus uses a 1px solid accent ring at offset 2px.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use OKLCH for every color value. Never #000, never #fff.",
+      "Do use the honey accent on ≤10% of any surface (The One Voice Rule).",
+      "Do use rows for repeating content; reserve cards for single highlighted objects.",
+      "Do use 1px hairline borders for all structure.",
+      "Do use Geist Sans for all text and Geist Mono only for keys, durations, numeric dates.",
+      "Do keep the type scale fixed: Display 26 / Headline 20 / Title 15 / Body 14 / Label 12 / Mono 13.",
+      "Do use tonal layering for depth.",
+      "Do ship every interactive component with default, hover, focus-visible, active, disabled, loading, and error states.",
+      "Do use skeletons for loading.",
+      "Do use empty states that name the noun and the action.",
+      "Do keep motion to 150-200ms ease-out-quart, state-conveying only."
+    ],
+    "donts": [
+      "Don't ship generic unchanged shadcn output.",
+      "Don't use neon-on-black music-app aesthetics. The accent is muted honey, not electric green.",
+      "Don't use SaaS cream. Radii cap at 8px.",
+      "Don't use glassmorphism, backdrop-filter blur, or semi-transparent white surfaces.",
+      "Don't use glow effects. Focus is a 1px ring, not a fuzzy halo.",
+      "Don't stack equal-weight cards in grids.",
+      "Don't use side-stripe border-left greater than 1px.",
+      "Don't use display fonts in UI labels, buttons, or table headers.",
+      "Don't use gradient text.",
+      "Don't introduce modals for creation. Use inline forms or right-edge drawers.",
+      "Don't decorate motion."
+    ]
+  }
+}

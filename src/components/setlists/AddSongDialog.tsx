@@ -162,7 +162,7 @@ export function AddSongDialog({
       toast.success("Song added", {
         description: hasFileForKey
           ? `${song.title} was added in ${selectedKeyLabel}.`
-          : `${song.title} was added in ${selectedKeyLabel}. No file exists yet — you can upload it now or later from the song page.`,
+          : `${song.title} was added in ${selectedKeyLabel}. No file exists yet. Upload it now or later from the song page.`,
         action: hasFileForKey
           ? undefined
           : {

@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { Header } from "@/components/layout/header";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SongForm } from "@/components/songs/song-form";
 import { SongKeyHistory } from "@/components/songs/SongKeyHistory";
 import { format } from "date-fns";
@@ -22,16 +23,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { KeyedSongFiles, SectionOrder, Song } from "@/types";
-import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  KeyedSongFiles,
+  SectionOrder,
+  Song,
+  normalizeSectionOrder,
+} from "@/types";
+import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 import { SongFileManager } from "@/components/songs/SongFileManager";
 import {
   AlertDialog,
@@ -56,7 +54,9 @@ export default function SongPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   useEffect(() => {
-    if (isSongLoading) return;
+    if (isSongLoading) {
+      return;
+    }
 
     if (!song) {
       navigate("/songs");
@@ -67,52 +67,54 @@ export default function SongPage() {
   }, [song, isSongLoading, navigate]);
 
   useEffect(() => {
-    if (song?.defaultSectionOrder) {
-      setSectionOrder(song.defaultSectionOrder);
-    } else {
-      setSectionOrder([]);
-    }
+    setSectionOrder(normalizeSectionOrder(song?.defaultSectionOrder));
   }, [song]);
 
   const handleEditSong = async (songData: Partial<Song>) => {
-    if (!song) return;
+    if (!song) {
+      return;
+    }
 
     try {
       await updateSongMutation.mutateAsync({ id: song.id, payload: songData });
       setIsEditing(false);
       toast.success("Song updated", {
-        description: "Your changes have been saved",
+        description: "Your changes have been saved.",
       });
     } catch {
       toast.error("Couldn't save changes", {
-        description: "Please try again",
+        description: "Try again in a moment.",
       });
     }
   };
 
   const handleSaveSectionOrder = async () => {
-    if (!song) return;
+    if (!song) {
+      return;
+    }
+
     setIsSavingOrder(true);
+
     try {
       await updateSongMutation.mutateAsync({
         id: song.id,
         payload: { defaultSectionOrder: sectionOrder },
       });
       toast.success("Section order saved", {
-        description:
-          "Defaults will prefill when you add this song to a setlist",
+        description: "Defaults will prefill when you add this song to a setlist.",
       });
     } catch {
-      toast.error("Couldn't save section order", {
-        description: "Please try again",
-      });
+      toast.error("Couldn't save section order");
     } finally {
       setIsSavingOrder(false);
     }
   };
 
   const handleFilesChange = async (keyedFiles: KeyedSongFiles) => {
-    if (!song) return;
+    if (!song) {
+      return;
+    }
+
     try {
       await updateSongMutation.mutateAsync({
         id: song.id,
@@ -120,34 +122,40 @@ export default function SongPage() {
       });
       toast.success("Files updated");
     } catch {
-      toast.error("Couldn't update files", {
-        description: "Please try again",
-      });
+      toast.error("Couldn't update files");
     }
   };
 
   const handleDeleteSong = async () => {
-    if (!song) return;
+    if (!song) {
+      return;
+    }
+
     try {
       await deleteSongMutation.mutateAsync(song.id);
       toast.success("Song deleted");
       setIsDeleteDialogOpen(false);
       navigate("/songs");
     } catch {
-      toast.error("Couldn't delete song", {
-        description: "Please try again",
-      });
+      toast.error("Couldn't delete song");
     }
   };
 
-  // Loading state
+  // Loading state: skeleton in content (no spinner per DESIGN.md)
   if (!song && isSongLoading) {
     return (
       <div className="flex flex-col">
-        <Header title="Loading..." />
-        <div className="flex flex-1 items-center justify-center p-8">
-          <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
+        <Header title="Song" />
+        <main className="flex-1 bg-surface-base">
+          <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+            <Skeleton className="h-3 w-32 mb-6" />
+            <Skeleton className="h-6 w-64 mb-2" />
+            <Skeleton className="h-4 w-40 mb-8" />
+            <Skeleton className="h-px w-full mb-6" />
+            <Skeleton className="h-32 w-full mb-6" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        </main>
       </div>
     );
   }
@@ -158,119 +166,131 @@ export default function SongPage() {
 
   return (
     <div className="flex flex-col">
-      <Header title={song.title} />
+      <Header
+        title={song.title}
+        subtitle={song.artist || undefined}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Actions">
+              <MoreVerticalIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setIsEditing(true)}>
+              <EditIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="text-coral focus:text-coral data-[highlighted]:text-coral"
+              onSelect={() => setIsDeleteDialogOpen(true)}
+            >
+              <Trash2Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </Header>
 
-      <div className="flex-1 overflow-auto p-4 md:p-8">
-        <div className="mx-auto w-full max-w-4xl space-y-6">
-          {/* Breadcrumb */}
-          <Breadcrumb
-            items={[
-              { href: "/songs", label: "Songs" },
-              { href: `/song/${song.id}`, label: song.title },
-            ]}
-          />
-
-          {/* Hero - No card, clean and minimal */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-                {song.title}
-              </h1>
-              {song.artist && (
-                <p className="text-sm text-muted-foreground">{song.artist}</p>
-              )}
-              <p className="text-xs text-muted-foreground/70">
-                Updated {format(new Date(song.updatedAt), "MMM d, yyyy")}
-              </p>
-            </div>
-
-            {/* Actions */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-9 w-9 shrink-0"
-                >
-                  <MoreVerticalIcon className="h-4 w-4" />
-                  <span className="sr-only">Actions</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setIsEditing(true)}>
-                  <EditIcon className="mr-2 h-4 w-4" />
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
-                  onSelect={() => setIsDeleteDialogOpen(true)}
-                >
-                  <Trash2Icon className="mr-2 h-4 w-4" />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+      <main className="flex-1 bg-surface-base">
+        <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+          <div className="mb-6">
+            <Breadcrumb
+              items={[
+                { href: "/songs", label: "Songs" },
+                { href: `/song/${song.id}`, label: song.title },
+              ]}
+            />
           </div>
 
-          {/* Notes - subtle blockquote style */}
-          {song.notes && (
-            <p className="border-l-2 border-primary/30 pl-3 text-sm text-muted-foreground italic">
-              {song.notes}
-            </p>
-          )}
+          {/* Doc-style headline */}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-6 border-b border-hairline">
+            <h1 className="text-headline text-fg">{song.title}</h1>
+            {song.artist ? (
+              <>
+                <span aria-hidden className="text-fg-dim">·</span>
+                <span className="text-body text-fg-muted">{song.artist}</span>
+              </>
+            ) : null}
+          </div>
 
-          {/* Key History - inline, no card */}
-          {song.keyHistory && song.keyHistory.length > 0 && (
-            <SongKeyHistory keyHistory={song.keyHistory} />
-          )}
+          {/* Last updated meta */}
+          <div className="py-3 text-mono text-fg-dim border-b border-hairline">
+            Updated {format(new Date(song.updatedAt), "MMM d, yyyy")}
+          </div>
 
-          {/* Files by key */}
-          <SongFileManager song={song} onFilesChange={handleFilesChange} />
+          {/* Notes block: hairline divider, no italic, no side-stripe */}
+          {song.notes ? (
+            <section className="py-6 border-b border-hairline">
+              <div className="text-label text-fg-dim uppercase tracking-wide mb-2">
+                Notes
+              </div>
+              <p className="text-body text-fg max-w-prose">{song.notes}</p>
+            </section>
+          ) : null}
 
-          {/* Default Section Order */}
-          <Card className="border-white/10 bg-white/5">
-            <CardHeader className="space-y-2">
-              <CardTitle className="text-lg font-semibold">
-                Default Section Order
-              </CardTitle>
-              <CardDescription className="text-sm text-muted-foreground">
-                Prefill the song order whenever you add this song to a setlist.
-                You can override it per setlist if needed.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <SectionOrderEditor
-                value={sectionOrder}
-                onChange={setSectionOrder}
-              />
-            </CardContent>
-            <CardFooter className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-              <Button
-                variant="ghost"
-                onClick={() => setSectionOrder([])}
-                className="h-10 w-full sm:w-auto"
-                disabled={sectionOrder.length === 0 || isSavingOrder}
-              >
-                Clear
-              </Button>
-              <Button
-                onClick={handleSaveSectionOrder}
-                disabled={isSavingOrder}
-                className="h-10 w-full sm:w-auto"
-              >
-                {isSavingOrder ? (
-                  <>
-                    <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save order"
-                )}
-              </Button>
-            </CardFooter>
-          </Card>
+          {/* Key history */}
+          {song.keyHistory && song.keyHistory.length > 0 ? (
+            <section className="py-6 border-b border-hairline">
+              <div className="text-label text-fg-dim uppercase tracking-wide mb-3">
+                Key history
+              </div>
+              <SongKeyHistory keyHistory={song.keyHistory} />
+            </section>
+          ) : null}
+
+          {/* Files */}
+          <section className="py-6 border-b border-hairline">
+            <div className="text-label text-fg-dim uppercase tracking-wide mb-3">
+              Files
+            </div>
+            <SongFileManager song={song} onFilesChange={handleFilesChange} />
+          </section>
+
+          {/* Default section order */}
+          <section className="py-6">
+            <div className="flex items-baseline justify-between mb-3 gap-4 flex-wrap">
+              <div>
+                <div className="text-label text-fg-dim uppercase tracking-wide">
+                  Default section order
+                </div>
+                <p className="mt-1 text-body text-fg-muted max-w-prose">
+                  Prefills when you add this song to a setlist. Override per setlist if needed.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="ghost"
+                  onClick={() => setSectionOrder([])}
+                  disabled={sectionOrder.length === 0 || isSavingOrder}
+                >
+                  Clear
+                </Button>
+                <Button
+                  onClick={handleSaveSectionOrder}
+                  disabled={isSavingOrder}
+                >
+                  {isSavingOrder ? (
+                    <>
+                      <Loader2Icon
+                        className="h-3 w-3 animate-spin"
+                        strokeWidth={1.75}
+                      />
+                      Saving
+                    </>
+                  ) : (
+                    "Save order"
+                  )}
+                </Button>
+              </div>
+            </div>
+            <SectionOrderEditor
+              value={sectionOrder}
+              onChange={setSectionOrder}
+            />
+          </section>
         </div>
-      </div>
+      </main>
 
       <SongForm
         open={isEditing}
@@ -282,15 +302,18 @@ export default function SongPage() {
       <AlertDialog
         open={isDeleteDialogOpen}
         onOpenChange={(open) => {
-          if (!deleteSongMutation.isPending) setIsDeleteDialogOpen(open);
+          if (!deleteSongMutation.isPending) {
+            setIsDeleteDialogOpen(open);
+          }
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete song?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the song and its files from your Song Library.
-              Setlists will no longer show this song.
+              This removes <span className="text-fg">{song.title}</span> and
+              its files from your library. Existing setlists will no longer
+              show this song.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -298,17 +321,22 @@ export default function SongPage() {
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleDeleteSong}
               disabled={deleteSongMutation.isPending}
             >
               {deleteSongMutation.isPending ? (
                 <>
-                  <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                  Deleting...
+                  <Loader2Icon
+                    className="h-3 w-3 animate-spin"
+                    strokeWidth={1.75}
+                  />
+                  Deleting
                 </>
               ) : (
-                "Delete"
+                <>
+                  <Trash2Icon className="h-3 w-3" strokeWidth={1.75} />
+                  Delete
+                </>
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

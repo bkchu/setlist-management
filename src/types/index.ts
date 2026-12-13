@@ -34,6 +34,7 @@ export {
   getAllKeyedFiles,
   hasFilesForKey,
   hasFilesForSpecificKey,
+  normalizeSectionOrder,
 } from "./song";
 
 // Export setlist types

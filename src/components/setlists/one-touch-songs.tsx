@@ -233,7 +233,8 @@ export function OneTouchSongs({
     </div>
   );
 
-  // Floating button version
+  // Anchored quick-access button: hairline rectangle, no scale, no glow.
+  // Mobile sits above bottom nav; desktop pinned to viewport corner.
   if (asFloatingButton) {
     return (
       <>
@@ -241,19 +242,23 @@ export function OneTouchSongs({
           <PopoverTrigger asChild>
             <button
               className={cn(
-                "fixed bottom-20 right-6 z-[60] h-14 w-14 rounded-full shadow-lg transition-all hover:scale-110",
-                "md:bottom-6",
-                "animate-in fade-in slide-in-from-bottom-4 duration-500",
-                "flex items-center justify-center",
-                "bg-gradient-to-br from-yellow-500/20 to-amber-500/20 border border-yellow-500/30",
-                "hover:from-yellow-500/30 hover:to-amber-500/30 hover:ring-yellow-500/50",
-                "hover:shadow-[0_0_20px_rgba(234,179,8,0.3)]",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/50",
+                "fixed right-4 bottom-20 md:bottom-4 z-40",
+                "inline-flex items-center gap-2 h-8 px-3",
+                "rounded-md border border-hairline bg-surface-overlay",
+                "text-title text-fg shadow-ambient-low",
+                "transition-colors duration-fast ease-out-quart",
+                "hover:bg-surface-elevated hover:border-hairline-strong",
+                "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
                 className
               )}
+              aria-label="Quick access songs"
             >
-              <StarIcon className="h-6 w-6 text-yellow-500" />
-              <span className="sr-only">Quick Access Songs</span>
+              <StarIcon
+                className="h-3.5 w-3.5 text-honey"
+                strokeWidth={1.75}
+                fill="currentColor"
+              />
+              <span>Quick access</span>
             </button>
           </PopoverTrigger>
           <PopoverContent side="top" align="end" className="p-0">
@@ -261,7 +266,6 @@ export function OneTouchSongs({
           </PopoverContent>
         </Popover>
 
-        {/* File Viewer */}
         {showFileViewer && (
           <FileViewer
             isOpen={showFileViewer}

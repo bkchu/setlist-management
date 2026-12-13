@@ -1,22 +1,27 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { ChromeIcon, GithubIcon, Music2Icon } from "lucide-react";
+import { ChromeIcon, GithubIcon } from "lucide-react";
+import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
 
 type Mode = "login" | "register" | "forgotPassword";
+
+// A faint, static service order behind the identity statement. Decorative,
+// reinforces "The Lectern" north star: the app is the setlist on the desk.
+const SAMPLE_ORDER = [
+  { title: "Praise", key: "G" },
+  { title: "Goodness of God", key: "A" },
+  { title: "King of Kings", key: "D" },
+  { title: "Build My Life", key: "E" },
+  { title: "Doxology", key: "C" },
+  { title: "Communion", key: "—" },
+  { title: "Sending", key: "G" },
+];
 
 export default function Login() {
   const {
@@ -31,11 +36,19 @@ export default function Login() {
   const [searchParams] = useSearchParams();
 
   const [mode, setMode] = useState<Mode>("login");
+
   useEffect(() => {
     const qpMode = searchParams.get("mode");
-    if (qpMode === "register") setMode("register");
-    if (qpMode === "forgotPassword") setMode("forgotPassword");
+
+    if (qpMode === "register") {
+      setMode("register");
+    }
+
+    if (qpMode === "forgotPassword") {
+      setMode("forgotPassword");
+    }
   }, [searchParams]);
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -43,7 +56,6 @@ export default function Login() {
   });
   const [hasPendingInvite, setHasPendingInvite] = useState(false);
 
-  // Redirect authenticated users away from login page
   useEffect(() => {
     if (!isLoading && user) {
       if (user.organizationId) {
@@ -63,28 +75,27 @@ export default function Login() {
     }
   }, []);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
+  const handleChange = (eventArgs: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = eventArgs.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (eventArgs: React.FormEvent) => {
+    eventArgs.preventDefault();
 
     try {
       if (mode === "login") {
         await login(formData.email, formData.password);
-        // Navigation will be handled automatically by the auth state change
       } else if (mode === "register") {
         await register(formData.name, formData.email, formData.password);
-        toast.success("Account Created", {
-          description: "Please check your email to verify your account.",
+        toast.success("Account created", {
+          description: "Check your email to verify your account.",
         });
-        setMode("login"); // Switch to login mode after registration
+        setMode("login");
       } else if (mode === "forgotPassword") {
         await sendPasswordResetEmail(formData.email);
-        toast.success("Password Reset Email Sent", {
-          description: "Check your email for a link to reset your password.",
+        toast.success("Reset link sent", {
+          description: "Check your email to set a new password.",
         });
         setMode("login");
       }
@@ -100,47 +111,86 @@ export default function Login() {
   const isRegisterMode = mode === "register";
   const isForgotPasswordMode = mode === "forgotPassword";
 
-  const getTitle = () => {
-    if (isLoginMode) return "Sign in to your account";
-    if (isRegisterMode) return "Create a new account";
-    if (isForgotPasswordMode) return "Reset your password";
-    return "";
-  };
+  const title = isLoginMode
+    ? "Sign in"
+    : isRegisterMode
+    ? "Create account"
+    : "Reset password";
 
-  const getDescription = () => {
-    if (isLoginMode) return "Manage your worship setlists";
-    if (isRegisterMode) return "Get started with the best setlist manager";
-    if (isForgotPasswordMode)
-      return "We'll send you a link to reset your password";
-    return "";
-  };
+  const description = isLoginMode
+    ? "Welcome back."
+    : isRegisterMode
+    ? "Start managing your worship setlists."
+    : "We'll send a link to your email.";
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(156,219,176,0.12),transparent_35%),radial-gradient(circle_at_80%_0%,rgba(255,255,255,0.06),transparent_30%)]" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/30 to-transparent" />
-      <div className="relative z-10 w-full max-w-md space-y-4">
-        {hasPendingInvite && (
-          <Alert>
-            <AlertTitle>Finish joining your team</AlertTitle>
-            <AlertDescription>
-              Sign in or create an account to accept your invite. We'll bring
-              your link with you.
-            </AlertDescription>
-          </Alert>
-        )}
-        <Card className="w-full border-white/10 bg-card/90 backdrop-blur-xl">
-          <CardHeader className="space-y-2 text-center">
-            <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_0_12px_rgba(156,219,176,0.35)]">
-              <Music2Icon className="h-6 w-6" />
+    <div className="min-h-dvh bg-surface-base lg:grid lg:grid-cols-[5fr_6fr]">
+      {/* Identity panel. Drenched warm-dark with a faint service order
+          behind an editorial statement. Carries the brand voice; the form
+          stays product-precise. */}
+      <aside className="relative overflow-hidden bg-surface-sunken border-b lg:border-b-0 lg:border-r border-hairline">
+        {/* Faint service-order texture */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 hidden lg:flex flex-col justify-center gap-3 px-12 opacity-[0.06]"
+        >
+          {SAMPLE_ORDER.map((entry, index) => (
+            <div
+              key={entry.title}
+              className="flex items-baseline gap-4 font-mono text-display text-fg whitespace-nowrap"
+            >
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              <span className="flex-1">{entry.title}</span>
+              <span>{entry.key}</span>
             </div>
-            <CardTitle className="text-2xl">{getTitle()}</CardTitle>
-            <CardDescription>{getDescription()}</CardDescription>
-          </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
-            {isRegisterMode && (
-              <div className="space-y-2">
+          ))}
+        </div>
+
+        {/* Brand statement */}
+        <div className="relative flex h-full flex-col justify-between gap-10 px-6 py-10 sm:px-10 lg:px-12 lg:py-14">
+          <div className="flex items-center gap-2">
+            <SundaySetlistLogo className="h-5 w-5 text-fg" />
+            <span className="text-title text-fg">The Sunday Setlist</span>
+          </div>
+
+          <div className="max-w-md">
+            <h2 className="text-display sm:text-[2rem] leading-[1.1] tracking-[-0.02em] text-fg">
+              Every song, every key,
+              <br />
+              ready before Sunday.
+            </h2>
+            <p className="mt-4 text-body text-fg-muted max-w-sm">
+              One place for the team to build the service, check their parts,
+              and walk in prepared.
+            </p>
+          </div>
+
+          <div className="hidden lg:block text-label text-fg-dim font-mono uppercase tracking-wide">
+            For worship teams
+          </div>
+        </div>
+      </aside>
+
+      {/* Form panel */}
+      <main className="flex items-center justify-center px-4 py-12 sm:px-8">
+        <div className="w-full max-w-sm flex flex-col gap-8">
+          <div>
+            <h1 className="text-headline text-fg">{title}</h1>
+            <p className="mt-1 text-body text-fg-muted">{description}</p>
+          </div>
+
+          {hasPendingInvite ? (
+            <Alert>
+              <AlertTitle>Finish joining your team</AlertTitle>
+              <AlertDescription>
+                Sign in or create an account to accept your invite.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {isRegisterMode ? (
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="name">Name</Label>
                 <Input
                   id="name"
@@ -151,36 +201,34 @@ export default function Login() {
                   onChange={handleChange}
                 />
               </div>
-            )}
-            {(isLoginMode || isRegisterMode || isForgotPasswordMode) && (
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="john@example.com"
-                  required
-                  value={formData.email}
-                  onChange={handleChange}
-                />
-              </div>
-            )}
-            {(isLoginMode || isRegisterMode) && (
-              <div className="space-y-2">
+            ) : null}
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                required
+                value={formData.email}
+                onChange={handleChange}
+              />
+            </div>
+
+            {isLoginMode || isRegisterMode ? (
+              <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
-                  {isLoginMode && (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="h-auto p-0"
+                  {isLoginMode ? (
+                    <button
                       type="button"
                       onClick={() => setMode("forgotPassword")}
+                      className="text-label text-fg-muted hover:text-fg transition-colors duration-fast ease-out-quart"
                     >
                       Forgot password?
-                    </Button>
-                  )}
+                    </button>
+                  ) : null}
                 </div>
                 <Input
                   id="password"
@@ -191,65 +239,93 @@ export default function Login() {
                   value={formData.password}
                   onChange={handleChange}
                 />
-                {isRegisterMode && (
-                  <p className="text-xs text-muted-foreground">
-                    Password must be at least 6 characters
+                {isRegisterMode ? (
+                  <p className="text-label text-fg-dim">
+                    At least 6 characters
                   </p>
-                )}
+                ) : null}
               </div>
-            )}
-          </CardContent>
-          <CardFooter className="flex flex-col space-y-4">
-            <Button className="w-full" disabled={isLoading} type="submit">
-              {isLoading && "Please wait..."}
-              {!isLoading && isLoginMode && "Sign In"}
-              {!isLoading && isRegisterMode && "Create Account"}
-              {!isLoading && isForgotPasswordMode && "Send Reset Link"}
+            ) : null}
+
+            <Button type="submit" disabled={isLoading} className="w-full">
+              {isLoading
+                ? "Please wait"
+                : isLoginMode
+                ? "Sign in"
+                : isRegisterMode
+                ? "Create account"
+                : "Send reset link"}
             </Button>
-            {!isForgotPasswordMode && (
-              <div className="relative w-full">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card px-2 text-muted-foreground">
-                    Or continue with
+
+            {!isForgotPasswordMode ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <span className="flex-1 h-px bg-hairline" />
+                  <span className="text-label text-fg-dim uppercase tracking-wide">
+                    Or
                   </span>
+                  <span className="flex-1 h-px bg-hairline" />
                 </div>
-              </div>
-            )}
-            {!isForgotPasswordMode && (
-              <div className="grid grid-cols-2 gap-4">
-                <Button
-                  variant="outline"
-                  onClick={() => signInWithProvider("google")}
-                  disabled={isLoading}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => signInWithProvider("google")}
+                    disabled={isLoading}
+                  >
+                    <ChromeIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Google
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => signInWithProvider("github")}
+                    disabled={isLoading}
+                  >
+                    <GithubIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    GitHub
+                  </Button>
+                </div>
+              </>
+            ) : null}
+
+            <div className="text-center text-label text-fg-muted">
+              {isLoginMode ? (
+                <>
+                  Don't have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => setMode("register")}
+                    className="text-honey hover:underline"
+                  >
+                    Sign up
+                  </button>
+                </>
+              ) : isRegisterMode ? (
+                <>
+                  Already have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => setMode("login")}
+                    className="text-honey hover:underline"
+                  >
+                    Sign in
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMode("login")}
+                  className="text-honey hover:underline"
                 >
-                  <ChromeIcon className="mr-2 h-4 w-4" /> Google
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => signInWithProvider("github")}
-                  disabled={isLoading}
-                >
-                  <GithubIcon className="mr-2 h-4 w-4" /> GitHub
-                </Button>
-              </div>
-            )}
-            <Button
-              variant="link"
-              className="w-full"
-              type="button"
-              onClick={() => setMode(isLoginMode ? "register" : "login")}
-            >
-              {isLoginMode
-                ? "Don't have an account? Sign up"
-                : "Already have an account? Sign in"}
-            </Button>
-          </CardFooter>
-        </form>
-        </Card>
-      </div>
+                  Back to sign in
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+      </main>
     </div>
   );
 }

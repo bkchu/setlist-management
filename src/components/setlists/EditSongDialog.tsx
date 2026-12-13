@@ -18,6 +18,7 @@ import { cn, isImage, isPDF } from "@/lib/utils";
 import {
   getFilesForKey,
   hasFilesForSpecificKey,
+  normalizeSectionOrder,
   SetlistSong,
   SectionOrder,
   SongFile,
@@ -26,7 +27,6 @@ import {
   ChevronDownIcon,
   ExternalLinkIcon,
   Loader2Icon,
-  Music2Icon,
   StickyNoteIcon,
 } from "lucide-react";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
@@ -76,7 +76,10 @@ export function EditSongDialog({
 
   useEffect(() => {
     if (editingSong) {
-      setEditableSong({ ...editingSong });
+      setEditableSong({
+        ...editingSong,
+        sectionOrder: normalizeSectionOrder(editingSong.sectionOrder),
+      });
       setIsPreviewExpanded(false);
     } else {
       setEditableSong(null);
@@ -177,39 +180,22 @@ export function EditSongDialog({
 
   return (
     <Dialog open={!!editingSong} onOpenChange={(open) => onOpenChange(open)}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-md overflow-hidden p-0 max-h-[90vh] overflow-y-auto">
-        {/* Decorative header gradient */}
-        <div className="absolute inset-x-0 top-0 h-24 sm:h-32 bg-gradient-to-b from-primary/8 via-primary/4 to-transparent pointer-events-none" />
-        <div className="absolute top-4 sm:top-6 right-12 sm:right-16 w-16 sm:w-20 h-16 sm:h-20 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative px-4 sm:px-6 pt-5 sm:pt-6 pb-2">
-          <DialogHeader className="space-y-3">
-            {/* Icon badge - stacks on mobile, inline on desktop */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 border border-primary/20">
-                <Music2Icon className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-              </div>
-              <div className="space-y-0.5 sm:space-y-1 min-w-0">
-                <DialogTitle className="text-lg sm:text-xl font-semibold tracking-tight truncate">
-                  {editingSong?.song.title || "Edit Song"}
-                </DialogTitle>
-                <DialogDescription className="text-xs sm:text-sm text-muted-foreground truncate">
-                  {editingSong?.song.artist ||
-                    "Update song details for this setlist"}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-        </div>
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="truncate">
+            {editingSong?.song.title || "Edit song"}
+          </DialogTitle>
+          <DialogDescription className="truncate">
+            {editingSong?.song.artist || "Update key and notes for this setlist."}
+          </DialogDescription>
+        </DialogHeader>
 
         {editingSong && editableSong && (
-          <div className="relative px-4 sm:px-6 pb-5 sm:pb-6 space-y-4 sm:space-y-5">
-            {/* Key Selection - Compact pills */}
-            <div className="space-y-2">
-              <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Key
-              </Label>
-              <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-col gap-5">
+            {/* Key selection: hairline mono chips */}
+            <div className="flex flex-col gap-2">
+              <Label>Key</Label>
+              <div className="flex flex-wrap gap-1">
                 {KEY_OPTIONS.map((key) => {
                   const hasFiles = songInDb
                     ? hasFilesForSpecificKey(songInDb, key)
@@ -222,73 +208,78 @@ export function EditSongDialog({
                       type="button"
                       onClick={() => handleKeyChange(key)}
                       className={cn(
-                        "relative inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                        "inline-flex items-center gap-1 rounded-sm border px-2 py-1",
+                        "font-mono text-label transition-colors duration-fast ease-out-quart",
+                        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-overlay",
                         isSelected
-                          ? "bg-primary text-primary-foreground"
+                          ? "border-honey text-honey bg-honey-soft"
                           : hasFiles
-                          ? "bg-white/10 text-foreground hover:bg-white/15"
-                          : "bg-white/5 text-muted-foreground hover:bg-white/10"
+                          ? "border-hairline-strong text-fg hover:bg-surface-elevated"
+                          : "border-hairline text-fg-dim hover:text-fg-muted hover:bg-surface-elevated"
                       )}
                     >
-                      {key}
-                      {hasFiles && !isSelected && (
-                        <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-primary" />
-                      )}
+                      <span>{key}</span>
+                      {hasFiles && !isSelected ? (
+                        <span className="h-1 w-1 rounded-full bg-honey" />
+                      ) : null}
                     </button>
                   );
                 })}
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                Keys with files are marked with a dot
+              <p className="text-label text-fg-dim">
+                Keys with files are marked with a dot.
               </p>
             </div>
 
-            {/* File Preview - Expandable */}
-            {selectedKey && (
-              <div className="space-y-2">
-                <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  File for {selectedKey}
-                </Label>
+            {/* File preview */}
+            {selectedKey ? (
+              <div className="flex flex-col gap-2">
+                <Label>File for {selectedKey}</Label>
 
                 {isEditPreviewLoading ? (
-                  <div className="flex items-center gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm text-muted-foreground">
-                    <Loader2Icon className="h-4 w-4 animate-spin" />
-                    Loading...
+                  <div className="flex items-center gap-2 border border-hairline rounded-md px-3 py-2 text-body text-fg-muted">
+                    <Loader2Icon
+                      className="h-3 w-3 animate-spin"
+                      strokeWidth={1.75}
+                    />
+                    Loading
                   </div>
                 ) : currentFile && editPreviewFileUrl ? (
-                  <div className="rounded-lg bg-white/5 overflow-hidden">
-                    {/* File row - clickable to expand */}
+                  <div className="border border-hairline rounded-md overflow-hidden">
                     <div
-                      className="group flex items-center justify-between gap-2 px-3 py-2 cursor-pointer hover:bg-white/[0.08] transition-colors"
+                      className="group flex items-center justify-between gap-2 px-3 py-2.5 cursor-pointer hover:bg-surface-elevated transition-colors duration-fast ease-out-quart"
                       onClick={() => setIsPreviewExpanded(!isPreviewExpanded)}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <ChevronDownIcon
                           className={cn(
-                            "h-3.5 w-3.5 text-muted-foreground transition-transform shrink-0",
+                            "h-3.5 w-3.5 text-fg-dim transition-transform shrink-0",
                             isPreviewExpanded && "rotate-180"
                           )}
+                          strokeWidth={1.75}
                         />
-                        <span className="truncate text-sm text-foreground">
+                        <span className="truncate text-body text-fg">
                           {currentFile.name}
                         </span>
                       </div>
                       <Button
                         variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
-                        onClick={(e) => {
-                          e.stopPropagation();
+                        size="icon-sm"
+                        onClick={(eventArgs) => {
+                          eventArgs.stopPropagation();
                           handleOpenFile();
                         }}
+                        aria-label="Open file in new tab"
                       >
-                        <ExternalLinkIcon className="h-3.5 w-3.5" />
+                        <ExternalLinkIcon
+                          className="h-3 w-3"
+                          strokeWidth={1.75}
+                        />
                       </Button>
                     </div>
 
-                    {/* Expandable preview */}
-                    {isPreviewExpanded && (
-                      <div className="border-t border-white/5 bg-black/20 p-3">
+                    {isPreviewExpanded ? (
+                      <div className="border-t border-hairline bg-surface-sunken p-3">
                         {isImage(currentFile.name) ? (
                           <img
                             src={editPreviewFileUrl}
@@ -302,7 +293,10 @@ export function EditSongDialog({
                               file={editPreviewFileUrl}
                               loading={
                                 <div className="flex items-center justify-center py-8">
-                                  <Loader2Icon className="h-5 w-5 animate-spin text-muted-foreground" />
+                                  <Loader2Icon
+                                    className="h-3.5 w-3.5 animate-spin text-fg-dim"
+                                    strokeWidth={1.75}
+                                  />
                                 </div>
                               }
                             >
@@ -315,47 +309,45 @@ export function EditSongDialog({
                             </Document>
                           </div>
                         ) : (
-                          <p className="text-center text-xs text-muted-foreground py-4">
+                          <p className="text-center text-label text-fg-muted py-4">
                             Preview not available.{" "}
                             <button
+                              type="button"
                               onClick={handleOpenFile}
-                              className="text-primary hover:underline"
+                              className="text-honey hover:underline"
                             >
                               Open file
                             </button>
                           </p>
                         )}
                       </div>
-                    )}
+                    ) : null}
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    <p className="text-xs text-muted-foreground">
+                  <div className="flex flex-col gap-2">
+                    <p className="text-label text-fg-muted">
                       No file for {selectedKey} yet.
                     </p>
                     <SongFileUploader
                       songId={editingSong.songId}
                       songKey={selectedKey}
                       onUploadComplete={() => {
-                        // Song data will be refreshed via React Query
+                        // refresh handled via React Query
                       }}
                     />
                   </div>
                 )}
               </div>
-            )}
+            ) : null}
 
-            {/* Section Order */}
-            <div className="space-y-2">
+            {/* Section order */}
+            <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Section Order
-                </Label>
+                <Label>Section order</Label>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs"
                   disabled={
                     !songInDb?.defaultSectionOrder ||
                     songInDb.defaultSectionOrder.length === 0
@@ -372,47 +364,40 @@ export function EditSongDialog({
               />
             </div>
 
-            {/* Performance Notes */}
-            <div className="space-y-2">
-              <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-2">
-                <StickyNoteIcon className="h-3.5 w-3.5" />
-                Performance Notes
+            {/* Performance notes */}
+            <div className="flex flex-col gap-2">
+              <Label className="inline-flex items-center gap-2">
+                <StickyNoteIcon className="h-3 w-3" strokeWidth={1.75} />
+                Performance notes
               </Label>
               <Textarea
                 value={editableSong.notes || ""}
-                onChange={(e) => handleNotesChange(e.target.value)}
+                onChange={(eventArgs) => handleNotesChange(eventArgs.target.value)}
                 placeholder="e.g., Skip verse 2, watch for tempo change"
-                className="min-h-[80px] text-sm resize-none"
+                className="min-h-[80px] resize-none"
               />
-              <p className="text-[11px] text-muted-foreground">
-                Notes for this setlist only — visible during live viewing
+              <p className="text-label text-fg-muted">
+                Notes for this setlist only. Visible during live viewing.
               </p>
             </div>
 
-            {/* Actions */}
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-2">
+            <div className="flex items-center justify-end gap-1.5 pt-2">
               <DialogClose asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={isSaving}
-                  className="h-10 sm:h-9"
-                >
+                <Button type="button" variant="ghost" disabled={isSaving}>
                   Cancel
                 </Button>
               </DialogClose>
-              <Button
-                onClick={handleSave}
-                disabled={isSaving}
-                className="h-10 sm:h-9"
-              >
+              <Button onClick={handleSave} disabled={isSaving}>
                 {isSaving ? (
                   <>
-                    <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
+                    <Loader2Icon
+                      className="h-3 w-3 animate-spin"
+                      strokeWidth={1.75}
+                    />
+                    Saving
                   </>
                 ) : (
-                  "Save Changes"
+                  "Save changes"
                 )}
               </Button>
             </div>

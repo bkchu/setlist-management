@@ -1,6 +1,6 @@
-import * as React from "react"
+import * as React from "react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 const Textarea = React.forwardRef<
   HTMLTextAreaElement,
@@ -9,14 +9,22 @@ const Textarea = React.forwardRef<
   return (
     <textarea
       className={cn(
-        "flex min-h-[60px] w-full rounded-lg border border-white/10 bg-card px-3 py-2 text-base text-[#f8faf8] shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] transition-colors placeholder:text-muted-foreground hover:border-white/20 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+        "flex min-h-[80px] w-full rounded-md",
+        "border border-hairline bg-surface-sunken",
+        "px-3 py-2 text-body text-fg",
+        "transition-colors duration-fast ease-out-quart",
+        "placeholder:text-fg-dim",
+        "hover:border-hairline-strong",
+        "focus-visible:outline-none focus-visible:border-hairline-strong",
+        "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base",
+        "disabled:cursor-not-allowed disabled:opacity-40",
         className
       )}
       ref={ref}
       {...props}
     />
-  )
-})
-Textarea.displayName = "Textarea"
+  );
+});
+Textarea.displayName = "Textarea";
 
-export { Textarea }
+export { Textarea };

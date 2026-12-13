@@ -5,33 +5,46 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] hover:-translate-y-0.5",
+  [
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap",
+    "rounded-md font-semibold",
+    "transition-colors duration-fast ease-out-quart",
+    "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
+    "disabled:pointer-events-none disabled:opacity-40",
+  ].join(" "),
   {
     variants: {
       variant: {
+        // Primary: honey accent, dark text. The one-per-page CTA.
         default:
-          "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow-[0_0_20px_rgba(156,219,176,0.4)] active:bg-primary/85 active:shadow-[0_0_12px_rgba(156,219,176,0.35)]",
+          "bg-honey text-fg-on-accent hover:bg-honey-muted active:bg-honey-muted",
+        // Destructive: text-only red, transparent surface. Earned color.
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+          "bg-transparent text-coral hover:bg-coral/10 active:bg-coral/15",
+        // Outline: hairline border, transparent. Secondary actions.
         outline:
-          "border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
+          "border border-hairline bg-transparent text-fg hover:bg-surface-elevated hover:border-hairline-strong",
+        // Secondary: subtle filled. Tertiary actions.
         secondary:
-          "bg-secondary text-secondary-foreground border border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.08)] hover:bg-secondary/90 hover:border-white/15",
+          "bg-surface-elevated text-fg hover:bg-surface-elevated/80 border border-hairline",
+        // Ghost: no chrome at rest. Toolbar / row actions.
         ghost:
-          "text-muted-foreground hover:text-foreground hover:bg-white/5 focus-visible:ring-0",
-        link: "text-primary underline-offset-4 hover:underline hover:text-primary",
+          "bg-transparent text-fg-muted hover:bg-surface-elevated hover:text-fg",
+        // Link: type-only.
+        link: "text-honey underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-12 px-6 text-base",
-        xl: "h-14 px-8 text-base",
-        icon: "h-9 w-9",
+        // 32px h, 8/14 padding — the system default.
+        default: "h-8 px-3.5 text-title",
+        sm: "h-7 px-2.5 text-label",
+        lg: "h-10 px-5 text-title",
+        icon: "h-8 w-8",
+        "icon-sm": "h-7 w-7",
       },
     },
     defaultVariants: {
       variant: "default",
-      size: "sm",
+      size: "default",
     },
   }
 );

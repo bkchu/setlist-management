@@ -1,25 +1,37 @@
-import * as React from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 
-import { cn } from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
+/**
+ * Badges are notation, not tags. Per DESIGN.md: hairline border, no fill,
+ * mono type for data values (song keys, time signatures).
+ */
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium tracking-tight transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-ring focus:ring-offset-0',
+  [
+    "inline-flex items-center gap-1",
+    "rounded-sm border px-1.5 py-0.5",
+    "text-label leading-none whitespace-nowrap",
+    "transition-colors duration-fast ease-out-quart",
+    "focus:outline-none focus-visible:ring-1 focus-visible:ring-honey",
+  ].join(" "),
   {
     variants: {
       variant: {
-        default:
-          'border-primary/30 bg-primary/15 text-primary shadow-none hover:bg-primary/20',
-        secondary:
-          'border-white/10 bg-secondary/70 text-secondary-foreground hover:bg-secondary/80',
-        destructive:
-          'border-destructive/30 bg-destructive/15 text-destructive hover:bg-destructive/20',
-        outline:
-          'border-white/20 bg-transparent text-muted-foreground hover:border-white/30',
+        // Default: hairline border, mono. The notation chip.
+        default: "border-hairline bg-transparent text-fg font-mono",
+        // Status, neutral text.
+        secondary: "border-hairline bg-transparent text-fg-muted",
+        // Destructive: coral text, transparent.
+        destructive: "border-coral/40 bg-transparent text-coral",
+        // Outline (legacy alias)
+        outline: "border-hairline bg-transparent text-fg-muted",
+        // Active marker — accent text on a slightly elevated surface.
+        active: "border-honey/40 bg-honey-soft text-honey",
       },
     },
     defaultVariants: {
-      variant: 'default',
+      variant: "default",
     },
   }
 );

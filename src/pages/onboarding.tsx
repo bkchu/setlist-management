@@ -1,20 +1,13 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Building2Icon, UsersIcon, Loader2Icon } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
 
 type OnboardingChoice = "create" | "join" | null;
 
@@ -27,14 +20,13 @@ export default function Onboarding() {
   const [isCreating, setIsCreating] = useState(false);
   const code = searchParams.get("code");
 
-  // If user already has an organization, redirect to dashboard
   if (user?.organizationId) {
     navigate("/");
     return null;
   }
 
-  const handleCreateOrganization = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateOrganization = async (eventArgs: React.FormEvent) => {
+    eventArgs.preventDefault();
 
     if (!organizationName.trim()) {
       toast.error("Organization name is required");
@@ -42,13 +34,14 @@ export default function Onboarding() {
     }
 
     setIsCreating(true);
+
     try {
       await createOrganization(organizationName);
-      toast.success("Organization created successfully!");
+      toast.success("Organization ready");
       navigate("/");
     } catch (error) {
       console.error("Failed to create organization:", error);
-      toast.error("Failed to create organization");
+      toast.error("Couldn't create organization");
     } finally {
       setIsCreating(false);
     }
@@ -56,129 +49,130 @@ export default function Onboarding() {
 
   if (authLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="flex items-center gap-2">
-          <Loader2Icon className="h-4 w-4 animate-spin" />
-          <span>Loading...</span>
-        </div>
+      <div className="flex h-dvh items-center justify-center bg-surface-base text-fg-muted text-body">
+        <span className="inline-flex items-center gap-2">
+          <Loader2Icon
+            className="h-3.5 w-3.5 animate-spin"
+            strokeWidth={1.75}
+          />
+          Loading
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 py-8">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <h1 className="text-3xl font-bold">Welcome to Setlify!</h1>
-          <p className="text-muted-foreground">
-            Let's get you set up with an organization to manage your setlists
-            and songs.
-          </p>
+    <div className="min-h-dvh bg-surface-base flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-lg flex flex-col gap-8">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <SundaySetlistLogo className="h-8 w-8 text-fg" />
+          <div>
+            <h1 className="text-headline text-fg">Welcome to The Sunday Setlist</h1>
+            <p className="mt-1 text-body text-fg-muted">
+              Set up your team to start managing setlists.
+            </p>
+          </div>
         </div>
 
-        <Card className="border-white/10 bg-card/90 backdrop-blur-xl">
-          <CardHeader>
-            <CardTitle>Get Started</CardTitle>
-            <CardDescription>
-              Choose how you'd like to get started with Setlify
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <RadioGroup
-              value={choice || ""}
-              onValueChange={(value) => setChoice(value as OnboardingChoice)}
+        <div className="flex flex-col gap-4">
+          <div className="text-label text-fg-dim uppercase tracking-wide">
+            How would you like to start?
+          </div>
+
+          <RadioGroup
+            value={choice || ""}
+            onValueChange={(value) => setChoice(value as OnboardingChoice)}
+            className="gap-2"
+          >
+            <Label
+              htmlFor="create"
+              className="flex items-start gap-3 rounded-md border border-hairline px-4 py-3 cursor-pointer hover:bg-surface-elevated transition-colors duration-fast ease-out-quart data-[state=on]:bg-surface-elevated"
             >
-              <div className="space-y-4">
-                <div className="flex items-start space-x-3 p-3 rounded-lg border border-white/10 hover:bg-white/5 transition-colors">
-                  <RadioGroupItem value="create" id="create" className="mt-1" />
-                  <Label htmlFor="create" className="flex-1 cursor-pointer">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Building2Icon className="h-4 w-4" />
-                      <span className="font-medium">
-                        Create a new organization
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Start fresh with your own organization and invite team
-                      members later
-                    </p>
-                  </Label>
+              <RadioGroupItem value="create" id="create" className="mt-0.5" />
+              <div className="flex-1">
+                <div className="inline-flex items-center gap-2 text-title text-fg">
+                  <Building2Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Create a new organization
                 </div>
-
-                <div className="flex items-start space-x-3 p-3 rounded-lg border border-white/10 hover:bg-white/5 transition-colors">
-                  <RadioGroupItem value="join" id="join" className="mt-1" />
-                  <Label htmlFor="join" className="flex-1 cursor-pointer">
-                    <div className="flex items-center gap-2 mb-1">
-                      <UsersIcon className="h-4 w-4" />
-                      <span className="font-medium">
-                        Join an existing organization
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      You'll need an invite link from an organization admin
-                    </p>
-                  </Label>
-                </div>
-              </div>
-            </RadioGroup>
-
-            {choice === "create" && (
-              <form
-                onSubmit={handleCreateOrganization}
-                className="space-y-4 pt-4 border-t"
-              >
-                <div className="space-y-2">
-                  <Label htmlFor="orgName">Organization Name</Label>
-                  <Input
-                    id="orgName"
-                    value={organizationName}
-                    onChange={(e) => setOrganizationName(e.target.value)}
-                    placeholder="Enter your organization name"
-                    required
-                    disabled={isCreating}
-                  />
-                </div>
-                <Button type="submit" className="w-full" disabled={isCreating}>
-                  {isCreating ? (
-                    <>
-                      <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                      Creating Organization...
-                    </>
-                  ) : (
-                    "Create Organization"
-                  )}
-                </Button>
-              </form>
-            )}
-
-            {choice === "join" && (
-              <div className="pt-4 border-t space-y-4">
-                <div className="text-center p-4 bg-muted/50 rounded-lg">
-                  <UsersIcon className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                  <h3 className="font-medium mb-1">Need an invite link?</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Ask an org admin to send you their invite link (a single-use
-                    join code). You'll land on the right page as soon as you
-                    click it.
-                  </p>
-                </div>
-                <p className="text-xs text-muted-foreground text-center">
-                  Invite links look like: setlify.app/join?code=ABC123
+                <p className="mt-1 text-label text-fg-muted">
+                  Start with your own org, invite team members later.
                 </p>
-                <div className="flex justify-center">
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      navigate(code ? `/join?code=${code}` : "/join")
-                    }
-                  >
-                    I already have an invite code
-                  </Button>
-                </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </Label>
+
+            <Label
+              htmlFor="join"
+              className="flex items-start gap-3 rounded-md border border-hairline px-4 py-3 cursor-pointer hover:bg-surface-elevated transition-colors duration-fast ease-out-quart"
+            >
+              <RadioGroupItem value="join" id="join" className="mt-0.5" />
+              <div className="flex-1">
+                <div className="inline-flex items-center gap-2 text-title text-fg">
+                  <UsersIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Join an existing organization
+                </div>
+                <p className="mt-1 text-label text-fg-muted">
+                  Use an invite link from an organization admin.
+                </p>
+              </div>
+            </Label>
+          </RadioGroup>
+
+          {choice === "create" ? (
+            <form
+              onSubmit={handleCreateOrganization}
+              className="flex flex-col gap-3 pt-4 border-t border-hairline"
+            >
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="orgName">Organization name</Label>
+                <Input
+                  id="orgName"
+                  value={organizationName}
+                  onChange={(eventArgs) =>
+                    setOrganizationName(eventArgs.target.value)
+                  }
+                  placeholder="e.g. Grace Community Church"
+                  required
+                  disabled={isCreating}
+                />
+              </div>
+              <Button type="submit" disabled={isCreating}>
+                {isCreating ? (
+                  <>
+                    <Loader2Icon
+                      className="h-3 w-3 animate-spin"
+                      strokeWidth={1.75}
+                    />
+                    Creating
+                  </>
+                ) : (
+                  "Create organization"
+                )}
+              </Button>
+            </form>
+          ) : null}
+
+          {choice === "join" ? (
+            <div className="pt-4 border-t border-hairline flex flex-col gap-3">
+              <p className="text-body text-fg-muted">
+                Ask an org admin to send their invite link. You'll land here
+                when you click it.
+              </p>
+              <p className="text-label text-fg-dim font-mono">
+                thesundaysetlist.app/join?code=ABC123
+              </p>
+              <div>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    navigate(code ? `/join?code=${code}` : "/join")
+                  }
+                >
+                  I already have a code
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );

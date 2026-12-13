@@ -59,7 +59,7 @@ export function SectionOrderDisplay({
     >
       {order.map((section, idx) => (
         <span key={section.id} className="flex items-center gap-1">
-          <span className="inline-flex items-center rounded-md bg-white/5 px-2 py-1 font-medium text-foreground/90">
+          <span className="inline-flex items-center rounded-sm border border-hairline px-2 py-0.5 font-mono text-label text-fg">
             {formatSection(section)}
           </span>
           {idx < order.length - 1 && (

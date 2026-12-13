@@ -10,13 +10,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogClose,
-} from "@/components/ui/dialog";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { toast } from "sonner";
 import {
   Song,
@@ -29,8 +28,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   FileIcon,
   Loader2Icon,
-  Music2Icon,
-  PencilIcon,
   TrashIcon,
   UploadIcon,
 } from "lucide-react";
@@ -365,7 +362,7 @@ export function SongForm({
         </div>
 
         {(mode === "edit" || showFiles) && (
-          <div className="rounded-xl border border-white/10 bg-background/30 p-3 sm:p-4 space-y-4">
+          <div className="rounded-md border border-hairline p-4 flex flex-col gap-4">
             {/* Key selector and upload */}
             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
               <div className="flex-1 space-y-1.5">
@@ -406,7 +403,7 @@ export function SongForm({
                   />
                   <label
                     htmlFor="files"
-                    className="flex h-10 sm:h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-white/10 bg-card px-4 text-sm font-medium text-[#f8faf8] shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] transition-colors hover:border-white/20"
+                    className="inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md border border-hairline px-3 text-title text-fg transition-colors duration-fast ease-out-quart hover:bg-surface-elevated hover:border-hairline-strong"
                   >
                     {isUploading ? (
                       <Loader2Icon className="h-4 w-4 animate-spin" />
@@ -435,7 +432,7 @@ export function SongForm({
                   {getCurrentFiles().map((file, index) => (
                     <div
                       key={index}
-                      className="flex items-center justify-between rounded-lg border border-white/8 bg-background/40 px-3 py-2 text-sm"
+                      className="flex items-center justify-between rounded-md border border-hairline bg-surface-sunken px-3 py-2 text-body"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -468,7 +465,7 @@ export function SongForm({
                 if (keysWithFiles.length === 0) return null;
 
                 return (
-                  <div className="pt-3 border-t border-white/8">
+                  <div className="pt-3 border-t border-hairline">
                     <p className="text-xs font-medium text-muted-foreground mb-2">
                       Summary · {keysWithFiles.length} key
                       {keysWithFiles.length !== 1 ? "s" : ""}
@@ -480,8 +477,8 @@ export function SongForm({
                           key={key}
                           className={`flex justify-between items-center px-2.5 py-1.5 rounded-md border transition-colors ${
                             selectedKey === key
-                              ? "bg-primary/15 border-primary/30 text-primary"
-                              : "bg-background/30 border-white/8 text-foreground/70 hover:bg-background/50 hover:border-white/15"
+                              ? "border-honey text-honey bg-honey-soft"
+                              : "border-hairline text-fg-muted hover:bg-surface-elevated hover:text-fg"
                           }`}
                           onClick={() => setSelectedKey(key)}
                         >
@@ -501,27 +498,28 @@ export function SongForm({
 
       {/* Actions */}
       {variant === "dialog" ? (
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-2">
-          <DialogClose asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={isSubmitting}
-              className="h-10 sm:h-9"
-            >
-              Cancel
-            </Button>
-          </DialogClose>
-          <Button type="submit" disabled={isSubmitting} className="h-10 sm:h-9">
+        <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-hairline mt-2 -mx-5 px-5 py-4">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={() => onOpenChange?.(false)}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? (
               <>
-                <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                <Loader2Icon
+                  className="h-3 w-3 animate-spin"
+                  strokeWidth={1.75}
+                />
+                Saving
               </>
             ) : isEditing ? (
-              "Save Changes"
+              "Save changes"
             ) : (
-              "Add Song"
+              "Add song"
             )}
           </Button>
         </div>
@@ -546,44 +544,27 @@ export function SongForm({
 
   if (variant === "dialog") {
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-md max-h-[85vh] overflow-hidden p-0">
-          {/* Decorative header gradient */}
-          <div className="absolute inset-x-0 top-0 h-24 sm:h-32 bg-gradient-to-b from-primary/8 via-primary/4 to-transparent pointer-events-none" />
-          <div className="absolute top-4 sm:top-6 right-12 sm:right-16 w-16 sm:w-20 h-16 sm:h-20 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
+      <Drawer
+        open={open}
+        onOpenChange={onOpenChange}
+        direction={isMobile ? "bottom" : "right"}
+        shouldScaleBackground={false}
+      >
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>{isEditing ? "Edit song" : "New song"}</DrawerTitle>
+            <DrawerDescription>
+              {isEditing
+                ? "Update song details and chord sheets."
+                : "Add a song to your library."}
+            </DrawerDescription>
+          </DrawerHeader>
 
-          <div className="relative px-4 sm:px-6 pt-5 sm:pt-6 pb-2">
-            <DialogHeader className="space-y-3">
-              {/* Icon badge - stacks on mobile, inline on desktop */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 border border-primary/20">
-                  {isEditing ? (
-                    <PencilIcon className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-                  ) : (
-                    <Music2Icon className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
-                  )}
-                </div>
-                <div className="space-y-0.5 sm:space-y-1">
-                  <DialogTitle className="text-lg sm:text-xl font-semibold tracking-tight">
-                    {isEditing ? "Edit Song" : "New Song"}
-                  </DialogTitle>
-                  <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
-                    {isEditing
-                      ? "Update song details and chord sheets"
-                      : "Add a song to your library"}
-                  </DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
-          </div>
-
-          <div className="relative px-4 sm:px-6 pb-5 sm:pb-6 overflow-y-auto max-h-[calc(85vh-120px)]">
-            {formBody}
-          </div>
-        </DialogContent>
-      </Dialog>
+          <div className="flex-1 overflow-y-auto px-5 py-5">{formBody}</div>
+        </DrawerContent>
+      </Drawer>
     );
   }
 
-  return <div className="space-y-4">{formBody}</div>;
+  return <div className="flex flex-col gap-4">{formBody}</div>;
 }

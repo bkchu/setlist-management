@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
-import { ArrowRightIcon, HistoryIcon } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
 import {
   HoverCard,
   HoverCardContent,
@@ -19,51 +19,46 @@ interface SongKeyHistoryProps {
   keyHistory: KeyHistoryEntry[];
 }
 
+/**
+ * Key history chips. Hairline border + mono key, sans date. Hover card
+ * shows the originating setlist with a jump link.
+ */
 export function SongKeyHistory({ keyHistory }: SongKeyHistoryProps) {
   if (!keyHistory || keyHistory.length === 0) {
     return null;
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <HistoryIcon className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Key History
-        </span>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5">
-        {keyHistory.map((entry) => (
-          <HoverCard key={entry.id} openDelay={200} closeDelay={100}>
-            <HoverCardTrigger asChild>
-              <Link
-                to={`/setlist/${entry.setlistId}`}
-                className="group inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-xs transition-colors hover:bg-primary/10"
-              >
-                <span className="font-semibold text-primary">{entry.key}</span>
-                <span className="text-muted-foreground group-hover:text-foreground">
-                  {format(new Date(entry.playedAt), "MMM d")}
-                </span>
-              </Link>
-            </HoverCardTrigger>
-            <HoverCardContent
-              side="top"
-              className="w-56 border-white/10 bg-popover shadow-lg"
+    <div className="flex flex-wrap gap-1.5">
+      {keyHistory.map((entry) => (
+        <HoverCard key={entry.id} openDelay={200} closeDelay={100}>
+          <HoverCardTrigger asChild>
+            <Link
+              to={`/setlist/${entry.setlistId}`}
+              className="group inline-flex items-center gap-2 rounded-sm border border-hairline px-2 py-1 transition-colors duration-fast ease-out-quart hover:border-hairline-strong hover:bg-surface-elevated"
             >
-              <p className="font-medium text-foreground text-sm line-clamp-1">
-                {entry.setlistName}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {format(new Date(entry.playedAt), "EEEE, MMM d, yyyy")}
-              </p>
-              <p className="text-xs text-primary mt-2 flex items-center gap-1">
-                View setlist <ArrowRightIcon className="h-3 w-3" />
-              </p>
-            </HoverCardContent>
-          </HoverCard>
-        ))}
-      </div>
+              <span className="font-mono text-label text-fg">{entry.key}</span>
+              <span className="font-mono text-label text-fg-dim group-hover:text-fg-muted">
+                {format(new Date(entry.playedAt), "MMM d")}
+              </span>
+            </Link>
+          </HoverCardTrigger>
+          <HoverCardContent
+            side="top"
+            className="w-60 border border-hairline bg-surface-overlay text-fg shadow-ambient-low"
+          >
+            <p className="text-title text-fg line-clamp-1">
+              {entry.setlistName}
+            </p>
+            <p className="mt-1 text-label text-fg-muted font-mono">
+              {format(new Date(entry.playedAt), "EEE · MMM d, yyyy")}
+            </p>
+            <p className="mt-2 inline-flex items-center gap-1 text-label text-honey">
+              View setlist <ArrowRightIcon className="h-3 w-3" strokeWidth={1.75} />
+            </p>
+          </HoverCardContent>
+        </HoverCard>
+      ))}
     </div>
   );
 }

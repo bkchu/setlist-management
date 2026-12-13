@@ -1,78 +1,153 @@
 import { AppLayout } from "@/components/layout/app-layout";
 import { useSongs } from "@/hooks/use-songs";
-import {
-  CalendarIcon,
-  ListMusicIcon,
-  MusicIcon,
-  Plus,
-  ClockIcon,
-  Music2Icon,
-  ChevronRightIcon,
-} from "lucide-react";
+import { Plus, ArrowRight } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { Button } from "@/components/ui/button";
-import { SetlistCard } from "@/components/dashboard/setlist-card";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SetlistForm } from "@/components/setlists/setlist-form";
-import { SongForm } from "@/components/songs/song-form";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Setlist, Song } from "@/types";
+import { Setlist } from "@/types";
 import { useCreateSetlist } from "@/api/setlists/post";
-import { useCreateSong } from "@/api/songs/post";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
+
+function normalizeToDateOnly(date: Date | string) {
+  const dateObj = typeof date === "string" ? new Date(date) : date;
+  return new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+}
+
+function getGreeting(hour: number): string {
+  if (hour < 5) {
+    return "Up late";
+  }
+  if (hour < 12) {
+    return "Good morning";
+  }
+  if (hour < 17) {
+    return "Good afternoon";
+  }
+  if (hour < 22) {
+    return "Good evening";
+  }
+  return "Up late";
+}
+
+// One concise confidence line under the hero. Status-aware, never preachy.
+function getHeroStatus(setlist: Setlist | undefined): string | null {
+  if (!setlist) {
+    return null;
+  }
+
+  const days = daysDiff(setlist.date);
+  const songs = setlist.songs.length;
+
+  if (days === 0 && songs > 0) {
+    return "Today. You're set.";
+  }
+
+  if (days === 0 && songs === 0) {
+    return "Today. Add the songs.";
+  }
+
+  if (days === 1 && songs > 0) {
+    return "Ready for tomorrow.";
+  }
+
+  if (days === 1 && songs === 0) {
+    return "Tomorrow. No songs yet.";
+  }
+
+  if (days <= 7 && songs > 0) {
+    return `Looking good. ${days} days out.`;
+  }
+
+  if (days <= 7 && songs === 0) {
+    return `${days} days out. Time to plan.`;
+  }
+
+  if (songs > 0) {
+    return "Plenty of time. Already shaping up.";
+  }
+
+  return "Plenty of time to plan.";
+}
+
+function daysDiff(date: Date | string): number {
+  const today = normalizeToDateOnly(new Date());
+  const target = normalizeToDateOnly(date);
+  const dayMs = 24 * 60 * 60 * 1000;
+  return Math.round((target.getTime() - today.getTime()) / dayMs);
+}
+
+const heroMotion = {
+  hidden: { opacity: 0, y: 6 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.35,
+      ease: [0.25, 1, 0.5, 1],
+    },
+  },
+};
+
+const stagger = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.06, delayChildren: 0.05 },
+  },
+};
 
 export default function Dashboard() {
-  const { songs } = useSongs();
+  const { songs, isLoading: isSongsLoading } = useSongs();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: setlists = [] } = useGetSetlistsByOrganization(
-    user?.organizationId
-  );
+  const {
+    data: setlists = [],
+    isLoading: isSetlistsLoading,
+    isPending: isSetlistsPending,
+  } = useGetSetlistsByOrganization(user?.organizationId);
+  // React Query: isPending = no data yet (no cache, in flight or disabled).
+  // We treat both as "not ready to make empty-state decisions."
+  const isLoadingSetlists = isSetlistsLoading || isSetlistsPending;
   const createSetlist = useCreateSetlist();
-  const createSong = useCreateSong();
   const [showSetlistForm, setShowSetlistForm] = useState(false);
-  const [showSongForm, setShowSongForm] = useState(false);
 
-  // Find next setlist - closest to today
-  const sortedSetlists = [...setlists].sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-  );
-
-  // Helper to normalize a date to midnight (local time)
-  function normalizeToDateOnly(date: Date | string) {
-    const d = typeof date === "string" ? new Date(date) : date;
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  }
+  useEffect(() => {
+    const onOpen = () => setShowSetlistForm(true);
+    window.addEventListener("app:new-setlist", onOpen);
+    return () => window.removeEventListener("app:new-setlist", onOpen);
+  }, []);
 
   const today = normalizeToDateOnly(new Date());
-  const upcomingSetlists = sortedSetlists.filter(
+  const sorted = [...setlists].sort(
+    (setlistA, setlistB) =>
+      new Date(setlistA.date).getTime() - new Date(setlistB.date).getTime()
+  );
+  const upcoming = sorted.filter(
     (setlist) => normalizeToDateOnly(setlist.date) >= today
   );
+  const nextSetlist = upcoming[0];
+  const restUpcoming = upcoming.slice(1, 6);
 
-  // Get next 3-5 upcoming setlists for display
-  const displayedUpcomingSetlists = upcomingSetlists.slice(0, 5);
-  const nextSetlist = upcomingSetlists[0];
+  const oneWeek = new Date(today);
+  oneWeek.setDate(oneWeek.getDate() + 7);
+  const emptyThisWeek = setlists.filter((setlist) => {
+    const setlistDate = normalizeToDateOnly(setlist.date);
+    return (
+      setlistDate >= today &&
+      setlistDate <= normalizeToDateOnly(oneWeek) &&
+      setlist.songs.length === 0
+    );
+  });
 
-  // Find empty setlists happening this week
-  function getEmptyUpcomingSetlists() {
-    const oneWeekFromToday = new Date(today);
-    oneWeekFromToday.setDate(oneWeekFromToday.getDate() + 7);
-
-    return setlists.filter((setlist) => {
-      const setlistDate = normalizeToDateOnly(setlist.date);
-      const isThisWeek =
-        setlistDate >= today &&
-        setlistDate <= normalizeToDateOnly(oneWeekFromToday);
-      return isThisWeek && setlist.songs.length === 0;
-    });
-  }
-
-  const emptyUpcomingSetlists = getEmptyUpcomingSetlists();
+  const firstName = user?.name?.split(" ")[0];
+  const greeting = getGreeting(new Date().getHours());
+  const heroStatus = getHeroStatus(nextSetlist);
 
   const handleCreateSetlist = async (setlistData: Partial<Setlist>) => {
     try {
@@ -84,295 +159,281 @@ export default function Dashboard() {
       });
       setShowSetlistForm(false);
       toast.success("Setlist created", {
-        description: `"${setlistData.name}" has been created`,
+        description: `${setlistData.name} ready to plan.`,
       });
       navigate(`/setlist/${created.id}`);
     } catch (error) {
-      toast.error("Error", {
+      toast.error("Couldn't create setlist", {
         description:
-          error instanceof Error ? error.message : "Failed to create setlist",
+          error instanceof Error ? error.message : "Try again in a moment.",
       });
     }
   };
-
-  const handleCreateSong = async (songData: Partial<Song>) => {
-    try {
-      if (!user?.organizationId) throw new Error("No organization selected");
-      await createSong.mutateAsync({
-        title: songData.title!,
-        artist: songData.artist,
-        notes: songData.notes,
-        files: songData.files,
-        keyedFiles: songData.keyedFiles,
-        organizationId: user.organizationId,
-      });
-      setShowSongForm(false);
-      toast.success("Song added", {
-        description: `"${songData.title}" has been added to your library`,
-      });
-    } catch (error) {
-      toast.error("Error", {
-        description:
-          error instanceof Error ? error.message : "Failed to add song",
-      });
-    }
-  };
-
-  // Stats for the hero section (removed Next Up - now shown as featured card)
-  const stats = [
-    {
-      label: "Active Songs",
-      value: songs.length,
-      subtext: "Total in library",
-      icon: Music2Icon,
-      link: "/songs",
-      color: "text-blue-400",
-    },
-    {
-      label: "Setlists",
-      value: setlists.length,
-      subtext: "All time",
-      icon: ListMusicIcon,
-      link: "/setlists",
-      color: "text-purple-400",
-    },
-    {
-      label: "Empty This Week",
-      value: emptyUpcomingSetlists.length,
-      subtext: "Setlists without songs",
-      icon: ListMusicIcon,
-      color: "text-muted-foreground",
-    },
-  ];
 
   return (
-    <AppLayout title="Dashboard">
-      <div className="space-y-8">
-        {/* Header Section */}
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1">
-            <h2 className="text-3xl font-semibold tracking-tight text-foreground">
-              Welcome back, {user?.name?.split(" ")[0] || "User"}
-            </h2>
-            <p className="text-muted-foreground">
-              Here's what's happening with your worship team.
-            </p>
-          </div>
+    <AppLayout
+      title="Home"
+      headerChildren={
+        <Button
+          onClick={() => setShowSetlistForm(true)}
+          aria-label="New setlist"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">New setlist</span>
+        </Button>
+      }
+    >
+      <motion.div
+        className="flex flex-col gap-12"
+        variants={stagger}
+        initial="hidden"
+        animate="show"
+      >
+        {/* Greeting: time-aware, warm without chatter */}
+        <motion.div
+          variants={heroMotion}
+          className="text-label text-fg-muted"
+        >
+          <span className="font-mono text-fg-dim">
+            {format(new Date(), "EEE · MMM d")}
+          </span>
+          <span aria-hidden className="mx-2 text-fg-dim">
+            ·
+          </span>
+          <span className="text-fg-muted">
+            {greeting}
+            {firstName ? `, ${firstName}` : ""}.
+          </span>
+        </motion.div>
 
-          {/* Quick Actions */}
-          <div className="flex flex-wrap gap-3">
-            <Button
-              onClick={() => setShowSetlistForm(true)}
-              size="lg"
-              className="gap-2"
+        {/* Hero: next setlist (skeleton until query resolves to prevent empty-state flash) */}
+        <motion.section variants={heroMotion} aria-labelledby="next-up">
+          {isLoadingSetlists ? (
+            <div className="rounded-lg bg-surface-elevated p-6">
+              <Skeleton className="h-3 w-16 mb-3" />
+              <Skeleton className="h-6 w-56 mb-2" />
+              <Skeleton className="h-5 w-72 mb-6" />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          ) : nextSetlist ? (
+            <Link
+              to={`/setlist/${nextSetlist.id}`}
+              className="group block rounded-lg bg-surface-elevated p-6 transition-colors duration-fast ease-out-quart hover:bg-[oklch(20%_0.008_60)]"
             >
-              <Plus className="h-5 w-5" />
-              Create Setlist
-            </Button>
-            <Button
-              onClick={() => setShowSongForm(true)}
-              variant="secondary"
-              size="lg"
-              className="gap-2"
-            >
-              <MusicIcon className="h-5 w-5" />
-              Add Song
-            </Button>
-          </div>
-        </div>
-
-        {/* Next Up Featured Card */}
-        {nextSetlist ? (
-          <Link
-            to={`/setlist/${nextSetlist.id}`}
-            className="group flex items-center gap-4 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-4 transition-all duration-300 hover:border-primary/40 hover:from-primary/15 hover:via-primary/10 sm:p-5"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                  Next Up
-                </span>
-                <Badge
-                  variant="secondary"
-                  className="bg-white/10 px-1.5 py-0 text-[10px] font-medium"
-                >
+              <div
+                id="next-up"
+                className="text-label text-honey uppercase tracking-wide"
+              >
+                {isToday(nextSetlist.date)
+                  ? "Today"
+                  : isThisWeek(nextSetlist.date)
+                  ? "This week"
+                  : "Up next"}
+              </div>
+              <h2 className="mt-2 text-display text-fg">
+                {format(new Date(nextSetlist.date), "EEEE, MMMM d")}
+              </h2>
+              <div className="mt-1 text-headline text-fg-muted">
+                {nextSetlist.name}
+              </div>
+              <div className="mt-6 flex items-center gap-4 text-mono text-fg-muted">
+                <span>
                   {nextSetlist.songs.length}{" "}
                   {nextSetlist.songs.length === 1 ? "song" : "songs"}
-                </Badge>
+                </span>
+                <span aria-hidden className="text-fg-dim">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1 text-fg transition-transform duration-fast ease-out-quart group-hover:translate-x-0.5">
+                  Open <ArrowRight className="h-3 w-3" strokeWidth={2} />
+                </span>
               </div>
-              <h3 className="mt-1 truncate text-lg font-semibold tracking-tight text-foreground transition-colors group-hover:text-primary">
-                {nextSetlist.name}
-              </h3>
-              <div className="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground">
-                <CalendarIcon className="h-3.5 w-3.5" />
-                <span>{format(new Date(nextSetlist.date), "EEEE, MMM d")}</span>
-              </div>
-            </div>
-
-            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white/5 transition-all duration-300 group-hover:bg-primary/20">
-              <ChevronRightIcon className="h-5 w-5 text-muted-foreground transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-primary" />
-            </div>
-          </Link>
-        ) : (
-          <div className="flex items-center gap-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-4 sm:p-5">
-            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-white/5">
-              <CalendarIcon className="h-6 w-6 text-muted-foreground/40" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-muted-foreground">
-                No upcoming setlists
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground/60">
-                Create a setlist to see it here
-              </p>
-            </div>
-            <Button
-              onClick={() => setShowSetlistForm(true)}
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Create
-            </Button>
-          </div>
-        )}
-
-        {/* Stats Grid */}
-        <div className="grid gap-4 sm:grid-cols-3">
-          {stats.map((stat, i) => (
-            <Link
-              key={i}
-              to={stat.link || "#"}
-              className={cn(
-                "group relative overflow-hidden rounded-xl border border-white/5 bg-white/[0.03] p-4 transition-all duration-200 hover:border-white/10 hover:bg-white/[0.06]",
-                !stat.link &&
-                  "cursor-default hover:border-white/5 hover:bg-white/[0.03]"
-              )}
-            >
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {stat.label}
-                  </p>
-                  <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-2xl font-bold text-foreground">
-                      {stat.value}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground/80">
-                    {stat.subtext}
-                  </p>
-                </div>
-                <div
-                  className={cn("rounded-full bg-white/5 p-2.5", stat.color)}
-                >
-                  <stat.icon className="h-5 w-5" />
-                </div>
-              </div>
+              {heroStatus ? (
+                <p className="mt-4 pt-4 border-t border-hairline text-body text-fg-muted">
+                  {heroStatus}
+                </p>
+              ) : null}
             </Link>
-          ))}
-        </div>
+          ) : (
+            <div className="rounded-lg border border-hairline bg-transparent p-6">
+              <div className="text-label text-fg-dim uppercase tracking-wide">
+                Welcome back
+              </div>
+              <p className="mt-2 text-headline text-fg">
+                Nothing on the calendar yet.
+              </p>
+              <p className="mt-1 text-body text-fg-muted">
+                Plan a service and the songs will follow.
+              </p>
+              <div className="mt-4">
+                <Button onClick={() => setShowSetlistForm(true)}>
+                  <Plus className="h-3.5 w-3.5" />
+                  Plan a service
+                </Button>
+              </div>
+            </div>
+          )}
+        </motion.section>
 
-        {/* Main Content Grid */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Main Column: Upcoming Setlists */}
-          <div className="lg:col-span-2 space-y-6">
-            <SetlistCard
-              title="Upcoming Setlists"
-              icon={CalendarIcon}
-              setlists={displayedUpcomingSetlists}
-              emptyMessage="No upcoming setlists found."
-              emptyActionLabel="Create Your First Setlist"
-              onEmptyAction={() => setShowSetlistForm(true)}
-              showViewAll={
-                upcomingSetlists.length > displayedUpcomingSetlists.length
-              }
-              maxItems={5}
-            />
+        {/* Empty-this-week warning */}
+        {emptyThisWeek.length > 0 ? (
+          <motion.section variants={heroMotion} aria-labelledby="needs-attention">
+            <div className="flex items-center justify-between mb-3">
+              <h3
+                id="needs-attention"
+                className="text-label text-fg-dim uppercase tracking-wide"
+              >
+                Needs attention
+              </h3>
+              <span className="text-label text-fg-dim font-mono">
+                {emptyThisWeek.length}
+              </span>
+            </div>
+            <ul className="border-t border-hairline">
+              {emptyThisWeek.map((setlist) => (
+                <li key={setlist.id}>
+                  <Link
+                    to={`/setlist/${setlist.id}`}
+                    className="group flex items-center justify-between gap-4 border-b border-hairline px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-title text-fg truncate">
+                        {setlist.name}
+                      </div>
+                      <div className="mt-0.5 text-label text-coral">
+                        No songs yet · {daysUntil(setlist.date)}
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden
+                      className="text-mono text-fg-muted"
+                    >
+                      {format(new Date(setlist.date), "MMM d")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.section>
+        ) : null}
 
-            {/* Empty Setlists This Week */}
-            {emptyUpcomingSetlists.length > 0 && (
-              <SetlistCard
-                title="Still Planning"
-                icon={ListMusicIcon}
-                setlists={emptyUpcomingSetlists}
-                showEmptyStyle={true}
-                maxItems={emptyUpcomingSetlists.length}
-              />
-            )}
-          </div>
-
-          {/* Side Column: Activity / Links */}
-          <div className="space-y-6">
-            <Card className="border-white/10 bg-card/50 backdrop-blur-xl">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base font-medium">
-                  <ClockIcon className="h-4 w-4 text-primary" />
-                  Quick Access
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-1">
+        {/* Rest of upcoming */}
+        {restUpcoming.length > 0 ? (
+          <motion.section variants={heroMotion} aria-labelledby="upcoming">
+            <div className="flex items-center justify-between mb-3">
+              <h3
+                id="upcoming"
+                className="text-label text-fg-dim uppercase tracking-wide"
+              >
+                Coming up
+              </h3>
+              {upcoming.length > restUpcoming.length + 1 ? (
                 <Link
                   to="/setlists"
-                  className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+                  className="text-label text-fg-muted hover:text-fg transition-colors duration-fast ease-out-quart"
                 >
-                  <span className="flex items-center gap-2">
-                    <ListMusicIcon className="h-4 w-4" />
-                    All Setlists
-                  </span>
-                  <span className="text-xs font-medium">{setlists.length}</span>
+                  All setlists
                 </Link>
-                <Link
-                  to="/songs"
-                  className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
-                >
-                  <span className="flex items-center gap-2">
-                    <Music2Icon className="h-4 w-4" />
-                    Song Library
-                  </span>
-                  <span className="text-xs font-medium">{songs.length}</span>
-                </Link>
-              </CardContent>
-            </Card>
+              ) : null}
+            </div>
+            <ul className="border-t border-hairline">
+              {restUpcoming.map((setlist) => (
+                <li key={setlist.id}>
+                  <Link
+                    to={`/setlist/${setlist.id}`}
+                    className="flex items-center justify-between gap-4 border-b border-hairline px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-title text-fg truncate">
+                        {setlist.name}
+                      </div>
+                      <div className="mt-0.5 text-label text-fg-muted font-mono">
+                        {setlist.songs.length}{" "}
+                        {setlist.songs.length === 1 ? "song" : "songs"}
+                      </div>
+                    </div>
+                    <span aria-hidden className="text-mono text-fg-muted whitespace-nowrap">
+                      {format(new Date(setlist.date), "MMM d")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.section>
+        ) : null}
 
-            {/* Tip / Helper Card */}
-            <Card className="border-primary/20 bg-primary/5 backdrop-blur-xl">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium text-primary">
-                  Pro Tip
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Use "Quick Access Songs" in Settings to create quick templates
-                  for spontaneous worship moments.
-                </p>
-                <Button
-                  variant="link"
-                  className="mt-2 h-auto p-0 text-xs text-primary hover:text-primary/80"
-                  onClick={() => navigate("/settings")}
-                >
-                  Go to Settings &rarr;
-                </Button>
-              </CardContent>
-            </Card>
+        {/* Library glance */}
+        <motion.section variants={heroMotion} aria-labelledby="library" className="pt-4">
+          <h3
+            id="library"
+            className="text-label text-fg-dim uppercase tracking-wide mb-3"
+          >
+            Library
+          </h3>
+          <div className="border-t border-hairline">
+            <Link
+              to="/songs"
+              className="flex items-center justify-between border-b border-hairline px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
+            >
+              <span className="text-body text-fg">Songs</span>
+              {isSongsLoading ? (
+                <Skeleton className="h-3 w-6" />
+              ) : (
+                <span className="text-mono text-fg-muted">{songs.length}</span>
+              )}
+            </Link>
+            <Link
+              to="/setlists"
+              className="flex items-center justify-between border-b border-hairline px-2 py-3 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated"
+            >
+              <span className="text-body text-fg">Setlists</span>
+              {isLoadingSetlists ? (
+                <Skeleton className="h-3 w-6" />
+              ) : (
+                <span className="text-mono text-fg-muted">{setlists.length}</span>
+              )}
+            </Link>
           </div>
-        </div>
+        </motion.section>
+      </motion.div>
 
-        {/* Modals */}
-        <SetlistForm
-          open={showSetlistForm}
-          onOpenChange={setShowSetlistForm}
-          onSubmit={handleCreateSetlist}
-        />
-
-        <SongForm
-          open={showSongForm}
-          onOpenChange={setShowSongForm}
-          onSubmit={handleCreateSong}
-        />
-      </div>
+      <SetlistForm
+        open={showSetlistForm}
+        onOpenChange={setShowSetlistForm}
+        onSubmit={handleCreateSetlist}
+      />
     </AppLayout>
   );
+}
+
+function isToday(date: Date | string): boolean {
+  const today = normalizeToDateOnly(new Date());
+  const target = normalizeToDateOnly(date);
+  return today.getTime() === target.getTime();
+}
+
+function isThisWeek(date: Date | string): boolean {
+  const today = normalizeToDateOnly(new Date());
+  const target = normalizeToDateOnly(date);
+  const sevenDays = new Date(today);
+  sevenDays.setDate(sevenDays.getDate() + 7);
+  return target > today && target <= sevenDays;
+}
+
+function daysUntil(date: Date | string): string {
+  const days = daysDiff(date);
+
+  if (days === 0) {
+    return "today";
+  }
+
+  if (days === 1) {
+    return "tomorrow";
+  }
+
+  if (days < 7) {
+    return `in ${days} days`;
+  }
+
+  return format(normalizeToDateOnly(date), "MMM d");
 }

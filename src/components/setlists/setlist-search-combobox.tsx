@@ -21,9 +21,19 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { Button } from "@/components/ui/button";
-import { ChevronsUpDown } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+const triggerClasses = cn(
+  "flex h-[34px] w-full items-center gap-2.5 rounded-md",
+  "border border-hairline bg-surface-sunken px-3",
+  "text-body text-fg",
+  "transition-colors duration-fast ease-out-quart",
+  "hover:border-hairline-strong",
+  "focus-visible:outline-none focus-visible:border-hairline-strong",
+  "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base"
+);
 import { Setlist } from "@/types";
 import { format } from "date-fns";
 
@@ -90,15 +100,25 @@ export function SetlistSearchCombobox({
         shouldScaleBackground={false}
       >
         <DrawerTrigger asChild>
-          <Button
-            variant="outline"
+          <button
+            type="button"
             role="combobox"
             aria-expanded={open}
-            className="w-full justify-between bg-card/50 backdrop-blur-sm hover:bg-card/80"
+            className={triggerClasses}
           >
-            {selectedName || "Search setlists..."}
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+            <SearchIcon
+              className="h-3.5 w-3.5 shrink-0 text-fg-dim"
+              strokeWidth={1.75}
+            />
+            <span
+              className={cn(
+                "flex-1 truncate text-left",
+                !selectedName && "text-fg-dim"
+              )}
+            >
+              {selectedName || "Search setlists"}
+            </span>
+          </button>
         </DrawerTrigger>
         <DrawerContent>
           <DrawerHeader>
@@ -155,17 +175,27 @@ export function SetlistSearchCombobox({
   return (
     <Popover open={open} onOpenChange={setOpen} modal={false}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
+        <button
+          type="button"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between bg-card/50 backdrop-blur-sm hover:bg-card/80"
+          className={triggerClasses}
         >
-          {value
-            ? setlists.find((setlist) => setlist.id === value)?.name
-            : "Search setlists..."}
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
+          <SearchIcon
+            className="h-3.5 w-3.5 shrink-0 text-fg-dim"
+            strokeWidth={1.75}
+          />
+          <span
+            className={cn(
+              "flex-1 truncate text-left",
+              !value && "text-fg-dim"
+            )}
+          >
+            {value
+              ? setlists.find((setlist) => setlist.id === value)?.name
+              : "Search setlists"}
+          </span>
+        </button>
       </PopoverTrigger>
       <PopoverContent
         className="w-60 p-0 z-[100] pointer-events-auto"

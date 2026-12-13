@@ -141,28 +141,34 @@ export function SongFileUploader({
   return (
     <div
       {...getRootProps()}
-      className={`rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
+      className={`rounded-md border border-dashed p-6 text-center transition-colors duration-fast ease-out-quart ${
         isDragActive
-          ? "border-primary bg-primary/10"
-          : "border-muted-foreground/20 hover:border-primary/50"
-      } ${isUploading ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
+          ? "border-honey bg-honey-soft"
+          : "border-hairline hover:border-hairline-strong"
+      } ${isUploading ? "cursor-not-allowed opacity-40" : "cursor-pointer"}`}
     >
       <input {...getInputProps()} />
       {isUploading ? (
         <div className="flex flex-col items-center gap-2">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Uploading...</p>
+          <Loader2
+            className="h-4 w-4 animate-spin text-fg-muted"
+            strokeWidth={1.75}
+          />
+          <p className="text-body text-fg-muted">Uploading</p>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2">
-          <UploadCloudIcon className="h-8 w-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
+          <UploadCloudIcon
+            className="h-5 w-5 text-fg-dim"
+            strokeWidth={1.75}
+          />
+          <p className="text-body text-fg-muted">
             {isDragActive
-              ? "Drop the file here..."
-              : "Drag & drop a file here, or click to select"}
+              ? "Drop the file here."
+              : "Drag and drop a file, or click to select."}
           </p>
           <Button type="button" size="sm" variant="outline" className="mt-2">
-            Select File
+            Select file
           </Button>
         </div>
       )}

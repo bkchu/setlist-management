@@ -314,7 +314,7 @@ export function FullscreenFileViewer({
                 <Button
                   variant="outline"
                   size="icon"
-                  className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/60 backdrop-blur-sm hover:bg-white/80 z-10"
+                  className="absolute top-4 right-4 h-10 w-10 rounded-full bg-surface-overlay hover:bg-surface-elevated z-10"
                   onClick={() => {
                     if (document.fullscreenElement) {
                       document.exitFullscreen();
@@ -329,7 +329,7 @@ export function FullscreenFileViewer({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-12 w-12 rounded-full bg-white/30 backdrop-blur-sm hover:bg-white/50 ml-4"
+                    className="h-12 w-12 rounded-full bg-surface-overlay hover:bg-surface-elevated ml-4"
                     onClick={scrollPrev}
                   >
                     <ChevronLeftIcon className="h-6 w-6" />
@@ -340,7 +340,7 @@ export function FullscreenFileViewer({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-12 w-12 rounded-full bg-white/30 backdrop-blur-sm hover:bg-white/50 mr-4"
+                    className="h-12 w-12 rounded-full bg-surface-overlay hover:bg-surface-elevated mr-4"
                     onClick={scrollNext}
                   >
                     <ChevronRightIcon className="h-6 w-6" />

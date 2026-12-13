@@ -2,187 +2,183 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  :root {
-    /* Dark-first palette from design.json */
-    --background: #0a0f0d;
-    --foreground: #f8faf8;
-    --card: #111916;
-    --card-foreground: #e6eae6;
-    --popover: #111916;
-    --popover-foreground: #e6eae6;
-    --primary: #9cdbb0;
-    --primary-foreground: #0a0f0d;
-    --secondary: #1a2621;
-    --secondary-foreground: #e6eae6;
-    --muted: #151f1b;
-    --muted-foreground: #9ca3af;
-    --accent: #1f2d27;
-    --accent-foreground: #e6eae6;
-    --destructive: #ef4444;
-    --destructive-foreground: #f8faf8;
-    --border: rgba(255, 255, 255, 0.1);
-    --input: rgba(255, 255, 255, 0.12);
-    --ring: rgba(156, 219, 176, 0.4);
-    --chart-1: #9cdbb0;
-    --chart-2: #7fcf99;
-    --chart-3: #34d399;
-    --chart-4: #22c55e;
-    --chart-5: #fbbf24;
-    --sidebar: #0d1410;
-    --sidebar-foreground: #e6eae6;
-    --sidebar-primary: #9cdbb0;
-    --sidebar-primary-foreground: #0a0f0d;
-    --sidebar-accent: #151f1b;
-    --sidebar-accent-foreground: #e6eae6;
-    --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-ring: rgba(156, 219, 176, 0.35);
+/*
+ * The Sunday Setlist design tokens. See DESIGN.md for the system.
+ * Color model: OKLCH everywhere. Never #000, never #fff.
+ * Dark-only ships today; light is deferred.
+ */
 
+@layer base {
+  :root,
+  .dark {
+    /* --- Surface tonal scale (tonal layering carries depth, not shadow) --- */
+    --bg-sunken: oklch(11% 0.006 60);
+    --bg-base: oklch(14% 0.008 60);
+    --bg-elevated: oklch(18% 0.008 60);
+    --bg-overlay: oklch(20% 0.008 60);
+
+    /* --- Foreground scale --- */
+    --fg-default: oklch(92% 0.008 60);
+    --fg-muted: oklch(68% 0.008 60);
+    --fg-dim: oklch(50% 0.006 60);
+    --fg-on-accent: oklch(18% 0.04 60);
+
+    /* --- Borders (hairlines only) --- */
+    --border-hairline: oklch(28% 0.005 60);
+    --border-strong: oklch(38% 0.005 60);
+
+    /* --- The single accent voice (honey) --- */
+    --accent-honey: oklch(78% 0.13 75);
+    --accent-honey-muted: oklch(58% 0.09 75);
+    --accent-honey-soft: oklch(30% 0.04 75);
+
+    /* --- Semantic --- */
+    --semantic-destructive: oklch(60% 0.18 25);
+    --semantic-destructive-soft: oklch(28% 0.06 25);
+    --semantic-success: oklch(70% 0.1 150);
+    --semantic-warning: oklch(75% 0.14 85);
+
+    /* --- shadcn-compatible aliases (drive existing primitives) --- */
+    --background: var(--bg-base);
+    --foreground: var(--fg-default);
+    --card: var(--bg-elevated);
+    --card-foreground: var(--fg-default);
+    --popover: var(--bg-overlay);
+    --popover-foreground: var(--fg-default);
+    --primary: var(--accent-honey);
+    --primary-foreground: var(--fg-on-accent);
+    --secondary: var(--bg-elevated);
+    --secondary-foreground: var(--fg-default);
+    --muted: var(--bg-elevated);
+    --muted-foreground: var(--fg-muted);
+    --accent: var(--bg-elevated);
+    --accent-foreground: var(--fg-default);
+    --destructive: var(--semantic-destructive);
+    --destructive-foreground: var(--fg-default);
+    --border: var(--border-hairline);
+    --input: var(--border-hairline);
+    --ring: var(--accent-honey);
+    --sidebar: var(--bg-sunken);
+    --sidebar-foreground: var(--fg-muted);
+    --sidebar-primary: var(--accent-honey);
+    --sidebar-primary-foreground: var(--fg-on-accent);
+    --sidebar-accent: var(--bg-elevated);
+    --sidebar-accent-foreground: var(--fg-default);
+    --sidebar-border: var(--border-hairline);
+    --sidebar-ring: var(--accent-honey);
+
+    /* --- Chart (rarely used here, kept for recharts) --- */
+    --chart-1: var(--accent-honey);
+    --chart-2: var(--accent-honey-muted);
+    --chart-3: var(--semantic-success);
+    --chart-4: var(--fg-muted);
+    --chart-5: var(--semantic-warning);
+
+    /* --- Typography --- */
     --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui,
       -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-      Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-      "Segoe UI Symbol", "Noto Color Emoji";
-    --font-serif: "Geist", "Geist Fallback", ui-serif, Georgia, Cambria,
-      "Times New Roman", Times, serif;
+      Arial, sans-serif;
     --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace,
       SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
       monospace;
+    /* No serif role in the system. Alias for legacy callers only. */
+    --font-serif: var(--font-sans);
 
-    /* Radius tuned to design: buttons/inputs 8px, cards 12px, dialogs 16px */
-    --radius: 0.75rem;
+    /* --- Radius scale (tight) --- */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    /* shadcn legacy alias */
+    --radius: var(--radius-lg);
 
-    /* Shadows tuned for dark theme; glow variants support primary CTA hover */
-    --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
-    --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
-    --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.42),
-      0 1px 2px -1px rgba(0, 0, 0, 0.38);
-    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
-      0 2px 4px -2px rgba(0, 0, 0, 0.36);
-    --shadow-md: 0 6px 10px -2px rgba(0, 0, 0, 0.45),
-      0 3px 6px -3px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5),
-      0 4px 6px -4px rgba(0, 0, 0, 0.46);
-    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.55),
-      0 8px 10px -6px rgba(0, 0, 0, 0.5);
-    --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
-    --shadow-glow-sm: 0 0 10px rgba(156, 219, 176, 0.3);
-    --shadow-glow: 0 0 20px rgba(156, 219, 176, 0.4);
-    --shadow-glow-lg: 0 0 30px rgba(156, 219, 176, 0.5);
-    --shadow-glass: inset 0 1px 1px rgba(255, 255, 255, 0.1);
-  }
+    /* --- Shadows (popovers + modals only; no glow) --- */
+    --shadow-ambient-low: 0 4px 16px -4px oklch(0% 0 0 / 0.5);
+    --shadow-ambient-modal: 0 16px 40px -12px oklch(0% 0 0 / 0.6);
+    /* shadcn legacy aliases — map to the two real shadows; everything ambient-low or flat */
+    --shadow-2xs: none;
+    --shadow-xs: var(--shadow-ambient-low);
+    --shadow-sm: var(--shadow-ambient-low);
+    --shadow: var(--shadow-ambient-low);
+    --shadow-md: var(--shadow-ambient-low);
+    --shadow-lg: var(--shadow-ambient-modal);
+    --shadow-xl: var(--shadow-ambient-modal);
+    --shadow-2xl: var(--shadow-ambient-modal);
 
-  .dark {
-    /* Keep dark theme aligned with root for dark-first experience */
-    --background: #0a0f0d;
-    --foreground: #f8faf8;
-    --card: #111916;
-    --card-foreground: #e6eae6;
-    --popover: #111916;
-    --popover-foreground: #e6eae6;
-    --primary: #9cdbb0;
-    --primary-foreground: #0a0f0d;
-    --secondary: #1a2621;
-    --secondary-foreground: #e6eae6;
-    --muted: #151f1b;
-    --muted-foreground: #9ca3af;
-    --accent: #1f2d27;
-    --accent-foreground: #e6eae6;
-    --destructive: #ef4444;
-    --destructive-foreground: #f8faf8;
-    --border: rgba(255, 255, 255, 0.1);
-    --input: rgba(255, 255, 255, 0.12);
-    --ring: rgba(156, 219, 176, 0.4);
-    --chart-1: #9cdbb0;
-    --chart-2: #7fcf99;
-    --chart-3: #34d399;
-    --chart-4: #22c55e;
-    --chart-5: #fbbf24;
-    --sidebar: #0d1410;
-    --sidebar-foreground: #e6eae6;
-    --sidebar-primary: #9cdbb0;
-    --sidebar-primary-foreground: #0a0f0d;
-    --sidebar-accent: #151f1b;
-    --sidebar-accent-foreground: #e6eae6;
-    --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-ring: rgba(156, 219, 176, 0.35);
-
-    --shadow-2xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
-    --shadow-xs: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
-    --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.42),
-      0 1px 2px -1px rgba(0, 0, 0, 0.38);
-    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
-      0 2px 4px -2px rgba(0, 0, 0, 0.36);
-    --shadow-md: 0 6px 10px -2px rgba(0, 0, 0, 0.45),
-      0 3px 6px -3px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5),
-      0 4px 6px -4px rgba(0, 0, 0, 0.46);
-    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.55),
-      0 8px 10px -6px rgba(0, 0, 0, 0.5);
-    --shadow-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
-    --shadow-glow-sm: 0 0 10px rgba(156, 219, 176, 0.3);
-    --shadow-glow: 0 0 20px rgba(156, 219, 176, 0.4);
-    --shadow-glow-lg: 0 0 30px rgba(156, 219, 176, 0.5);
-    --shadow-glass: inset 0 1px 1px rgba(255, 255, 255, 0.1);
-  }
-
-  @theme inline {
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-secondary: var(--secondary);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-destructive: var(--destructive);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-    --color-chart-1: var(--chart-1);
-    --color-chart-2: var(--chart-2);
-    --color-chart-3: var(--chart-3);
-    --color-chart-4: var(--chart-4);
-    --color-chart-5: var(--chart-5);
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
-
-    --font-sans: var(--font-sans);
-    --font-mono: var(--font-mono);
-    --font-serif: var(--font-serif);
-
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 4px);
-
-    --shadow-2xs: var(--shadow-2xs);
-    --shadow-xs: var(--shadow-xs);
-    --shadow-sm: var(--shadow-sm);
-    --shadow: var(--shadow);
-    --shadow-md: var(--shadow-md);
-    --shadow-lg: var(--shadow-lg);
-    --shadow-xl: var(--shadow-xl);
-    --shadow-2xl: var(--shadow-2xl);
+    /* --- Motion --- */
+    --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+    --duration-fast: 150ms;
+    --duration-medium: 200ms;
   }
 }
 
 @layer base {
   * {
     @apply border-border;
+    border-color: var(--border-hairline);
   }
+
+  html {
+    color-scheme: dark;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "ss02", "cv11";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Hairline focus rings, never glow */
+  :focus-visible {
+    outline: 1px solid var(--accent-honey);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-honey-soft);
+    color: var(--fg-default);
+  }
+}
+
+@layer utilities {
+  /* Mono data text shortcut */
+  .text-mono {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  /* 1px accent left edge for active rows (the only sanctioned stripe) */
+  .accent-edge {
+    position: relative;
+  }
+
+  .accent-edge::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--accent-honey);
+  }
+
+  /* Surface helpers */
+  .surface-sunken {
+    background: var(--bg-sunken);
+  }
+
+  .surface-base {
+    background: var(--bg-base);
+  }
+
+  .surface-elevated {
+    background: var(--bg-elevated);
+  }
+
+  .surface-overlay {
+    background: var(--bg-overlay);
   }
 }

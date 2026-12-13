@@ -1,10 +1,14 @@
-import * as React from 'react';
-import * as TabsPrimitive from '@radix-ui/react-tabs';
+import * as React from "react";
+import * as TabsPrimitive from "@radix-ui/react-tabs";
 
-import { cn } from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
 const Tabs = TabsPrimitive.Root;
 
+/**
+ * Tabs render as a hairline-underline row, not a pill bar.
+ * Active tab gets foreground color + 1px accent underline.
+ */
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
@@ -12,7 +16,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-9 items-center justify-center rounded-lg bg-muted p-1 text-muted-foreground',
+      "inline-flex items-center gap-4 border-b border-hairline",
       className
     )}
     {...props}
@@ -27,7 +31,16 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow',
+      "relative inline-flex items-center whitespace-nowrap pb-2 pt-1",
+      "text-title text-fg-muted",
+      "transition-colors duration-fast ease-out-quart",
+      "hover:text-fg",
+      "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
+      "disabled:pointer-events-none disabled:opacity-40",
+      "data-[state=active]:text-fg",
+      "data-[state=active]:after:content-[''] data-[state=active]:after:absolute",
+      "data-[state=active]:after:bottom-[-1px] data-[state=active]:after:left-0 data-[state=active]:after:right-0",
+      "data-[state=active]:after:h-px data-[state=active]:after:bg-honey",
       className
     )}
     {...props}
@@ -42,7 +55,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      'mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+      "mt-4 focus-visible:outline-none",
       className
     )}
     {...props}

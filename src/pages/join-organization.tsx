@@ -229,11 +229,14 @@ export default function JoinOrganization() {
   // Show loading while auth is initializing
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex items-center gap-2">
-          <Loader2Icon className="h-6 w-6 animate-spin" />
-          <span>Loading...</span>
-        </div>
+      <div className="min-h-dvh flex items-center justify-center bg-surface-base text-fg-muted text-body">
+        <span className="inline-flex items-center gap-2">
+          <Loader2Icon
+            className="h-3.5 w-3.5 animate-spin"
+            strokeWidth={1.75}
+          />
+          Loading
+        </span>
       </div>
     );
   }
@@ -241,18 +244,18 @@ export default function JoinOrganization() {
   // Show login options if user is not authenticated
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="min-h-dvh flex items-center justify-center bg-surface-base p-4">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center space-y-2">
-            <BuildingIcon className="h-12 w-12 mx-auto text-primary" />
-            <h1 className="text-3xl font-bold">Join Organization</h1>
+            <BuildingIcon className="h-7 w-7 mx-auto text-fg" strokeWidth={1.75} />
+            <h1 className="text-headline text-fg">Join organization</h1>
             <p className="text-muted-foreground">
               You need to sign in or create an account to join this
               organization.
             </p>
           </div>
 
-          <Card className="border-white/10 bg-card/90 backdrop-blur-xl">
+          <Card className="border border-hairline">
             <CardHeader>
               <CardTitle>Get Started</CardTitle>
               <CardDescription>
@@ -290,13 +293,14 @@ export default function JoinOrganization() {
   // Show validation loading only if we have a code to validate
   if (joinCode && isValidating) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center space-y-4">
-          <Loader2Icon className="h-8 w-8 animate-spin mx-auto" />
-          <h2 className="text-xl font-semibold">Validating invite code...</h2>
-          <p className="text-muted-foreground">
-            Please wait while we verify your invitation.
-          </p>
+      <div className="min-h-dvh flex items-center justify-center bg-surface-base">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2Icon
+            className="h-3.5 w-3.5 animate-spin text-fg-muted"
+            strokeWidth={1.75}
+          />
+          <h2 className="text-title text-fg">Validating invite code</h2>
+          <p className="text-body text-fg-muted">Verifying your invitation.</p>
         </div>
       </div>
     );
@@ -304,21 +308,21 @@ export default function JoinOrganization() {
 
   // Show validation results
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+    <div className="min-h-dvh flex items-center justify-center bg-surface-base p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <BuildingIcon className="h-12 w-12 mx-auto text-primary" />
-          <h1 className="text-3xl font-bold">Join Organization</h1>
+          <BuildingIcon className="h-7 w-7 mx-auto text-fg" strokeWidth={1.75} />
+          <h1 className="text-headline text-fg">Join organization</h1>
         </div>
 
           {(joinCode || validation !== null) && (
-          <Card className="border-white/10 bg-card/90 backdrop-blur-xl">
+          <Card className="border border-hairline">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 {validation?.isValid ? (
-                  <CheckCircleIcon className="h-5 w-5 text-green-600" />
+                  <CheckCircleIcon className="h-4 w-4 text-honey" strokeWidth={1.75} />
                 ) : (
-                  <XCircleIcon className="h-5 w-5 text-red-600" />
+                  <XCircleIcon className="h-4 w-4 text-coral" strokeWidth={1.75} />
                 )}
                 {validation?.isValid
                   ? "Valid Invitation"
@@ -329,8 +333,8 @@ export default function JoinOrganization() {
               {validation?.isValid ? (
                 <>
                   {recentlyJoined && (
-                    <Alert className="text-left border-green-500/40 bg-green-500/10">
-                      <AlertTitle>You're in!</AlertTitle>
+                    <Alert className="text-left">
+                      <AlertTitle>You're in</AlertTitle>
                       <AlertDescription>
                         Redirecting you to {validation.organizationName}.
                       </AlertDescription>
@@ -449,7 +453,7 @@ export default function JoinOrganization() {
         )}
 
           {!joinCode && (
-          <Card className="border-white/10 bg-card/90 backdrop-blur-xl">
+          <Card className="border border-hairline">
             <CardHeader>
               <CardTitle>Have an invite link or code?</CardTitle>
               <CardDescription>Paste it below to validate.</CardDescription>

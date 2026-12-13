@@ -9,6 +9,10 @@ interface AppLayoutProps {
   searchBar?: React.ReactNode;
 }
 
+/**
+ * Page-level layout: hairline header + content surface.
+ * Surface = bg-base. Outer padding lives here so pages can be narrative-flat.
+ */
 export function AppLayout({
   children,
   title,
@@ -22,8 +26,10 @@ export function AppLayout({
         {headerChildren}
       </Header>
 
-      <main className="flex-1 bg-background/90 px-4 py-6 sm:px-6">
-        {children}
+      <main className="flex-1 bg-surface-base">
+        <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
+          {children}
+        </div>
       </main>
     </>
   );

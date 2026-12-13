@@ -12,9 +12,11 @@ import { AppLayout } from "@/components/layout/app-layout";
 export default function Setlists() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: setlists = [] } = useGetSetlistsByOrganization(
-    user?.organizationId
-  );
+  const {
+    data: setlists = [],
+    isLoading,
+    isPending,
+  } = useGetSetlistsByOrganization(user?.organizationId);
   const createSetlist = useCreateSetlist();
   const updateSetlist = useUpdateSetlist();
   const deleteSetlist = useDeleteSetlist();
@@ -71,9 +73,10 @@ export default function Setlists() {
   };
 
   return (
-    <AppLayout title="Setlists" subtitle="Manage your worship sets">
+    <AppLayout title="Setlists">
       <SetlistList
         setlists={setlists}
+        isLoading={isLoading || isPending}
         onAddSetlist={handleAddSetlist}
         onEditSetlist={handleEditSetlist}
         onDeleteSetlist={handleDeleteSetlist}
