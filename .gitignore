@@ -27,3 +27,6 @@ dist-ssr
 # Local env and build info
 .env
 *.tsbuildinfo
+
+# Local database and file storage for dev
+.data

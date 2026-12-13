@@ -10,7 +10,10 @@
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "auth:schema": "auth generate --config scripts/auth-schema.config.ts --output src/db/auth-schema.ts -y"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
