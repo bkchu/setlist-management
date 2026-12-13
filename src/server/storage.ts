@@ -1,9 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, normalize } from "node:path";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, normalize, sep } from "node:path";
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -13,6 +14,7 @@ type StorageDriver = {
   getUploadUrl: (path: string, contentType: string) => Promise<string>;
   getDownloadUrl: (path: string, expiresInSeconds: number) => Promise<string>;
   put: (path: string, body: Uint8Array, contentType: string) => Promise<void>;
+  exists: (path: string) => Promise<boolean>;
   remove: (paths: string[]) => Promise<void>;
 };
 
@@ -54,6 +56,22 @@ function createS3Driver(): StorageDriver {
         new PutObjectCommand({ Bucket: bucket, Key: path, Body: body, ContentType: contentType }),
       );
     },
+    exists: async (path) => {
+      try {
+        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: path }));
+
+        return true;
+      } catch (error) {
+        const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+          ?.httpStatusCode;
+
+        if (status === 404) {
+          return false;
+        }
+
+        throw error;
+      }
+    },
     remove: async (paths) => {
       for (let start = 0; start < paths.length; start += DELETE_BATCH_SIZE) {
         const batch = paths.slice(start, start + DELETE_BATCH_SIZE);
@@ -81,7 +99,7 @@ function resolveLocalPath(path: string): string {
   const root = normalize(getLocalRoot());
   const resolved = normalize(join(root, path));
 
-  if (!resolved.startsWith(root)) {
+  if (!resolved.startsWith(root + sep)) {
     throw new Error("Invalid storage path");
   }
 
@@ -139,6 +157,15 @@ function createLocalDriver(): StorageDriver {
     getDownloadUrl: async (path, expiresInSeconds) =>
       createLocalFileUrl(path, "GET", expiresInSeconds),
     put: (path, body) => writeLocalFile(path, body),
+    exists: async (path) => {
+      try {
+        await access(resolveLocalPath(path));
+
+        return true;
+      } catch {
+        return false;
+      }
+    },
     remove: async (paths) => {
       await Promise.all(paths.map((path) => rm(resolveLocalPath(path), { force: true })));
     },

@@ -8,7 +8,11 @@ const authAdvanced = {
 function createAuthPlugins() {
   // tanstackStartCookies has to be the last plugin or sign-in responses lose their Set-Cookie header.
   return [
-    organization({ allowUserToCreateOrganization: true, creatorRole: "owner" }),
+    organization({
+      allowUserToCreateOrganization: true,
+      creatorRole: "owner",
+      membershipLimit: 500,
+    }),
     tanstackStartCookies(),
   ];
 }
