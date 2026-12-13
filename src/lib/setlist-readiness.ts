@@ -1,8 +1,9 @@
+import { format, startOfDay } from 'date-fns';
 import type { MusicalKey, SetlistSong } from '@/types/song';
 import type { RowMemo, RowReadiness, SetlistAppearance } from '@/types/setlist-readiness';
 import type { Setlist } from '@/types/setlist';
 
-export function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
+function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
   const key = setlistSong.key;
 
   if (!key) {
@@ -18,12 +19,19 @@ export function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
   return { kind: 'ready', key: key as MusicalKey };
 }
 
-export function buildAppearanceIndex(
+function countSongsNeedingAttention(setlistSongs: readonly SetlistSong[]): number {
+  return setlistSongs.filter(
+    (setlistSong) => computeRowReadiness(setlistSong).kind !== 'ready'
+  ).length;
+}
+
+function buildAppearanceIndex(
   setlists: readonly Setlist[],
   currentSetlistId: string,
   currentSetlistDate: Date
 ): ReadonlyMap<string, SetlistAppearance[]> {
   const index = new Map<string, SetlistAppearance[]>();
+  const currentDayStart = startOfDay(currentSetlistDate);
 
   for (const setlist of setlists) {
     if (setlist.id === currentSetlistId) {
@@ -32,7 +40,7 @@ export function buildAppearanceIndex(
 
     const setlistDate = new Date(setlist.date);
 
-    if (setlistDate >= currentSetlistDate) {
+    if (startOfDay(setlistDate) >= currentDayStart) {
       continue;
     }
 
@@ -56,22 +64,15 @@ export function buildAppearanceIndex(
   return index;
 }
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-export function formatMemoDate(date: Date, now: Date): string {
-  const month = MONTH_NAMES[date.getUTCMonth()];
-  const day = date.getUTCDate();
-  const year = date.getUTCFullYear();
-  const nowYear = now.getUTCFullYear();
-
-  if (year === nowYear) {
-    return `${month} ${day}`;
+function formatMemoDate(date: Date, now: Date): string {
+  if (date.getFullYear() === now.getFullYear()) {
+    return format(date, 'MMM d');
   }
 
-  return `${month} ${day}, ${year}`;
+  return format(date, 'MMM d, yyyy');
 }
 
-export function computeRowMemo(
+function computeRowMemo(
   setlistSong: SetlistSong,
   appearances: readonly SetlistAppearance[],
   now: Date
@@ -102,7 +103,7 @@ export function computeRowMemo(
 
 const HISTORICAL_THRESHOLD = 3;
 
-export function applyAllNewSuppression(
+function applyAllNewSuppression(
   memos: readonly RowMemo[],
   historicalSetlistCount: number
 ): readonly RowMemo[] {
@@ -124,3 +125,12 @@ export function applyAllNewSuppression(
 
   return memos.map(() => ({ kind: 'none' as const }));
 }
+
+export {
+  applyAllNewSuppression,
+  buildAppearanceIndex,
+  computeRowMemo,
+  computeRowReadiness,
+  countSongsNeedingAttention,
+  formatMemoDate,
+};

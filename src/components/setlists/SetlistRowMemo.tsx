@@ -5,7 +5,7 @@ interface SetlistRowMemoProps {
   memo: RowMemo;
 }
 
-export function SetlistRowMemo({ memo }: SetlistRowMemoProps): JSX.Element | null {
+function SetlistRowMemo({ memo }: SetlistRowMemoProps): JSX.Element | null {
   if (memo.kind === 'none') {
     return null;
   }
@@ -28,3 +28,5 @@ export function SetlistRowMemo({ memo }: SetlistRowMemoProps): JSX.Element | nul
     </span>
   );
 }
+
+export { SetlistRowMemo };

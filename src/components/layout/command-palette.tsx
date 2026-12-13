@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   CommandDialog,
   CommandEmpty,
@@ -16,24 +16,82 @@ import {
   SettingsIcon,
   PlusIcon,
   SearchIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useSongs } from "@/hooks/use-songs";
+import { filterPaletteEntries } from "@/lib/palette-filter";
 import { format } from "date-fns";
+
+interface PaletteAction {
+  label: string;
+  path: string;
+  keywords: string[];
+  icon: LucideIcon;
+  openNew?: boolean;
+}
+
+const QUICK_ACTIONS: PaletteAction[] = [
+  {
+    label: "New setlist",
+    path: "/setlists",
+    keywords: ["create", "new", "setlist"],
+    icon: PlusIcon,
+    openNew: true,
+  },
+  {
+    label: "New song",
+    path: "/songs",
+    keywords: ["create", "new", "song", "add"],
+    icon: PlusIcon,
+    openNew: true,
+  },
+];
+
+const NAVIGATION_ACTIONS: PaletteAction[] = [
+  { label: "Home", path: "/", keywords: ["dashboard", "home"], icon: HomeIcon },
+  {
+    label: "Setlists",
+    path: "/setlists",
+    keywords: ["setlists", "services"],
+    icon: ListMusicIcon,
+  },
+  {
+    label: "Songs",
+    path: "/songs",
+    keywords: ["songs", "library"],
+    icon: MusicIcon,
+  },
+  {
+    label: "Settings",
+    path: "/settings",
+    keywords: ["settings", "preferences", "team"],
+    icon: SettingsIcon,
+  },
+];
+
+const MAX_SETLIST_RESULTS = 30;
+const MAX_SONG_RESULTS = 50;
+
+const getActionSearchText = (action: PaletteAction) => [
+  action.label,
+  ...action.keywords,
+];
 
 /**
  * App-wide command palette. Trigger: ⌘K (Mac) or Ctrl+K. Listed shortcuts
  * fire inside the palette only. Quick-jump to any setlist or song, plus
  * top-level nav and creation actions.
  *
- * Creation actions dispatch a custom event the host page can listen for
- * to open its drawer in context. Pages can listen via:
- *   window.addEventListener("app:new-setlist", () => setOpen(true));
+ * Creation actions navigate to the owning list route with `{ openNew: true }`
+ * router state; the list opens its form when it sees that state.
  */
-export function CommandPalette() {
+function CommandPalette() {
   const [open, setOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { user } = useAuth();
   const { data: setlists = [] } = useGetSetlistsByOrganization(
     user?.organizationId
@@ -42,7 +100,10 @@ export function CommandPalette() {
 
   React.useEffect(() => {
     const handleKeyDown = (eventArgs: KeyboardEvent) => {
-      if (eventArgs.key === "k" && (eventArgs.metaKey || eventArgs.ctrlKey)) {
+      // With Caps Lock on, the browser reports "K".
+      const isShortcutKey = eventArgs.key.toLowerCase() === "k";
+
+      if (isShortcutKey && (eventArgs.metaKey || eventArgs.ctrlKey)) {
         eventArgs.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -52,72 +113,118 @@ export function CommandPalette() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+
+    if (!nextOpen) {
+      setQuery("");
+    }
+  };
+
   const go = (path: string) => {
-    setOpen(false);
+    handleOpenChange(false);
     navigate(path);
   };
 
-  const dispatch = (eventName: string) => {
-    setOpen(false);
-    window.dispatchEvent(new CustomEvent(eventName));
+  const runAction = (action: PaletteAction) => {
+    handleOpenChange(false);
+
+    if (!action.openNew) {
+      navigate(action.path);
+      return;
+    }
+
+    navigate(action.path, {
+      state: { openNew: true },
+      replace: pathname === action.path,
+    });
   };
 
-  // Limit lists in palette for fast scan; rely on filter for the rest.
-  const setlistEntries = setlists.slice(0, 30);
-  const songEntries = songs.slice(0, 50);
+  const quickActions = React.useMemo(
+    () =>
+      filterPaletteEntries(QUICK_ACTIONS, {
+        query,
+        getSearchText: getActionSearchText,
+      }),
+    [query]
+  );
+
+  const navigationActions = React.useMemo(
+    () =>
+      filterPaletteEntries(NAVIGATION_ACTIONS, {
+        query,
+        getSearchText: getActionSearchText,
+      }),
+    [query]
+  );
+
+  const setlistEntries = React.useMemo(
+    () =>
+      filterPaletteEntries(setlists, {
+        query,
+        getSearchText: (setlist) =>
+          `${setlist.name} ${format(new Date(setlist.date), "EEE MMM d yyyy")}`,
+        limit: MAX_SETLIST_RESULTS,
+      }),
+    [setlists, query]
+  );
+
+  const songEntries = React.useMemo(
+    () =>
+      filterPaletteEntries(songs, {
+        query,
+        getSearchText: (song) => `${song.title} ${song.artist || ""}`,
+        limit: MAX_SONG_RESULTS,
+      }),
+    [songs, query]
+  );
 
   return (
-    <CommandDialog open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder="Search setlists, songs, or jump to a page" />
+    <CommandDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      shouldFilter={false}
+    >
+      <CommandInput
+        placeholder="Search setlists, songs, or jump to a page"
+        value={query}
+        onValueChange={setQuery}
+      />
       <CommandList>
         <CommandEmpty>No matches.</CommandEmpty>
 
-        <CommandGroup heading="Quick actions">
-          <CommandItem
-            onSelect={() => dispatch("app:new-setlist")}
-            keywords={["create", "new", "setlist"]}
-          >
-            <PlusIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            New setlist
-          </CommandItem>
-          <CommandItem
-            onSelect={() => dispatch("app:new-song")}
-            keywords={["create", "new", "song", "add"]}
-          >
-            <PlusIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            New song
-          </CommandItem>
-        </CommandGroup>
+        {quickActions.length > 0 ? (
+          <CommandGroup heading="Quick actions">
+            {quickActions.map((action) => (
+              <CommandItem
+                key={action.label}
+                value={`action-${action.label}`}
+                onSelect={() => runAction(action)}
+              >
+                <action.icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {action.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
 
-        <CommandSeparator />
-
-        <CommandGroup heading="Navigate">
-          <CommandItem onSelect={() => go("/")} keywords={["dashboard", "home"]}>
-            <HomeIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Home
-          </CommandItem>
-          <CommandItem
-            onSelect={() => go("/setlists")}
-            keywords={["setlists", "services"]}
-          >
-            <ListMusicIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Setlists
-          </CommandItem>
-          <CommandItem
-            onSelect={() => go("/songs")}
-            keywords={["songs", "library"]}
-          >
-            <MusicIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Songs
-          </CommandItem>
-          <CommandItem
-            onSelect={() => go("/settings")}
-            keywords={["settings", "preferences", "team"]}
-          >
-            <SettingsIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Settings
-          </CommandItem>
-        </CommandGroup>
+        {navigationActions.length > 0 ? (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading="Navigate">
+              {navigationActions.map((action) => (
+                <CommandItem
+                  key={action.label}
+                  value={`navigate-${action.label}`}
+                  onSelect={() => runAction(action)}
+                >
+                  <action.icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  {action.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
+        ) : null}
 
         {setlistEntries.length > 0 ? (
           <>
@@ -126,10 +233,7 @@ export function CommandPalette() {
               {setlistEntries.map((setlist) => (
                 <CommandItem
                   key={setlist.id}
-                  value={`${setlist.name} ${format(
-                    new Date(setlist.date),
-                    "EEE MMM d yyyy"
-                  )}`}
+                  value={`setlist-${setlist.id}`}
                   onSelect={() => go(`/setlist/${setlist.id}`)}
                 >
                   <SearchIcon
@@ -153,7 +257,7 @@ export function CommandPalette() {
               {songEntries.map((song) => (
                 <CommandItem
                   key={song.id}
-                  value={`${song.title} ${song.artist || ""}`}
+                  value={`song-${song.id}`}
                   onSelect={() => go(`/song/${song.id}`)}
                 >
                   <MusicIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -172,3 +276,5 @@ export function CommandPalette() {
     </CommandDialog>
   );
 }
+
+export { CommandPalette };

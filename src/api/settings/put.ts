@@ -44,7 +44,7 @@ export function useUpdateUserSettings(userId: string) {
   return useMutation({
     mutationFn: (payload: { oneTouchSongs: { songIds: string[] } }) =>
       upsertUserSettings({ userId, oneTouchSongs: payload.oneTouchSongs }),
-    onSuccess: (updated) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: settingsKeys.detail(userId) });
     },
   });

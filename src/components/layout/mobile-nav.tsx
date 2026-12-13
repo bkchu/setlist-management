@@ -1,12 +1,28 @@
 import { Home, ListMusic, Music, Settings } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { isNavItemActive } from "@/lib/nav-match";
 
 const NAV_ITEMS = [
-  { name: "Home", href: "/", icon: Home },
-  { name: "Setlists", href: "/setlists", icon: ListMusic },
-  { name: "Songs", href: "/songs", icon: Music },
-  { name: "Settings", href: "/settings", icon: Settings },
+  { name: "Home", href: "/", matchPrefixes: ["/"], icon: Home },
+  {
+    name: "Setlists",
+    href: "/setlists",
+    matchPrefixes: ["/setlists", "/setlist"],
+    icon: ListMusic,
+  },
+  {
+    name: "Songs",
+    href: "/songs",
+    matchPrefixes: ["/songs", "/song"],
+    icon: Music,
+  },
+  {
+    name: "Settings",
+    href: "/settings",
+    matchPrefixes: ["/settings"],
+    icon: Settings,
+  },
 ] as const;
 
 /**
@@ -20,10 +36,7 @@ export function MobileNav() {
     <nav className="border-t border-hairline bg-surface-sunken">
       <div className="flex items-stretch justify-around">
         {NAV_ITEMS.map((item) => {
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname === item.href || pathname.startsWith(item.href + "/");
+          const isActive = isNavItemActive(pathname, item.matchPrefixes);
           const Icon = item.icon;
 
           return (

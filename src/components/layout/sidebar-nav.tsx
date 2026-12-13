@@ -1,10 +1,12 @@
 import { cn } from "@/lib/utils";
+import { isNavItemActive } from "@/lib/nav-match";
 import { DivideIcon as LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 interface SidebarNavProps {
   items: ReadonlyArray<{
     href: string;
+    matchPrefixes: readonly string[];
     title: string;
     icon: typeof LucideIcon;
   }>;
@@ -22,11 +24,10 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
   return (
     <nav className={cn("flex flex-col gap-0.5", className)}>
       {items.map((item) => {
-        const isActive =
-          item.href === "/"
-            ? location.pathname === "/"
-            : location.pathname === item.href ||
-              location.pathname.startsWith(item.href + "/");
+        const isActive = isNavItemActive(
+          location.pathname,
+          item.matchPrefixes
+        );
         const Icon = item.icon;
 
         return (

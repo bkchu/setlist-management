@@ -11,10 +11,11 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { SetlistForm } from "./setlist-form";
 import { format, isToday, isTomorrow, isYesterday, startOfDay } from "date-fns";
 import { AnimatePresence, motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SetlistSearchCombobox } from "./setlist-search-combobox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { pluralize } from "@/lib/pluralize";
 
 interface SetlistListProps {
   setlists: Setlist[];
@@ -61,15 +62,21 @@ export function SetlistList({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSetlist, setEditingSetlist] = useState<Setlist | null>(null);
 
-  useEffect(() => {
-    const onOpen = () => {
-      setEditingSetlist(null);
-      setIsFormOpen(true);
-    };
+  const location = useLocation();
+  const navigate = useNavigate();
+  const shouldOpenNew = Boolean(
+    (location.state as { openNew?: boolean } | null)?.openNew
+  );
 
-    window.addEventListener("app:new-setlist", onOpen);
-    return () => window.removeEventListener("app:new-setlist", onOpen);
-  }, []);
+  useEffect(() => {
+    if (!shouldOpenNew) {
+      return;
+    }
+
+    setEditingSetlist(null);
+    setIsFormOpen(true);
+    navigate(location.pathname, { replace: true });
+  }, [shouldOpenNew, navigate, location.pathname]);
 
   const sortedSetlists = useMemo(() => {
     return [...setlists].sort((setlistA, setlistB) => {
@@ -188,7 +195,9 @@ export function SetlistList({
                         isEmpty ? "text-coral" : "text-fg-dim"
                       )}
                     >
-                      {isEmpty ? "empty" : `${setlist.songs.length} songs`}
+                      {isEmpty
+                        ? "empty"
+                        : pluralize(setlist.songs.length, "song")}
                     </span>
 
                     {/* Date */}

@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { SetlistForm } from "@/components/setlists/setlist-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -13,6 +13,8 @@ import { Setlist } from "@/types";
 import { useCreateSetlist } from "@/api/setlists/post";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
+import { countSongsNeedingAttention } from "@/lib/setlist-readiness";
+import { pluralize } from "@/lib/pluralize";
 
 function normalizeToDateOnly(date: Date | string) {
   const dateObj = typeof date === "string" ? new Date(date) : date;
@@ -43,9 +45,15 @@ function getHeroStatus(setlist: Setlist | undefined): string | null {
 
   const days = daysDiff(setlist.date);
   const songs = setlist.songs.length;
+  const needsAttention = countSongsNeedingAttention(setlist.songs);
+  const attentionStatus = `${pluralize(needsAttention, "song")} ${
+    needsAttention === 1 ? "needs" : "need"
+  } attention.`;
 
   if (days === 0 && songs > 0) {
-    return "Today. You're set.";
+    return needsAttention === 0
+      ? "Today. You're set."
+      : `Today. ${attentionStatus}`;
   }
 
   if (days === 0 && songs === 0) {
@@ -53,7 +61,9 @@ function getHeroStatus(setlist: Setlist | undefined): string | null {
   }
 
   if (days === 1 && songs > 0) {
-    return "Ready for tomorrow.";
+    return needsAttention === 0
+      ? "Ready for tomorrow."
+      : `Tomorrow. ${attentionStatus}`;
   }
 
   if (days === 1 && songs === 0) {
@@ -116,12 +126,6 @@ export default function Dashboard() {
   const isLoadingSetlists = isSetlistsLoading || isSetlistsPending;
   const createSetlist = useCreateSetlist();
   const [showSetlistForm, setShowSetlistForm] = useState(false);
-
-  useEffect(() => {
-    const onOpen = () => setShowSetlistForm(true);
-    window.addEventListener("app:new-setlist", onOpen);
-    return () => window.removeEventListener("app:new-setlist", onOpen);
-  }, []);
 
   const today = normalizeToDateOnly(new Date());
   const sorted = [...setlists].sort(

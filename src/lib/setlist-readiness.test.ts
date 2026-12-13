@@ -55,6 +55,31 @@ describe('computeRowReadiness', () => {
   });
 });
 
+import { countSongsNeedingAttention } from './setlist-readiness';
+
+describe('countSongsNeedingAttention', () => {
+  const chartInE = { id: 'f', name: 'a.png', path: 'p', type: 'image/png', size: 1, createdAt: '', updatedAt: '' };
+  const readySong = makeSetlistSong({
+    key: 'E',
+    song: { ...makeSetlistSong({}).song, keyedFiles: { E: [chartInE] } } as SetlistSong['song'],
+  });
+
+  it('should return 0 for an empty setlist', () => {
+    expect(countSongsNeedingAttention([])).toBe(0);
+  });
+
+  it('should return 0 when every song has a key and a chart in that key', () => {
+    expect(countSongsNeedingAttention([readySong, readySong])).toBe(0);
+  });
+
+  it('should count songs missing a key or a chart for their key', () => {
+    const noKey = makeSetlistSong({ key: undefined });
+    const noChart = makeSetlistSong({ key: 'G' });
+
+    expect(countSongsNeedingAttention([readySong, noKey, noChart])).toBe(2);
+  });
+});
+
 import { buildAppearanceIndex } from './setlist-readiness';
 import type { Setlist } from '@/types/setlist';
 
@@ -75,50 +100,83 @@ function makeSetlist(overrides: SetlistFixtureOverrides): Setlist {
   } as Setlist;
 }
 
+// Built from local parts so the fixtures hold in any timezone.
+function localIso(year: number, monthIndex: number, day: number, hour = 0): string {
+  return new Date(year, monthIndex, day, hour).toISOString();
+}
+
+function makePastSong(id: string, key: string | undefined): unknown {
+  return { id, songId: 'song-1', order: 0, key, notes: '', sectionOrder: [], song: {} };
+}
+
 describe('buildAppearanceIndex', () => {
   const currentId = 'current';
-  const currentDate = new Date('2026-05-24');
+  const currentDate = new Date(2026, 4, 24, 18);
 
-  it('excludes the current setlist by id', () => {
+  it('should exclude the current setlist by id', () => {
     const setlists: Setlist[] = [
       makeSetlist({
         id: currentId,
-        date: '2026-05-24',
-        songs: [{ id: 'a', songId: 'song-1', order: 0, key: 'G', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+        date: localIso(2026, 4, 24, 18),
+        songs: [makePastSong('a', 'G')],
       }),
     ];
     const index = buildAppearanceIndex(setlists, currentId, currentDate);
     expect(index.has('song-1')).toBe(false);
   });
 
-  it('excludes setlists dated at or after the current setlist', () => {
+  it('should exclude setlists dated after the current setlist', () => {
     const setlists: Setlist[] = [
       makeSetlist({
         id: 'future',
-        date: '2026-06-01',
-        songs: [{ id: 'a', songId: 'song-1', order: 0, key: 'G', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
-      }),
-      makeSetlist({
-        id: 'same-day',
-        date: '2026-05-24',
-        songs: [{ id: 'b', songId: 'song-1', order: 0, key: 'A', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+        date: localIso(2026, 5, 1),
+        songs: [makePastSong('a', 'G')],
       }),
     ];
     const index = buildAppearanceIndex(setlists, currentId, currentDate);
     expect(index.has('song-1')).toBe(false);
   });
 
-  it('sorts appearances by date descending so [0] is most recent', () => {
+  it('should exclude another setlist on the same local day even when it starts earlier', () => {
+    const setlists: Setlist[] = [
+      makeSetlist({
+        id: 'same-day-morning',
+        date: localIso(2026, 4, 24, 9),
+        songs: [makePastSong('a', 'A')],
+      }),
+      makeSetlist({
+        id: 'same-day-midnight',
+        date: localIso(2026, 4, 24),
+        songs: [makePastSong('b', 'A')],
+      }),
+    ];
+    const index = buildAppearanceIndex(setlists, currentId, currentDate);
+    expect(index.has('song-1')).toBe(false);
+  });
+
+  it('should include a setlist from late the previous local day', () => {
+    const setlists: Setlist[] = [
+      makeSetlist({
+        id: 'previous-evening',
+        date: localIso(2026, 4, 23, 23),
+        songs: [makePastSong('a', 'G')],
+      }),
+    ];
+    const index = buildAppearanceIndex(setlists, currentId, new Date(2026, 4, 24));
+    expect(index.get('song-1')?.[0].setlistId).toBe('previous-evening');
+  });
+
+  it('should sort appearances by date descending so [0] is most recent', () => {
     const setlists: Setlist[] = [
       makeSetlist({
         id: 'old',
-        date: '2026-04-12',
-        songs: [{ id: 'a', songId: 'song-1', order: 0, key: 'G', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+        date: localIso(2026, 3, 12),
+        songs: [makePastSong('a', 'G')],
       }),
       makeSetlist({
         id: 'recent',
-        date: '2026-05-10',
-        songs: [{ id: 'b', songId: 'song-1', order: 0, key: 'E', notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+        date: localIso(2026, 4, 10),
+        songs: [makePastSong('b', 'E')],
       }),
     ];
     const index = buildAppearanceIndex(setlists, currentId, currentDate);
@@ -129,12 +187,12 @@ describe('buildAppearanceIndex', () => {
     expect(appearances[1].setlistId).toBe('old');
   });
 
-  it('preserves null keys when past appearance had no key', () => {
+  it('should preserve null keys when past appearance had no key', () => {
     const setlists: Setlist[] = [
       makeSetlist({
         id: 'old',
-        date: '2026-04-12',
-        songs: [{ id: 'a', songId: 'song-1', order: 0, key: undefined, notes: '', sectionOrder: [], song: {} as Setlist['songs'][number]['song'] }],
+        date: localIso(2026, 3, 12),
+        songs: [makePastSong('a', undefined)],
       }),
     ];
     const index = buildAppearanceIndex(setlists, currentId, currentDate);
@@ -145,16 +203,27 @@ describe('buildAppearanceIndex', () => {
 import { formatMemoDate } from './setlist-readiness';
 
 describe('formatMemoDate', () => {
-  it('formats same-year date as "MMM d"', () => {
-    const date = new Date('2026-04-12');
-    const now = new Date('2026-05-20');
-    expect(formatMemoDate(date, now)).toBe('Apr 12');
+  const now = new Date(2026, 4, 20);
+
+  it('should format a same-year date as "MMM d"', () => {
+    expect(formatMemoDate(new Date(2026, 3, 12), now)).toBe('Apr 12');
   });
 
-  it('formats prior-year date as "MMM d, yyyy"', () => {
-    const date = new Date('2025-11-30');
-    const now = new Date('2026-05-20');
-    expect(formatMemoDate(date, now)).toBe('Nov 30, 2025');
+  it('should format a prior-year date as "MMM d, yyyy"', () => {
+    expect(formatMemoDate(new Date(2025, 10, 30), now)).toBe('Nov 30, 2025');
+  });
+
+  it('should use the local calendar day at both edges of the day', () => {
+    expect(formatMemoDate(new Date(2026, 3, 12, 0, 5), now)).toBe('Apr 12');
+    expect(formatMemoDate(new Date(2026, 3, 12, 23, 55), now)).toBe('Apr 12');
+  });
+
+  it('should compare years in local time', () => {
+    const newYearsEve = new Date(2025, 11, 31, 23, 55);
+    const newYearsDay = new Date(2026, 0, 1, 0, 5);
+
+    expect(formatMemoDate(newYearsEve, newYearsDay)).toBe('Dec 31, 2025');
+    expect(formatMemoDate(newYearsDay, new Date(2026, 0, 1, 23, 55))).toBe('Jan 1');
   });
 });
 
@@ -162,7 +231,7 @@ import { computeRowMemo } from './setlist-readiness';
 import type { SetlistAppearance, RowMemo } from '@/types/setlist-readiness';
 
 describe('computeRowMemo', () => {
-  const now = new Date('2026-05-20');
+  const now = new Date(2026, 4, 20);
 
   it('returns new-song heads-up when there are no appearances', () => {
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), [], now);
@@ -171,7 +240,7 @@ describe('computeRowMemo', () => {
 
   it('returns key-changed heads-up when most recent appearance had a different key', () => {
     const appearances: SetlistAppearance[] = [
-      { setlistId: 's1', date: new Date('2026-04-12'), key: 'G' },
+      { setlistId: 's1', date: new Date(2026, 3, 12), key: 'G' },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
     expect(memo).toEqual({
@@ -183,7 +252,7 @@ describe('computeRowMemo', () => {
 
   it('returns neutral memo when most recent appearance had the same key', () => {
     const appearances: SetlistAppearance[] = [
-      { setlistId: 's1', date: new Date('2026-04-12'), key: 'E' },
+      { setlistId: 's1', date: new Date(2026, 3, 12), key: 'E' },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
     expect(memo).toEqual({ kind: 'neutral', text: 'Apr 12 · E' });
@@ -191,7 +260,7 @@ describe('computeRowMemo', () => {
 
   it('returns neutral memo without key when past appearance had no key', () => {
     const appearances: SetlistAppearance[] = [
-      { setlistId: 's1', date: new Date('2026-04-12'), key: null },
+      { setlistId: 's1', date: new Date(2026, 3, 12), key: null },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
     expect(memo).toEqual({ kind: 'neutral', text: 'Apr 12' });
@@ -199,8 +268,8 @@ describe('computeRowMemo', () => {
 
   it('uses the most recent appearance when multiple exist', () => {
     const appearances: SetlistAppearance[] = [
-      { setlistId: 'recent', date: new Date('2026-05-10'), key: 'A' },
-      { setlistId: 'old', date: new Date('2026-04-12'), key: 'G' },
+      { setlistId: 'recent', date: new Date(2026, 4, 10), key: 'A' },
+      { setlistId: 'old', date: new Date(2026, 3, 12), key: 'G' },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
     expect(memo.kind).toBe('headsup');

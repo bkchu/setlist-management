@@ -1,11 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  DataList,
-  DataListItem,
-  DataListLabel,
-  DataListValue,
-} from "@/components/ui/data-list";
 import { Setlist } from "@/types";
 import { format } from "date-fns";
 import { Edit as EditIcon } from "lucide-react";

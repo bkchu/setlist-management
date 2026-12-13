@@ -17,7 +17,7 @@ const BLOCKER_BASE =
   'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base ' +
   'transition-colors duration-fast ease-out-quart';
 
-export function SetlistRowChip({
+function SetlistRowChip({
   state,
   onResolveBlocker,
 }: SetlistRowChipProps): JSX.Element {
@@ -54,3 +54,5 @@ export function SetlistRowChip({
     </button>
   );
 }
+
+export { SetlistRowChip };

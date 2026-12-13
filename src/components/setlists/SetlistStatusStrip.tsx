@@ -11,7 +11,7 @@ interface SetlistStatusStripProps {
   addSongDisabled?: boolean;
 }
 
-export function SetlistStatusStrip({
+function SetlistStatusStrip({
   summary,
   onOpenCharts,
   chartsDisabled,
@@ -75,3 +75,5 @@ export function SetlistStatusStrip({
     </div>
   );
 }
+
+export { SetlistStatusStrip };

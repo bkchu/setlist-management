@@ -23,7 +23,7 @@ const GLYPH_FILL = "oklch(14% 0.008 60)";
  * Size is controlled by SVG width/height or a parent `h-* w-*` class. Colors
  * are baked into the symbol; `className` is used for sizing only.
  */
-export function SundaySetlistLogo({
+function SundaySetlistLogo({
   variant = "mono",
   className,
   ...props
@@ -56,4 +56,4 @@ export function SundaySetlistLogo({
   );
 }
 
-export default SundaySetlistLogo;
+export { SundaySetlistLogo };

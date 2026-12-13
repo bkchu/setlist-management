@@ -16,6 +16,7 @@ import {
   Song,
   getFilesForKey,
   hasFilesForSpecificKey,
+  normalizeSectionOrder,
   Setlist,
   SetlistSong,
   MusicalKey,
@@ -307,7 +308,9 @@ export function AddSongDialog({
                       songId,
                       key: selected?.default_key || "",
                       notes: "",
-                      sectionOrder: selected?.defaultSectionOrder || [],
+                      sectionOrder: normalizeSectionOrder(
+                        selected?.defaultSectionOrder
+                      ),
                     }));
                     setShowNotes(false);
                   }}
@@ -355,8 +358,9 @@ export function AddSongDialog({
                       onClick={() =>
                         setAddSongForm((prev) => ({
                           ...prev,
-                          sectionOrder:
-                            selectedSongInModal?.defaultSectionOrder || [],
+                          sectionOrder: normalizeSectionOrder(
+                            selectedSongInModal?.defaultSectionOrder
+                          ),
                         }))
                       }
                       disabled={

@@ -5,6 +5,7 @@ import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
+import { pluralize } from "@/lib/pluralize";
 import { SetlistSong, Setlist, Song } from "@/types";
 import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
@@ -59,10 +60,10 @@ function renderCountdown(label: CountdownLabel): string {
       return 'Tomorrow';
     }
     case 'future': {
-      return `${label.dayName} in ${label.days} days`;
+      return `${label.dayName} in ${pluralize(label.days, 'day')}`;
     }
     case 'past': {
-      return `${label.days} days ago`;
+      return `${pluralize(label.days, 'day')} ago`;
     }
   }
 }
@@ -200,6 +201,7 @@ export function SetlistPage() {
   const {
     flattenedSlides,
     setNumPages,
+    isLoading: isFileSlidesLoading,
   } = useFileSlides({
     songs,
     songFilter: stableSongFilter,
@@ -469,9 +471,11 @@ export function SetlistPage() {
   );
   const readiness = useSetlistReadiness(setlist ?? emptySetlist);
 
-  const chartsDisabled = Array.from(readiness.rowsBySetlistSongId.values()).every(
+  const hasNoReadyRow = Array.from(readiness.rowsBySetlistSongId.values()).every(
     (row) => row.readiness.kind !== 'ready'
   );
+  const chartsDisabled =
+    hasNoReadyRow || isFileSlidesLoading || flattenedSlides.length === 0;
 
   const handleOpenCharts = useCallback(() => {
     setShowCarousel(true);
@@ -479,7 +483,10 @@ export function SetlistPage() {
 
   const handleResolveBlocker = useCallback(
     (setlistSongId: string, target: 'pick-key' | 'add-chart') => {
-      const found = setlist?.songs.find((s) => s.id === setlistSongId) ?? null;
+      const found =
+        setlist?.songs.find(
+          (setlistSong) => setlistSong.id === setlistSongId
+        ) ?? null;
 
       if (!found) {
         return;

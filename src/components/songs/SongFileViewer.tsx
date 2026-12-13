@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
+import { Document, Page } from "react-pdf";
 import {
   FileIcon,
   ExternalLinkIcon,
@@ -12,9 +12,7 @@ import { useGetSignedSongFileUrls } from "@/api/songs/files";
 import { getAllKeyedFiles, SongFile, Song } from "@/types";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
-
-// Set worker URL for PDF.js
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.js`;
+import "@/lib/pdf-worker";
 
 interface SongFileViewerProps {
   song: Song;

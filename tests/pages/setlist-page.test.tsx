@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -43,6 +43,20 @@ vi.mock('@/hooks/use-songs', () => ({
     deleteSong: vi.fn(),
     isLoading: false,
     error: null,
+  }),
+}));
+
+const fileSlidesState = vi.hoisted(() => ({
+  flattenedSlides: [] as Array<Record<string, unknown>>,
+  isLoading: false,
+}));
+
+vi.mock('@/hooks/use-file-slides', () => ({
+  useFileSlides: () => ({
+    flattenedSlides: fileSlidesState.flattenedSlides,
+    numPages: {},
+    setNumPages: vi.fn(),
+    isLoading: fileSlidesState.isLoading,
   }),
 }));
 
@@ -270,5 +284,44 @@ describe('SetlistPage Phase A', () => {
     // Wait for the page to render song titles
     expect(await screen.findByText(/Great Are You Lord/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^view files$/i })).not.toBeInTheDocument();
+  });
+
+  describe('Open charts button', () => {
+    const imageSlide = {
+      id: 'f1',
+      name: 'great-e.png',
+      path: 'p1',
+      url: 'https://example.test/great-e.png',
+      type: 'image',
+      key: 'p1',
+      songTitle: 'Great Are You Lord',
+      song_id: 'song-great',
+    };
+
+    beforeEach(() => {
+      fileSlidesState.flattenedSlides = [];
+      fileSlidesState.isLoading = false;
+    });
+
+    it('should stay disabled when ready rows exist but no slides resolved', async () => {
+      renderWithProviders();
+
+      expect(await screen.findByRole('button', { name: /open charts/i })).toBeDisabled();
+    });
+
+    it('should stay disabled while file slides are still loading', async () => {
+      fileSlidesState.flattenedSlides = [imageSlide];
+      fileSlidesState.isLoading = true;
+      renderWithProviders();
+
+      expect(await screen.findByRole('button', { name: /open charts/i })).toBeDisabled();
+    });
+
+    it('should enable once slides are loaded', async () => {
+      fileSlidesState.flattenedSlides = [imageSlide];
+      renderWithProviders();
+
+      expect(await screen.findByRole('button', { name: /open charts/i })).toBeEnabled();
+    });
   });
 });

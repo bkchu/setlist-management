@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { songKeys } from "./keys";
+import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
 import { Song } from "@/types";
 import { Tables } from "@/types/supabase";
 
@@ -93,6 +94,7 @@ export function useUpdateSong() {
     onSuccess: (updated) => {
       qc.setQueryData(songKeys.detail(updated.id), updated);
       qc.invalidateQueries({ queryKey: songKeys.lists() });
+      invalidateSetlistSongJoins(qc);
     },
   });
 }

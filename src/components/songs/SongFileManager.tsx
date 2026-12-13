@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
+import { Document, Page } from "react-pdf";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDownIcon,
@@ -34,8 +34,7 @@ import {
 } from "@/types";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
-
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.js`;
+import "@/lib/pdf-worker";
 
 interface SongFileManagerProps {
   song: Song;
@@ -63,9 +62,22 @@ function FilePreviewContent({
   file: SongFile;
   url: string | undefined;
   width: number;
-  onReady: () => void;
+  onReady: (path: string) => void;
   onOpen: () => void;
 }) {
+  const hasInlinePreview = isImage(file.name) || isPDF(file.name);
+  const isReadyWithoutPreview = Boolean(url) && !hasInlinePreview;
+  const handleReady = useCallback(
+    () => onReady(file.path),
+    [onReady, file.path]
+  );
+
+  useEffect(() => {
+    if (isReadyWithoutPreview) {
+      handleReady();
+    }
+  }, [isReadyWithoutPreview, handleReady]);
+
   if (!url) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -82,8 +94,8 @@ function FilePreviewContent({
       <img
         src={url}
         alt={file.name}
-        onLoad={onReady}
-        onError={onReady}
+        onLoad={handleReady}
+        onError={handleReady}
         style={{ maxWidth: width }}
         className="w-auto h-auto max-w-full object-contain rounded-lg border border-hairline shadow-ambient-low bg-surface-base"
       />
@@ -95,7 +107,7 @@ function FilePreviewContent({
       <div className="rounded-lg border border-hairline shadow-ambient-low bg-surface-base">
         <Document
           file={url}
-          onLoadError={onReady}
+          onLoadError={handleReady}
           loading={
             <div
               className="flex items-center justify-center py-12"
@@ -113,17 +125,14 @@ function FilePreviewContent({
             width={width}
             renderTextLayer={false}
             renderAnnotationLayer={false}
-            onRenderSuccess={onReady}
-            onRenderError={onReady}
+            onRenderSuccess={handleReady}
+            onRenderError={handleReady}
           />
         </Document>
       </div>
     );
   }
 
-  // No inline preview for this type: surface a ready frame immediately so the
-  // swap still completes instead of holding the old chart forever.
-  onReady();
   return (
     <p className="text-center text-label text-fg-muted py-6">
       Preview not available.{" "}
@@ -166,28 +175,25 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   const [fileToDelete, setFileToDelete] = useState<SongFile | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const previewRef = useRef<HTMLDivElement>(null);
+  const [previewNode, setPreviewNode] = useState<HTMLDivElement | null>(null);
   const [previewWidth, setPreviewWidth] = useState(480);
+  const [syncedSongId, setSyncedSongId] = useState(song.id);
 
   const selectKey = useCallback((key: string) => {
     setSelectedKey(key);
     setOpenIntent(undefined);
   }, []);
 
-  // Keep the selected key in sync when navigating between songs, and reset
-  // open intent so the new song opens its first chart.
-  useEffect(() => {
+  // Keyed on song.id only: tracking firstKeyWithFiles would jump keys when the selected key's last chart is deleted.
+  if (syncedSongId !== song.id) {
+    setSyncedSongId(song.id);
     setSelectedKey(firstKeyWithFiles);
     setOpenIntent(undefined);
-  }, [firstKeyWithFiles, song.id]);
+  }
 
-  // Measure the preview column once so the PDF/image renders at a
-  // comfortable, responsive width. The observer reacts to resizes itself,
-  // so it never needs to re-subscribe.
+  // The column only mounts while the selected key has files, so the observer follows the node, not a mount-time ref.
   useEffect(() => {
-    const node = previewRef.current;
-
-    if (!node || typeof ResizeObserver === "undefined") {
+    if (!previewNode || typeof ResizeObserver === "undefined") {
       return;
     }
 
@@ -196,9 +202,9 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       setPreviewWidth(Math.max(280, Math.min(Math.round(width) - 32, 560)));
     });
 
-    observer.observe(node);
+    observer.observe(previewNode);
     return () => observer.disconnect();
-  }, []);
+  }, [previewNode]);
 
   // Path -> file across every key. The outgoing chart during a key switch
   // belongs to the previous key, so it can't be resolved from the current
@@ -369,9 +375,9 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   };
 
   // Deferred swap: `displayedPath` is the chart currently painted on screen;
-  // when `expandedPath` changes we load the next chart underneath (hidden)
-  // and only promote it once it reports ready, so the old chart is never
-  // torn down into a blank frame.
+  // when `expandedPath` changes the next chart loads in its own hidden layer
+  // and is promoted once it reports ready, so the old chart is never torn
+  // down into a blank frame.
   const [displayedPath, setDisplayedPath] = useState<string | null>(
     expandedPath
   );
@@ -387,12 +393,9 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     }
   }, [expandedPath, displayedPath]);
 
-  const handlePendingReady = useCallback(
-    (readyPath: string) => {
-      setDisplayedPath((prev) => (prev === readyPath ? prev : readyPath));
-    },
-    []
-  );
+  const handleLayerReady = useCallback((readyPath: string) => {
+    setDisplayedPath(readyPath);
+  }, []);
 
   const displayedFile = displayedPath
     ? fileByPath.get(displayedPath)
@@ -401,6 +404,9 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     expandedPath && expandedPath !== displayedPath
       ? fileByPath.get(expandedPath)
       : undefined;
+  const previewLayers = [displayedFile, pendingFile].filter(
+    (file): file is SongFile => file !== undefined
+  );
 
   return (
     <>
@@ -483,7 +489,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
             renders once in a single fixed-height preview frame below, so
             switching keys swaps content in place with no layout jump. */}
         {currentFiles.length > 0 ? (
-          <div ref={previewRef} className="flex flex-col">
+          <div ref={setPreviewNode} className="flex flex-col">
             <div className="border-t border-hairline">
               {currentFiles.map((file) => {
                 const isExpanded = expandedPath === file.path;
@@ -580,21 +586,10 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                   className="relative bg-surface-sunken overflow-hidden"
                 >
                   <div
-                    className="overflow-y-auto"
+                    className="relative"
                     style={{ height: "clamp(360px, 62vh, 720px)" }}
                   >
-                    {displayedFile ? (
-                      <div className="flex justify-center px-3 py-4 min-h-full">
-                        <FilePreviewContent
-                          key={displayedFile.path}
-                          file={displayedFile}
-                          url={urlsByPath[displayedFile.path]}
-                          width={previewWidth}
-                          onReady={() => {}}
-                          onOpen={() => handleFileOpen(displayedFile.path)}
-                        />
-                      </div>
-                    ) : (
+                    {displayedFile ? null : (
                       <div className="flex items-center justify-center h-full">
                         <Loader2Icon
                           className="h-3.5 w-3.5 animate-spin text-fg-dim"
@@ -602,37 +597,28 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                         />
                       </div>
                     )}
-                  </div>
 
-                  {/* Incoming chart: loads hidden underneath, then fades up
-                      opaque over the old one. `onReady` promotes it to the
-                      displayed layer once it has actually painted. */}
-                  <AnimatePresence>
-                    {pendingFile ? (
-                      <motion.div
-                        key={pendingFile.path}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{
-                          duration: 0.2,
-                          ease: [0.25, 1, 0.5, 1],
-                        }}
-                        className="absolute inset-0 overflow-y-auto bg-surface-sunken"
+                    {/* Keyed by path so promoting the incoming chart flips visibility without remounting its PDF. */}
+                    {previewLayers.map((file) => (
+                      <div
+                        key={file.path}
+                        className={cn(
+                          "absolute inset-0 overflow-y-auto bg-surface-sunken",
+                          file.path !== displayedPath && "invisible"
+                        )}
                       >
                         <div className="flex justify-center px-3 py-4 min-h-full">
                           <FilePreviewContent
-                            file={pendingFile}
-                            url={urlsByPath[pendingFile.path]}
+                            file={file}
+                            url={urlsByPath[file.path]}
                             width={previewWidth}
-                            onReady={() =>
-                              handlePendingReady(pendingFile.path)
-                            }
-                            onOpen={() => handleFileOpen(pendingFile.path)}
+                            onReady={handleLayerReady}
+                            onOpen={() => handleFileOpen(file.path)}
                           />
                         </div>
-                      </motion.div>
-                    ) : null}
-                  </AnimatePresence>
+                      </div>
+                    ))}
+                  </div>
                 </motion.div>
               ) : null}
             </AnimatePresence>

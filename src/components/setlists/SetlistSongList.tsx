@@ -110,6 +110,15 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   const selectedKey = (song.key ?? "").trim();
   const hasKey = selectedKey !== "";
 
+  // Radix leaves the page unclickable when a dialog opens in the same tick its dropdown menu closes.
+  const handleMenuEdit = () => {
+    setTimeout(() => onEdit(song), 0);
+  };
+
+  const handleMenuRemove = () => {
+    setTimeout(() => setShowRemoveDialog(true), 0);
+  };
+
   const handleConfirmRemove = async () => {
     setIsRemoving(true);
     try {
@@ -246,14 +255,14 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
                 <ArrowDownIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Move down
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onEdit(song)}>
+              <DropdownMenuItem onSelect={handleMenuEdit}>
                 <EditIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Edit key &amp; notes
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-coral focus:text-coral data-[highlighted]:text-coral"
-                onSelect={() => setShowRemoveDialog(true)}
+                onSelect={handleMenuRemove}
               >
                 <Trash2Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Remove from setlist

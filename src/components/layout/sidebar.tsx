@@ -19,10 +19,25 @@ import {
 import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
 
 const NAV_ITEMS = [
-  { title: "Home", href: "/", icon: HomeIcon },
-  { title: "Setlists", href: "/setlists", icon: ListMusicIcon },
-  { title: "Songs", href: "/songs", icon: MusicIcon },
-  { title: "Settings", href: "/settings", icon: SettingsIcon },
+  { title: "Home", href: "/", matchPrefixes: ["/"], icon: HomeIcon },
+  {
+    title: "Setlists",
+    href: "/setlists",
+    matchPrefixes: ["/setlists", "/setlist"],
+    icon: ListMusicIcon,
+  },
+  {
+    title: "Songs",
+    href: "/songs",
+    matchPrefixes: ["/songs", "/song"],
+    icon: MusicIcon,
+  },
+  {
+    title: "Settings",
+    href: "/settings",
+    matchPrefixes: ["/settings"],
+    icon: SettingsIcon,
+  },
 ] as const;
 
 export function Sidebar() {

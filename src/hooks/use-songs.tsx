@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useGetSongsByOrganization } from "@/api/songs/list";
 import { useQueryClient } from "@tanstack/react-query";
 import { songKeys } from "@/api/songs/keys";
+import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
 import { createSongServer } from "@/api/songs/post";
 import { updateSongServer } from "@/api/songs/put";
 import { deleteSongServer } from "@/api/songs/delete";
@@ -70,6 +71,7 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
       const updated = await updateSongServer(id, songData);
       queryClient.setQueryData(songKeys.detail(updated.id), updated);
       queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      invalidateSetlistSongJoins(queryClient);
       return updated;
     },
     [user?.organizationId, queryClient]
@@ -105,6 +107,7 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
 
       await deleteSongServer(id);
       queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      invalidateSetlistSongJoins(queryClient);
     },
     [user?.organizationId, songs, queryClient]
   );

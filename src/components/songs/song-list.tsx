@@ -12,10 +12,10 @@ import {
   Trash2Icon,
   Loader2,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { Song, getAllKeyedFiles } from "@/types";
+import { Song, SongFile, getAllKeyedFiles } from "@/types";
 import { SongForm } from "./song-form";
 import { useSettings } from "@/hooks/use-settings";
 import { toast } from "sonner";
@@ -54,11 +54,20 @@ export function SongList({
   const [isDeleting, setIsDeleting] = useState(false);
   const { settings, updateOneTouchSongs } = useSettings();
 
+  const location = useLocation();
+  const navigate = useNavigate();
+  const shouldOpenNew = Boolean(
+    (location.state as { openNew?: boolean } | null)?.openNew
+  );
+
   useEffect(() => {
-    const onOpen = () => setShowAddForm(true);
-    window.addEventListener("app:new-song", onOpen);
-    return () => window.removeEventListener("app:new-song", onOpen);
-  }, []);
+    if (!shouldOpenNew) {
+      return;
+    }
+
+    setShowAddForm(true);
+    navigate(location.pathname, { replace: true });
+  }, [shouldOpenNew, navigate, location.pathname]);
 
   const handleAddSubmit = async (songData: Partial<Song>) => {
     await Promise.resolve(onAddSong(songData));
@@ -172,7 +181,7 @@ export function SongList({
               const keyed = getAllKeyedFiles(song);
               const filePaths = new Set<string>();
               Object.values(keyed).forEach((keyFiles) => {
-                (keyFiles || []).forEach((songFile) =>
+                (keyFiles || []).forEach((songFile: SongFile) =>
                   filePaths.add(songFile.path)
                 );
               });

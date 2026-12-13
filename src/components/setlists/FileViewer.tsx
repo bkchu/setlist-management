@@ -1,12 +1,11 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Music2Icon } from "lucide-react";
-import { Document, Page, pdfjs } from "react-pdf";
+import { Document, Page } from "react-pdf";
 import useEmblaCarousel from "embla-carousel-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SlideItem } from "@/types";
 import { NotesBar } from "./notes-bar";
-
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.js`;
+import "@/lib/pdf-worker";
 
 interface FileViewerProps {
   isOpen: boolean;

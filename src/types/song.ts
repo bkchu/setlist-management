@@ -66,6 +66,15 @@ export interface SongSection {
 
 export type SectionOrder = SongSection[];
 
+function createSectionId(): string {
+  // crypto.randomUUID only exists in secure contexts (HTTPS or localhost).
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return Math.random().toString(36).slice(2);
+}
+
 /**
  * Legacy persisted section orders may have non-unique or missing ids
  * (e.g. id === "verse" repeated). React keys and dnd-kit sortable ids
@@ -93,7 +102,7 @@ export function normalizeSectionOrder(
       return section;
     }
 
-    const freshId = crypto.randomUUID();
+    const freshId = createSectionId();
     seen.add(freshId);
     return { ...section, id: freshId };
   });

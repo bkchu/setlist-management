@@ -1,7 +1,7 @@
 import { addDays, differenceInCalendarDays, format, isSameDay } from 'date-fns';
 import type { CountdownLabel } from '@/types/setlist-readiness';
 
-export function formatSetlistCountdown(
+function formatSetlistCountdown(
   setlistDate: Date,
   now: Date
 ): CountdownLabel | null {
@@ -29,3 +29,5 @@ export function formatSetlistCountdown(
 
   return { kind: 'past', days: Math.abs(days) };
 }
+
+export { formatSetlistCountdown };

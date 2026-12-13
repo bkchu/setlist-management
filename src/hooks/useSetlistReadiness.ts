@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { isSameDay, startOfDay } from 'date-fns';
 import { useAuth } from '@/hooks/use-auth';
 import { useGetSetlistsByOrganization } from '@/api/setlists/list';
 import {
@@ -11,7 +12,29 @@ import { formatSetlistCountdown } from '@/lib/dates';
 import type { Setlist } from '@/types/setlist';
 import type { ReadinessResult, RowMemo, RowState } from '@/types/setlist-readiness';
 
-export function useSetlistReadiness(setlist: Setlist): ReadinessResult {
+const DAY_CHECK_INTERVAL_MS = 60 * 1000;
+
+function useToday(): Date {
+  const [today, setToday] = useState(() => startOfDay(new Date()));
+
+  useEffect(() => {
+    // Polling instead of one timeout aimed at midnight: timers stall while a device sleeps.
+    const intervalId = window.setInterval(() => {
+      const currentDay = startOfDay(new Date());
+
+      setToday((previousDay) =>
+        isSameDay(previousDay, currentDay) ? previousDay : currentDay
+      );
+    }, DAY_CHECK_INTERVAL_MS);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  return today;
+}
+
+function useSetlistReadiness(setlist: Setlist): ReadinessResult {
+  const today = useToday();
   const { user } = useAuth();
   const organizationId = user?.organizationId;
   const { data: historicalSetlists } = useGetSetlistsByOrganization(organizationId);
@@ -27,12 +50,11 @@ export function useSetlistReadiness(setlist: Setlist): ReadinessResult {
   }, [historicalSetlists, setlist.id, setlistDate]);
 
   const result = useMemo<ReadinessResult>(() => {
-    const now = new Date();
     const songs = setlist.songs ?? [];
 
     const rawMemos: RowMemo[] = songs.map((setlistSong) => {
       const appearances = appearanceIndex.get(setlistSong.songId) ?? [];
-      return computeRowMemo(setlistSong, appearances, now);
+      return computeRowMemo(setlistSong, appearances, today);
     });
 
     const historicalCount = historicalSetlists?.length ?? 0;
@@ -62,10 +84,12 @@ export function useSetlistReadiness(setlist: Setlist): ReadinessResult {
       summary: {
         songCount: songs.length,
         needsAttention,
-        countdown: formatSetlistCountdown(setlistDate, now),
+        countdown: formatSetlistCountdown(setlistDate, today),
       },
     };
-  }, [setlist.songs, appearanceIndex, historicalSetlists, setlistDate]);
+  }, [setlist.songs, appearanceIndex, historicalSetlists, setlistDate, today]);
 
   return result;
 }
+
+export { useSetlistReadiness };
