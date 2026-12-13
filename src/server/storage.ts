@@ -1,0 +1,186 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, normalize } from "node:path";
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+type StorageDriver = {
+  getUploadUrl: (path: string, contentType: string) => Promise<string>;
+  getDownloadUrl: (path: string, expiresInSeconds: number) => Promise<string>;
+  put: (path: string, body: Uint8Array, contentType: string) => Promise<void>;
+  remove: (paths: string[]) => Promise<void>;
+};
+
+type LocalFileMethod = "GET" | "PUT";
+
+const UPLOAD_URL_TTL_SECONDS = 10 * 60;
+const LOCAL_ROUTE_PREFIX = "/api/files/";
+// S3 DeleteObjects takes at most 1000 keys per call.
+const DELETE_BATCH_SIZE = 1000;
+
+let driver: StorageDriver | undefined;
+
+function createS3Driver(): StorageDriver {
+  const bucket = process.env.R2_BUCKET as string;
+  const endpoint =
+    process.env.S3_ENDPOINT ?? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
+  const client = new S3Client({
+    region: "auto",
+    endpoint,
+    credentials: {
+      accessKeyId: process.env.R2_ACCESS_KEY_ID as string,
+      secretAccessKey: process.env.R2_SECRET_ACCESS_KEY as string,
+    },
+  });
+
+  return {
+    getUploadUrl: (path, contentType) =>
+      getSignedUrl(
+        client,
+        new PutObjectCommand({ Bucket: bucket, Key: path, ContentType: contentType }),
+        { expiresIn: UPLOAD_URL_TTL_SECONDS },
+      ),
+    getDownloadUrl: (path, expiresInSeconds) =>
+      getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: path }), {
+        expiresIn: expiresInSeconds,
+      }),
+    put: async (path, body, contentType) => {
+      await client.send(
+        new PutObjectCommand({ Bucket: bucket, Key: path, Body: body, ContentType: contentType }),
+      );
+    },
+    remove: async (paths) => {
+      for (let start = 0; start < paths.length; start += DELETE_BATCH_SIZE) {
+        const batch = paths.slice(start, start + DELETE_BATCH_SIZE);
+
+        await client.send(
+          new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: { Objects: batch.map((path) => ({ Key: path })) },
+          }),
+        );
+      }
+    },
+  };
+}
+
+function getLocalRoot(): string {
+  return process.env.LOCAL_STORAGE_DIR ?? ".data/storage";
+}
+
+function getLocalSecret(): string {
+  return process.env.BETTER_AUTH_SECRET ?? "local-dev-storage-secret";
+}
+
+function resolveLocalPath(path: string): string {
+  const root = normalize(getLocalRoot());
+  const resolved = normalize(join(root, path));
+
+  if (!resolved.startsWith(root)) {
+    throw new Error("Invalid storage path");
+  }
+
+  return resolved;
+}
+
+function signLocalFile(path: string, method: LocalFileMethod, expires: number): string {
+  return createHmac("sha256", getLocalSecret())
+    .update(`${method}\n${path}\n${expires}`)
+    .digest("hex");
+}
+
+function createLocalFileUrl(
+  path: string,
+  method: LocalFileMethod,
+  expiresInSeconds: number,
+): string {
+  const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const signature = signLocalFile(path, method, expires);
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+
+  return `${LOCAL_ROUTE_PREFIX}${encodedPath}?expires=${expires}&signature=${signature}`;
+}
+
+function verifyLocalFileUrl(
+  path: string,
+  method: LocalFileMethod,
+  expires: number,
+  signature: string,
+): boolean {
+  if (!Number.isFinite(expires) || expires < Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+
+  const expected = Buffer.from(signLocalFile(path, method, expires));
+  const received = Buffer.from(signature);
+
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
+async function readLocalFile(path: string): Promise<Uint8Array> {
+  return readFile(resolveLocalPath(path));
+}
+
+async function writeLocalFile(path: string, body: Uint8Array): Promise<void> {
+  const target = resolveLocalPath(path);
+
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, body);
+}
+
+function createLocalDriver(): StorageDriver {
+  return {
+    getUploadUrl: async (path) => createLocalFileUrl(path, "PUT", UPLOAD_URL_TTL_SECONDS),
+    getDownloadUrl: async (path, expiresInSeconds) =>
+      createLocalFileUrl(path, "GET", expiresInSeconds),
+    put: (path, body) => writeLocalFile(path, body),
+    remove: async (paths) => {
+      await Promise.all(paths.map((path) => rm(resolveLocalPath(path), { force: true })));
+    },
+  };
+}
+
+function hasS3Config(): boolean {
+  return Boolean(
+    process.env.R2_BUCKET &&
+    process.env.R2_ACCESS_KEY_ID &&
+    process.env.R2_SECRET_ACCESS_KEY &&
+    (process.env.R2_ACCOUNT_ID || process.env.S3_ENDPOINT),
+  );
+}
+
+/** R2 when its env vars are set, otherwise files on local disk for dev. */
+function getStorage(): StorageDriver {
+  if (driver) {
+    return driver;
+  }
+
+  if (hasS3Config()) {
+    driver = createS3Driver();
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error("R2 storage env vars are required in production");
+  } else {
+    driver = createLocalDriver();
+  }
+
+  return driver;
+}
+
+function setStorageForTests(testDriver: StorageDriver | undefined) {
+  driver = testDriver;
+}
+
+export {
+  getStorage,
+  hasS3Config,
+  readLocalFile,
+  setStorageForTests,
+  verifyLocalFileUrl,
+  writeLocalFile,
+};
+export type { LocalFileMethod, StorageDriver };
