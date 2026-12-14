@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { createSongFn } from "@/server/functions/songs";
+import type { Song } from "@/types";
 import { songKeys } from "./keys";
-import { Song } from "@/types";
 
-export type CreateSongPayload = {
+type CreateSongPayload = {
   title: string;
   artist?: string;
   notes?: string;
@@ -13,76 +13,23 @@ export type CreateSongPayload = {
   organizationId: string;
 };
 
-export async function createSongServer(
-  payload: CreateSongPayload
-): Promise<Song> {
-  const { data, error } = await supabase
-    .from("songs")
-    .insert([
-      {
-        title: payload.title,
-        artist: payload.artist ?? "",
-        notes: payload.notes ?? "",
-        files: payload.files ?? [],
-        keyed_files: payload.keyedFiles ?? {},
-        default_section_order: payload.defaultSectionOrder ?? null,
-        organization_id: payload.organizationId,
-      },
-    ])
-    .select(
-      `
-      *,
-      song_keys (
-        id,
-        key,
-        played_at,
-        setlist_id,
-        setlists (
-          name
-        )
-      )
-    `
-    )
-    .single();
-
-  if (error) throw error;
-  return {
-    id: data.id,
-    title: data.title,
-    artist: data.artist,
-    notes: data.notes || "",
-    files: data.files || [],
-    keyedFiles: data.keyed_files || {},
-    defaultSectionOrder: data.default_section_order || undefined,
-    keyHistory:
-      (data.song_keys || []).map(
-        (key: {
-          id: string;
-          key: string;
-          played_at: string;
-          setlist_id: string;
-          setlists?: { name?: string } | null;
-        }) => ({
-          id: key.id,
-          key: key.key,
-          playedAt: key.played_at,
-          setlistId: key.setlist_id,
-          setlistName: key.setlists?.name || "",
-        })
-      ) || [],
-    createdAt: data.created_at,
-    updatedAt: data.updated_at,
-  };
+/** Creates a song with its uploaded chart files. */
+function createSongServer(payload: CreateSongPayload): Promise<Song> {
+  return createSongFn({ data: payload });
 }
 
-export function useCreateSong() {
+/** Mutation that creates a song, caches it and refreshes the song lists. */
+function useCreateSong() {
   const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: createSongServer,
     onSuccess: (created) => {
-      // Prime detail cache and update lists
       queryClient.setQueryData(songKeys.detail(created.id), created);
       queryClient.invalidateQueries({ queryKey: songKeys.lists() });
     },
   });
 }
+
+export { createSongServer, useCreateSong };
+export type { CreateSongPayload };

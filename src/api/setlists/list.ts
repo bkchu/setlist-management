@@ -1,23 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { listSetlistsFn } from "@/server/functions/setlists";
+import type { Setlist } from "@/types";
 import { setlistKeys } from "./keys";
-import { Setlist } from "@/types";
-import { transformSetlists } from "./transform";
 
-export async function fetchSetlistsByOrganization(
-  orgId: string
-): Promise<Setlist[]> {
-  const { data, error } = await supabase
-    .from("setlists")
-    .select(`*, setlist_songs(*, songs(*))`)
-    .eq("organization_id", orgId)
-    .order("date", { ascending: false });
-
-  if (error) throw error;
-  return transformSetlists(data ?? []);
+/** Loads an organization's setlists, latest date first. */
+function fetchSetlistsByOrganization(orgId: string): Promise<Setlist[]> {
+  return listSetlistsFn({ data: { organizationId: orgId } });
 }
 
-export function useGetSetlistsByOrganization(orgId?: string) {
+/** Query for an organization's setlists, idle until the organization is known. */
+function useGetSetlistsByOrganization(orgId?: string) {
   return useQuery({
     queryKey: orgId ? setlistKeys.list({ orgId }) : setlistKeys.lists(),
     queryFn: () => fetchSetlistsByOrganization(orgId as string),
@@ -30,3 +22,5 @@ export function useGetSetlistsByOrganization(orgId?: string) {
     retry: 2,
   });
 }
+
+export { fetchSetlistsByOrganization, useGetSetlistsByOrganization };

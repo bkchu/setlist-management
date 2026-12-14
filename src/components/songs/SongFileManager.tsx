@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn, isImage, isPDF, getFileExtension } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
-import { supabase } from "@/lib/supabase";
+import { uploadSongFile } from "@/lib/storage";
 import { toast } from "sonner";
 import { useGetSignedSongFileUrls } from "@/api/songs/files";
 import {
@@ -39,13 +39,6 @@ import "@/lib/pdf-worker";
 interface SongFileManagerProps {
   song: Song;
   onFilesChange: (keyedFiles: KeyedSongFiles) => Promise<unknown> | void;
-}
-
-function sanitizeFileName(fileName: string): string {
-  return fileName
-    .replace(/[^a-zA-Z0-9.-]/g, "_")
-    .replace(/_+/g, "_")
-    .toLowerCase();
 }
 
 // Renders one file's chart and reports when its asset has actually painted
@@ -275,18 +268,10 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       const newFiles: SongFile[] = [];
 
       for (const file of files) {
-        const timestamp = Date.now();
-        const sanitizedName = sanitizeFileName(file.name);
-        const fileName = `${timestamp}-${sanitizedName}`;
-        const filePath = `${user.organizationId}/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("song-files")
-          .upload(filePath, file);
-
-        if (uploadError) {
-          throw uploadError;
-        }
+        const filePath = await uploadSongFile({
+          organizationId: user.organizationId,
+          file,
+        });
 
         newFiles.push({
           id: crypto.randomUUID(),
@@ -326,14 +311,6 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     setIsDeleting(true);
 
     try {
-      const { error } = await supabase.storage
-        .from("song-files")
-        .remove([fileToDelete.path]);
-
-      if (error) {
-        throw error;
-      }
-
       const updatedKeyedFiles: KeyedSongFiles = {
         ...(song.keyedFiles || {}),
       };

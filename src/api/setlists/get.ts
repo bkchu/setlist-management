@@ -1,24 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { getSetlistFn } from "@/server/functions/setlists";
+import type { Setlist } from "@/types";
 import { setlistKeys } from "./keys";
-import { Setlist } from "@/types";
-import { transformSetlist } from "./transform";
 
-export async function fetchSetlistById(id: string): Promise<Setlist> {
-  const { data, error } = await supabase
-    .from("setlists")
-    .select(`*, setlist_songs(*, songs(*))`)
-    .eq("id", id)
-    .single();
+type UseGetSetlistProps = { setlistId?: string };
 
-  if (error) throw error;
-  return transformSetlist(data);
+/** Loads one setlist with its songs in order. */
+function fetchSetlistById(id: string): Promise<Setlist> {
+  return getSetlistFn({ data: { setlistId: id } });
 }
 
-export type UseGetSetlistProps = { setlistId?: string };
-
-export function useGetSetlist({ setlistId }: UseGetSetlistProps) {
-  const query = useQuery({
+/** Query for one setlist, idle until an id is known. */
+function useGetSetlist({ setlistId }: UseGetSetlistProps) {
+  return useQuery({
     queryKey: setlistId ? setlistKeys.detail(setlistId) : setlistKeys.all,
     queryFn: () => fetchSetlistById(setlistId as string),
     enabled: Boolean(setlistId),
@@ -28,6 +22,7 @@ export function useGetSetlist({ setlistId }: UseGetSetlistProps) {
     refetchOnMount: false,
     refetchOnReconnect: false,
   });
-
-  return query;
 }
+
+export { fetchSetlistById, useGetSetlist };
+export type { UseGetSetlistProps };

@@ -40,7 +40,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const settings = useMemo<UserSettings>(() => {
     if (!user || !data) return defaultSettings;
     return {
-      oneTouchSongs: data.one_touch_songs || { songIds: [] },
+      oneTouchSongs: data.oneTouchSongs,
     };
   }, [user, data]);
 

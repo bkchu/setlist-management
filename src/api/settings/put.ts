@@ -1,51 +1,30 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { updateUserSettingsFn } from "@/server/functions/settings";
+import type { UserSettings } from "@/server/services/settings";
 import { settingsKeys } from "./get";
 
-export interface UpdateSettingsPayload {
+interface UpdateSettingsPayload {
   userId: string;
   oneTouchSongs: { songIds: string[] };
 }
 
-export async function upsertUserSettings({
-  userId,
-  oneTouchSongs,
-}: UpdateSettingsPayload) {
-  // First check if a record exists
-  const { data: existing } = await supabase
-    .from("user_settings")
-    .select("id")
-    .eq("user_id", userId)
-    .single();
-
-  if (existing) {
-    const { error } = await supabase
-      .from("user_settings")
-      .update({
-        one_touch_songs: oneTouchSongs,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("user_id", userId);
-    if (error) throw error;
-  } else {
-    const { error } = await supabase.from("user_settings").insert({
-      user_id: userId,
-      one_touch_songs: oneTouchSongs,
-      updated_at: new Date().toISOString(),
-    });
-    if (error) throw error;
-  }
-
-  return { userId, oneTouchSongs } as const;
+/** Saves the signed-in user's settings; the server takes the user from the session, not from the payload. */
+function upsertUserSettings({ oneTouchSongs }: UpdateSettingsPayload): Promise<UserSettings> {
+  return updateUserSettingsFn({ data: { oneTouchSongs } });
 }
 
-export function useUpdateUserSettings(userId: string) {
-  const qc = useQueryClient();
+/** Mutation that saves the user's settings and refreshes the cached copy. */
+function useUpdateUserSettings(userId: string) {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (payload: { oneTouchSongs: { songIds: string[] } }) =>
       upsertUserSettings({ userId, oneTouchSongs: payload.oneTouchSongs }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: settingsKeys.detail(userId) });
+      queryClient.invalidateQueries({ queryKey: settingsKeys.detail(userId) });
     },
   });
 }
+
+export { upsertUserSettings, useUpdateUserSettings };
+export type { UpdateSettingsPayload };

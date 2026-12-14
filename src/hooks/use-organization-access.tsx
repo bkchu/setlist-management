@@ -1,88 +1,63 @@
-import { useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { useCallback, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { canAccessOrganizationFn, getOrganizationFn } from "@/server/functions/organizations";
+import type { OrganizationSummary } from "@/server/services/organizations";
 
-export function useOrganizationAccess() {
+/** Answers whether the signed-in user belongs to an organization, from loaded memberships first and the server second. */
+function useOrganizationAccess() {
   const { user } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
 
-  /**
-   * Check if the current user can access a specific organization
-   * Uses the database function for server-side validation
-   */
-  const canAccessOrganization = async (
-    organizationId: string
-  ): Promise<boolean> => {
-    if (!user) return false;
+  const hasLocalOrganizationAccess = useCallback(
+    (organizationId: string): boolean =>
+      Boolean(
+        user?.organizations.some(
+          (organization) => organization.organizationId === organizationId,
+        ),
+      ),
+    [user],
+  );
 
-    // First check locally (faster)
-    const hasLocalAccess = user.organizations.some(
-      (org) => org.organizationId === organizationId
-    );
+  const canAccessOrganization = async (organizationId: string): Promise<boolean> => {
+    if (!user) {
+      return false;
+    }
 
-    if (hasLocalAccess) return true;
+    if (hasLocalOrganizationAccess(organizationId)) {
+      return true;
+    }
 
-    // If not found locally, check server-side (handles edge cases)
     setIsLoading(true);
+
     try {
-      const { data, error } = await supabase.rpc(
-        "user_can_access_organization",
-        {
-          org_id: organizationId,
-        }
-      );
-
-      if (error) {
-        console.error("Error checking organization access:", error);
-        return false;
-      }
-
-      return data || false;
+      return await canAccessOrganizationFn({ data: { organizationId } });
     } catch (error) {
       console.error("Error checking organization access:", error);
+
       return false;
     } finally {
       setIsLoading(false);
     }
   };
 
-  /**
-   * Get organization details if user has access
-   * Uses the safe view for querying
-   */
-  const getAccessibleOrganization = async (organizationId: string) => {
-    if (!user) return null;
+  const getAccessibleOrganization = async (
+    organizationId: string,
+  ): Promise<OrganizationSummary | null> => {
+    if (!user) {
+      return null;
+    }
 
     setIsLoading(true);
+
     try {
-      const { data, error } = await supabase
-        .from("user_accessible_organizations")
-        .select("*")
-        .eq("id", organizationId)
-        .single();
-
-      if (error) {
-        console.error("Error fetching organization:", error);
-        return null;
-      }
-
-      return data;
+      return await getOrganizationFn({ data: { organizationId } });
     } catch (error) {
       console.error("Error fetching organization:", error);
+
       return null;
     } finally {
       setIsLoading(false);
     }
-  };
-
-  /**
-   * Quick local check for organization access (no database call)
-   */
-  const hasLocalOrganizationAccess = (organizationId: string): boolean => {
-    if (!user) return false;
-    return user.organizations.some(
-      (org) => org.organizationId === organizationId
-    );
   };
 
   return {
@@ -92,3 +67,5 @@ export function useOrganizationAccess() {
     isLoading,
   };
 }
+
+export { useOrganizationAccess };

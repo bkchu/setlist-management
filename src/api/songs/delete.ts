@@ -1,15 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
-import { songKeys } from "./keys";
 import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
+import { deleteSongFn } from "@/server/functions/songs";
+import { songKeys } from "./keys";
 
-export async function deleteSongServer(id: string): Promise<void> {
-  const { error } = await supabase.from("songs").delete().eq("id", id);
-  if (error) throw error;
+/** Deletes a song; the server also removes its setlist entries and stored chart files. */
+async function deleteSongServer(id: string): Promise<void> {
+  await deleteSongFn({ data: { songId: id } });
 }
 
-export function useDeleteSong() {
+/** Mutation that deletes a song and refreshes the song lists and the setlists that held it. */
+function useDeleteSong() {
   const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: deleteSongServer,
     onSuccess: () => {
@@ -19,13 +21,4 @@ export function useDeleteSong() {
   });
 }
 
-
-
-
-
-
-
-
-
-
-
+export { deleteSongServer, useDeleteSong };

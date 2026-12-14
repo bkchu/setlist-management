@@ -5,6 +5,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
+import { getAuthProvidersFn } from "@/server/functions/auth-providers";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChromeIcon, GithubIcon } from "lucide-react";
 import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
@@ -36,6 +38,12 @@ export default function Login() {
   const { mode: qpMode } = useSearch({ from: "/login" });
 
   const [mode, setMode] = useState<Mode>("login");
+  const { data: providers } = useQuery({
+    queryKey: ["authProviders"],
+    queryFn: () => getAuthProvidersFn(),
+    staleTime: Infinity,
+  });
+  const hasSocialSignIn = Boolean(providers?.google || providers?.github);
 
   useEffect(() => {
     if (qpMode === "register") {
@@ -86,10 +94,7 @@ export default function Login() {
         await login(formData.email, formData.password);
       } else if (mode === "register") {
         await register(formData.name, formData.email, formData.password);
-        toast.success("Account created", {
-          description: "Check your email to verify your account.",
-        });
-        setMode("login");
+        toast.success("Account created");
       } else if (mode === "forgotPassword") {
         await sendPasswordResetEmail(formData.email);
         toast.success("Reset link sent", {
@@ -255,7 +260,7 @@ export default function Login() {
                 : "Send reset link"}
             </Button>
 
-            {!isForgotPasswordMode ? (
+            {!isForgotPasswordMode && hasSocialSignIn ? (
               <>
                 <div className="flex items-center gap-3">
                   <span className="flex-1 h-px bg-hairline" />
@@ -265,25 +270,35 @@ export default function Login() {
                   <span className="flex-1 h-px bg-hairline" />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => signInWithProvider("google")}
-                    disabled={isLoading}
-                  >
-                    <ChromeIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    Google
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => signInWithProvider("github")}
-                    disabled={isLoading}
-                  >
-                    <GithubIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    GitHub
-                  </Button>
+                <div
+                  className={
+                    providers?.google && providers.github
+                      ? "grid grid-cols-2 gap-2"
+                      : "grid gap-2"
+                  }
+                >
+                  {providers?.google ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => signInWithProvider("google")}
+                      disabled={isLoading}
+                    >
+                      <ChromeIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Google
+                    </Button>
+                  ) : null}
+                  {providers?.github ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => signInWithProvider("github")}
+                      disabled={isLoading}
+                    >
+                      <GithubIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      GitHub
+                    </Button>
+                  ) : null}
                 </div>
               </>
             ) : null}

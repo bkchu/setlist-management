@@ -1,38 +1,30 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { AuthError } from "@supabase/supabase-js";
 import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
 
-function isSupabaseAuthError(
-  error: unknown
-): error is AuthError & { code?: string } {
-  return error instanceof AuthError;
-}
-
 export default function ResetPasswordPage() {
-  const { user, updatePassword, isLoading } = useAuth();
+  const { updatePassword, isLoading } = useAuth();
   const navigate = useNavigate();
+  // The emailed link lands here with ?token=... when it is still good and ?error=INVALID_TOKEN when it is not.
+  const { token, error: linkError } = useSearch({ from: "/reset-password" });
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const resetToken = linkError ? undefined : token;
 
   useEffect(() => {
-    if (isLoading || isSubmitting) {
-      return;
-    }
-
-    if (!user) {
+    if (!resetToken) {
       toast.error("Invalid link", {
         description: "The password reset link is invalid or expired.",
       });
       navigate({ to: "/login" });
     }
-  }, [user, navigate, isLoading, isSubmitting]);
+  }, [resetToken, navigate]);
 
   const handleSubmit = async (eventArgs: React.FormEvent) => {
     eventArgs.preventDefault();
@@ -42,26 +34,22 @@ export default function ResetPasswordPage() {
       return;
     }
 
+    if (!resetToken) {
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      await updatePassword(password);
+      await updatePassword(password, resetToken);
       toast.success("Password updated", {
         description: "Sign in with your new password.",
       });
       navigate({ to: "/login" });
     } catch (error) {
-      let description = "Could not update password.";
-
-      if (isSupabaseAuthError(error) && error.code === "same_password") {
-        description =
-          "Your new password must be different from your old password.";
-      } else if (error instanceof Error) {
-        description = error.message;
-      }
-
       toast.error("Error updating password", {
-        description,
+        description:
+          error instanceof Error ? error.message : "Could not update password.",
       });
     } finally {
       setIsSubmitting(false);

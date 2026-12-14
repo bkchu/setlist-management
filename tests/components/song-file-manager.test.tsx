@@ -13,7 +13,7 @@ vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => ({ user: { id: 'u1', organizationId: 'org-1' } }),
 }));
 
-vi.mock('@/lib/supabase', () => ({ supabase: {} }));
+vi.mock('@/lib/storage', () => ({ uploadSongFile: vi.fn() }));
 
 vi.mock('@/api/songs/files', () => ({
   useGetSignedSongFileUrls: ({ paths }: { paths: string[] }) => ({

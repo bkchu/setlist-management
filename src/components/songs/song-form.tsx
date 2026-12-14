@@ -31,7 +31,7 @@ import {
   TrashIcon,
   UploadIcon,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { uploadSongFile } from "@/lib/storage";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 
@@ -117,14 +117,6 @@ export function SongForm({
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const sanitizeFileName = (fileName: string): string => {
-    // Replace spaces and special characters with underscores
-    return fileName
-      .replace(/[^a-zA-Z0-9.-]/g, "_")
-      .replace(/_+/g, "_") // Replace multiple underscores with a single one
-      .toLowerCase();
-  };
-
   // Helper to get files for current selected key
   const getCurrentFiles = (): SongFile[] => {
     if (!formData.keyedFiles || !selectedKey) return [];
@@ -163,16 +155,10 @@ export function SongForm({
       const newFiles: SongFile[] = [];
 
       for (const file of files) {
-        const timestamp = Date.now();
-        const sanitizedName = sanitizeFileName(file.name);
-        const fileName = `${timestamp}-${sanitizedName}`;
-        const filePath = `${user.organizationId}/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("song-files")
-          .upload(filePath, file);
-
-        if (uploadError) throw uploadError;
+        const filePath = await uploadSongFile({
+          organizationId: user.organizationId,
+          file,
+        });
 
         newFiles.push({
           id: crypto.randomUUID(),
@@ -214,12 +200,6 @@ export function SongForm({
 
   const handleRemoveFile = async (fileToRemove: SongFile) => {
     try {
-      const { error } = await supabase.storage
-        .from("song-files")
-        .remove([fileToRemove.path]);
-
-      if (error) throw error;
-
       const currentFiles = getCurrentFiles();
       const updatedFiles = currentFiles.filter(
         (file) => file.path !== fileToRemove.path

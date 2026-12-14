@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { deleteSetlistFn } from "@/server/functions/setlists";
 import { setlistKeys } from "./keys";
 
-export async function deleteSetlistServer(id: string): Promise<void> {
-  const { error } = await supabase.from("setlists").delete().eq("id", id);
-  if (error) throw error;
+/** Deletes a setlist and its song entries. */
+async function deleteSetlistServer(id: string): Promise<void> {
+  await deleteSetlistFn({ data: { setlistId: id } });
 }
 
-export function useDeleteSetlist() {
+/** Mutation that deletes a setlist and refreshes the cached lists. */
+function useDeleteSetlist() {
   const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: deleteSetlistServer,
     onSuccess: () => {
@@ -16,3 +18,5 @@ export function useDeleteSetlist() {
     },
   });
 }
+
+export { deleteSetlistServer, useDeleteSetlist };

@@ -110,7 +110,7 @@ export default function Onboarding() {
                   Join an existing organization
                 </div>
                 <p className="mt-1 text-label text-fg-muted">
-                  Use an invite link from an organization admin.
+                  Use an invite link from an organization owner.
                 </p>
               </div>
             </Label>
@@ -153,7 +153,7 @@ export default function Onboarding() {
           {choice === "join" ? (
             <div className="pt-4 border-t border-hairline flex flex-col gap-3">
               <p className="text-body text-fg-muted">
-                Ask an org admin to send their invite link. You'll land here
+                Ask an org owner to send their invite link. You'll land here
                 when you click it.
               </p>
               <p className="text-label text-fg-dim font-mono">

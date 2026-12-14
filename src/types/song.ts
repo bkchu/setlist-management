@@ -8,8 +8,8 @@ export interface SongFile {
   updatedAt: string;
 }
 
-// New interface for key-specific files
-export interface KeyedSongFiles {
+// A type alias, not an interface: only an alias is assignable to the keyed record the server functions accept.
+export type KeyedSongFiles = {
   G?: SongFile[];
   Gb?: SongFile[];
   "F#"?: SongFile[];
@@ -24,7 +24,7 @@ export interface KeyedSongFiles {
   Bb?: SongFile[];
   A?: SongFile[];
   Ab?: SongFile[];
-}
+};
 
 export const AVAILABLE_KEYS = [
   "G",

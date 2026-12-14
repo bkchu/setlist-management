@@ -1,33 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { getUserSettingsFn } from "@/server/functions/settings";
+import type { UserSettings } from "@/server/services/settings";
 
-export interface UserSettingsRow {
-  id: string;
-  user_id: string;
-  one_touch_songs: { songIds: string[] } | null;
-}
-
-export const settingsKeys = {
+const settingsKeys = {
   all: ["settings"] as const,
   detail: (userId: string | undefined) => ["settings", userId] as const,
 };
 
-export async function fetchUserSettings(userId: string) {
-  const { data, error } = await supabase
-    .from("user_settings")
-    .select("*")
-    .eq("user_id", userId)
-    .single();
-
-  if (error && error.code !== "PGRST116") throw error;
-  return (data as UserSettingsRow | null) ?? null;
+/** Loads the signed-in user's settings; the server returns the empty default when none were saved. */
+function fetchUserSettings(): Promise<UserSettings> {
+  return getUserSettingsFn();
 }
 
-export function useGetUserSettings(userId?: string) {
+/** Query for the signed-in user's settings, idle until the user is known. */
+function useGetUserSettings(userId?: string) {
   return useQuery({
     queryKey: settingsKeys.detail(userId),
     enabled: Boolean(userId),
-    queryFn: () => fetchUserSettings(userId as string),
+    queryFn: fetchUserSettings,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
@@ -36,3 +26,5 @@ export function useGetUserSettings(userId?: string) {
     retry: 2,
   });
 }
+
+export { fetchUserSettings, settingsKeys, useGetUserSettings };

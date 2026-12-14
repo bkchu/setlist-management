@@ -1,17 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/hooks/use-auth";
 import { organizationKeys } from "@/api/organizations/keys";
+import { useAuth } from "@/hooks/use-auth";
+import { listOrganizationsFn } from "@/server/functions/organizations";
+import type { OrganizationSummary } from "@/server/services/organizations";
 
-export interface UserAccessibleOrganizationRow {
-  id: string;
-  name: string;
-  owner_id: string | null;
-  role: "owner" | "admin" | "member";
-  created_at: string | null;
-}
+type UserAccessibleOrganizationRow = OrganizationSummary;
 
-export function useUserOrganizations() {
+/** Reads the signed-in user's organizations from the same cache entry the auth provider fills. */
+function useUserOrganizations() {
   const { user } = useAuth();
 
   return useQuery({
@@ -23,12 +19,9 @@ export function useUserOrganizations() {
     refetchOnReconnect: false,
     refetchOnMount: false,
     retry: 2,
-    queryFn: async (): Promise<UserAccessibleOrganizationRow[]> => {
-      const { data, error } = await supabase
-        .from("user_accessible_organizations")
-        .select("id, name, owner_id, role, created_at");
-      if (error) throw error;
-      return (data as UserAccessibleOrganizationRow[]) ?? [];
-    },
+    queryFn: (): Promise<UserAccessibleOrganizationRow[]> => listOrganizationsFn(),
   });
 }
+
+export { useUserOrganizations };
+export type { UserAccessibleOrganizationRow };

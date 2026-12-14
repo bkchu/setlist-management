@@ -1,8 +1,6 @@
 import React, { createContext, useContext, useCallback, useMemo } from "react";
 import { Song } from "@/types";
-import type { SongFile } from "@/types";
 import { useAuth } from "./use-auth";
-import { supabase } from "@/lib/supabase";
 import { useGetSongsByOrganization } from "@/api/songs/list";
 import { useQueryClient } from "@tanstack/react-query";
 import { songKeys } from "@/api/songs/keys";
@@ -81,35 +79,11 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
     async (id: string): Promise<void> => {
       if (!user?.organizationId)
         throw new Error("User not authenticated or no organization");
-      // Get the song to delete its files first
-      const songToDelete = songs.find((s) => s.id === id);
-
-      // Collect all file paths from both old files and keyed files
-      const filePaths: string[] = [];
-
-      if (songToDelete?.files?.length) {
-        filePaths.push(...songToDelete.files.map((f) => f.path));
-      }
-
-      if (songToDelete?.keyedFiles) {
-        Object.values(songToDelete.keyedFiles).forEach(
-          (keyFiles: SongFile[] | undefined) => {
-            if (keyFiles?.length) {
-              filePaths.push(...keyFiles.map((f: SongFile) => f.path));
-            }
-          }
-        );
-      }
-
-      if (filePaths.length > 0) {
-        await supabase.storage.from("song-files").remove(filePaths);
-      }
-
       await deleteSongServer(id);
       queryClient.invalidateQueries({ queryKey: songKeys.lists() });
       invalidateSetlistSongJoins(queryClient);
     },
-    [user?.organizationId, songs, queryClient]
+    [user?.organizationId, queryClient]
   );
 
   // Memoize context value to prevent unnecessary re-renders

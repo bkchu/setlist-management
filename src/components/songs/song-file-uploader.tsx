@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { supabase } from "@/lib/supabase";
+import { uploadSongFile } from "@/lib/storage";
 import { toast } from "sonner";
 import { Loader2, UploadCloudIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,19 +53,10 @@ export function SongFileUploader({
     setIsUploading(true);
 
     try {
-      const filePath = `${user.organizationId}/${songId}/${songKey}/${file.name}`;
-
-      // Upload file to Supabase Storage
-      const { error: uploadError } = await supabase.storage
-        .from("song-files")
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: true, // Overwrite if file with same name exists for the key
-        });
-
-      if (uploadError) {
-        throw uploadError;
-      }
+      const filePath = await uploadSongFile({
+        organizationId: user.organizationId,
+        file,
+      });
 
       // Update the song's keyedFiles property in the database
       const newFileEntry: Omit<SongFile, "id" | "createdAt" | "updatedAt"> = {

@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useJoinCodes } from "@/hooks/use-join-codes";
-import { useOrganizationAccess } from "@/hooks/use-organization-access";
 import { toast } from "sonner";
 import {
   Card,
@@ -37,7 +36,6 @@ interface JoinCodeValidation {
 export default function JoinOrganization() {
   const { user, isLoading: authLoading, refreshUser } = useAuth();
   const { validateJoinCode, useJoinCode: joinWithCode } = useJoinCodes();
-  const { hasLocalOrganizationAccess } = useOrganizationAccess();
   const navigate = useNavigate();
   const { code: codeParam } = useSearch({ from: "/join" });
   const [validation, setValidation] = useState<JoinCodeValidation | null>(null);
@@ -73,7 +71,6 @@ export default function JoinOrganization() {
       setCurrentCode(code);
       try {
         const result = await validateJoinCode(code);
-        console.log("Result", result);
 
         if (!result.isValid) {
           setValidation({
@@ -99,24 +96,12 @@ export default function JoinOrganization() {
             usedAt: result.usedAt,
           });
         } else {
-          // Check if user is already in this organization using the new utility
-          const isAlreadyMember = result.organizationId
-            ? hasLocalOrganizationAccess(result.organizationId)
-            : false;
-
-          if (isAlreadyMember) {
-            setValidation({
-              isValid: false,
-              error: "You are already a member of this organization.",
-            });
-          } else {
-            setValidation({
-              isValid: true,
-              organizationName: result.organizationName,
-              organizationId: result.organizationId,
-              expiresAt: result.expiresAt,
-            });
-          }
+          setValidation({
+            isValid: true,
+            organizationName: result.organizationName,
+            organizationId: result.organizationId,
+            expiresAt: result.expiresAt,
+          });
         }
       } catch (error) {
         console.error("Error validating invite code:", error);
@@ -128,7 +113,7 @@ export default function JoinOrganization() {
         setIsValidating(false);
       }
     },
-    [hasLocalOrganizationAccess, validateJoinCode]
+    [validateJoinCode]
   );
 
   // Keep a stable reference for validateCode to avoid effect dependency loops
@@ -141,7 +126,15 @@ export default function JoinOrganization() {
 
     setIsJoining(true);
     try {
-      await joinWithCode(currentCode);
+      const redemption = await joinWithCode(currentCode);
+
+      // Redeeming a code for an organization the user already belongs to succeeds without a new membership to announce.
+      if (redemption.alreadyMember) {
+        await refreshUser();
+        navigate({ to: "/", replace: true });
+        return;
+      }
+
       if (validation.organizationName) {
         try {
           localStorage.setItem(
@@ -192,8 +185,8 @@ export default function JoinOrganization() {
       return;
     }
 
-    // If user is authenticated but has no organization, validate the code (once per code)
-    if (user && !authLoading && joinCode) {
+    // Validate the code once per code, signed in or not: a signed-out visitor is shown which organization invited them
+    if (!authLoading && joinCode) {
       if (
         validateInFlightRef.current ||
         lastValidatedCodeRef.current === joinCode
@@ -250,8 +243,11 @@ export default function JoinOrganization() {
             <BuildingIcon className="h-7 w-7 mx-auto text-fg" strokeWidth={1.75} />
             <h1 className="text-headline text-fg">Join organization</h1>
             <p className="text-muted-foreground">
-              You need to sign in or create an account to join this
-              organization.
+              You need to sign in or create an account to join{" "}
+              {validation?.isValid && validation.organizationName
+                ? validation.organizationName
+                : "this organization"}
+              .
             </p>
           </div>
 
