@@ -26,7 +26,7 @@ describe("auth", () => {
     expect(signedIn.user.id).toBe(created.id);
   });
 
-  it("should sign in a migrated user whose account row holds a Supabase bcrypt hash", async () => {
+  it("should sign in a migrated user whose account row holds a legacy bcrypt hash", async () => {
     const migrated = await createTestUser(context.auth, "migrated@example.com");
     const legacyHash = await bcrypt.hash("legacy-pass", 10);
 

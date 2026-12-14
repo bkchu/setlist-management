@@ -8,11 +8,11 @@ import * as schema from "@/db/schema";
 import { authAdvanced, createAuthPlugins } from "./auth-shape";
 import { sendEmail } from "./email";
 
-// Supabase's minimum. Raising it would lock out migrated users at their next password change.
+// The previous auth provider's minimum. Raising it would lock out migrated users at their next password change.
 const MIN_PASSWORD_LENGTH = 6;
 
 /**
- * Accounts migrated from Supabase keep their bcrypt hash ("$2a$", "$2b$" or "$2y$" prefix).
+ * Accounts migrated from the previous auth provider keep their bcrypt hash ("$2a$", "$2b$" or "$2y$" prefix).
  * Anything else was written by Better Auth and uses its scrypt format.
  */
 async function verifyAnyPassword({

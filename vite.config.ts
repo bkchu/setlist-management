@@ -1,10 +1,14 @@
-import netlify from '@netlify/vite-plugin-tanstack-start';
-import { tanstackStart } from '@tanstack/react-start/plugin/vite';
-import viteReact from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import netlify from "@netlify/vite-plugin-tanstack-start";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    // Start bundles better-auth into the server; left external, zod would load from the app's v3 instead of better-auth's own v4.
+    noExternal: ["zod"],
+  },
   // The react plugin must come after the Start plugin.
   plugins: [
     tanstackStart({ spa: { enabled: true } }),
