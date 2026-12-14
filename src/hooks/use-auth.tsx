@@ -1,8 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { organizationKeys } from "@/api/organizations/keys";
 import { authClient } from "@/lib/auth-client";
+import { EmailNotVerifiedError } from "@/lib/auth-errors";
 import { onUnauthorized } from "@/lib/unauthorized";
 import { createOrganizationFn, listOrganizationsFn } from "@/server/functions/organizations";
 import type { OrganizationSummary } from "@/server/services/organizations";
@@ -12,6 +21,7 @@ interface AuthContextProps {
   user: User | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Creates the account and emails a verification link; the user is not signed in until they open it. */
   register: (name: string, email: string, password: string) => Promise<void>;
   signInWithProvider: (provider: "google" | "github") => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
@@ -24,9 +34,11 @@ interface AuthContextProps {
   orgsLoading: boolean;
 }
 
-type AuthClientResult = { error: { message?: string } | null };
+type AuthClientResult = { error: { message?: string; code?: string } | null };
 
 const PENDING_JOIN_CODE_KEY = "pendingJoinCode";
+// Better Auth answers a sign-in with this code (and a 403) while the email is unverified.
+const EMAIL_NOT_VERIFIED_CODE = "EMAIL_NOT_VERIFIED";
 // The auth client refetches the session 10 ms after these calls, which would cancel the refetch awaited here.
 const WITHOUT_SESSION_SIGNAL = { disableSignal: true };
 
@@ -36,9 +48,24 @@ const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 async function settle(call: Promise<AuthClientResult>, fallbackMessage: string): Promise<void> {
   const { error } = await call;
 
+  if (error?.code === EMAIL_NOT_VERIFIED_CODE) {
+    throw new EmailNotVerifiedError();
+  }
+
   if (error) {
     throw new Error(error.message || fallbackMessage);
   }
+}
+
+function toJoinPath(joinCode: string): string {
+  return `/join?code=${encodeURIComponent(joinCode)}`;
+}
+
+/** Returns where the emailed verification link should land: the pending invite when there is one, otherwise the app. */
+function getVerificationCallbackPath(): string {
+  const pendingJoinCode = localStorage.getItem(PENDING_JOIN_CODE_KEY);
+
+  return pendingJoinCode ? toJoinPath(pendingJoinCode) : "/";
 }
 
 function toMembership(organization: OrganizationSummary): OrganizationMembership {
@@ -62,6 +89,18 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<{ userId: string; organizationId: string }>();
   const [pendingActions, setPendingActions] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const previousUserIdRef = useRef<string>();
+
+  // Declared above the organizations query so the new user's query is built after the cache is emptied, not removed with it.
+  useEffect(() => {
+    const previousUserId = previousUserIdRef.current;
+
+    previousUserIdRef.current = userId;
+
+    if (previousUserId && previousUserId !== userId) {
+      queryClient.clear();
+    }
+  }, [userId, queryClient]);
 
   const organizationsQuery = useQuery({
     queryKey: organizationKeys.list(userId),
@@ -69,7 +108,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     enabled: Boolean(userId),
   });
   const refetchOrganizations = organizationsQuery.refetch;
-  const hasNoOrganizations = organizationsQuery.data?.length === 0;
+  const hasLoadedOrganizations = organizationsQuery.data !== undefined;
 
   const user = useMemo<User | null>(() => {
     if (!userId || !userEmail) {
@@ -104,7 +143,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!userId || !hasNoOrganizations) {
+    if (!userId || !hasLoadedOrganizations) {
       return;
     }
 
@@ -116,11 +155,18 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
     localStorage.removeItem(PENDING_JOIN_CODE_KEY);
 
+    const joinPath = toJoinPath(pendingJoinCode);
+
+    // The emailed verification link already lands on the invite, so going there again would only reload the page.
+    if (`${window.location.pathname}${window.location.search}` === joinPath) {
+      return;
+    }
+
     // The sign-in page sends a user without an organization to onboarding first; the delay lets the invite win.
     setTimeout(() => {
-      window.location.href = `/join?code=${pendingJoinCode}`;
+      window.location.href = joinPath;
     }, 100);
-  }, [userId, hasNoOrganizations]);
+  }, [userId, hasLoadedOrganizations]);
 
   const runAction = useCallback(async <Result,>(action: () => Promise<Result>): Promise<Result> => {
     setPendingActions((count) => count + 1);
@@ -151,14 +197,20 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(
     (name: string, email: string, password: string) =>
-      runAction(async () => {
-        await settle(
-          authClient.signUp.email({ name, email, password, fetchOptions: WITHOUT_SESSION_SIGNAL }),
+      runAction(() =>
+        settle(
+          authClient.signUp.email({
+            name,
+            email,
+            password,
+            callbackURL: getVerificationCallbackPath(),
+            // Sign-up starts no session (the email has to be verified first), so there is nothing to refetch.
+            fetchOptions: WITHOUT_SESSION_SIGNAL,
+          }),
           "Failed to create account",
-        );
-        await refetchSession();
-      }),
-    [runAction, refetchSession],
+        ),
+      ),
+    [runAction],
   );
 
   const logout = useCallback(

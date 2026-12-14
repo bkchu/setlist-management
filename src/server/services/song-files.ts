@@ -82,7 +82,7 @@ function parseExpiry(expiresInSeconds: number): number {
   return Math.min(Math.floor(expiresInSeconds), MAX_SIGNED_URL_SECONDS);
 }
 
-/** Signs download URLs (8 hours at most) for chart files, throwing `forbidden` for the whole call unless every path is a saved file or a pending upload of an organization the actor belongs to. */
+/** Signs download URLs (8 hours at most) for the paths that are a saved file or a pending upload of an organization the actor belongs to, leaving every other path out of the result. */
 async function signSongFileUrls(
   database: Database,
   actor: Actor,
@@ -109,20 +109,17 @@ async function signSongFileUrls(
     .innerJoin(songs, eq(songFiles.songId, songs.id))
     .where(inArray(songFiles.path, paths));
   const storedOrganizationIds = new Map(stored.map((row) => [row.path, row.organizationId]));
-  const isAllowed = (path: string) =>
-    organizationIds.has(storedOrganizationIds.get(path) ?? "") ||
-    organizationIds.has(getUploadOrganizationId(path) ?? "");
-
-  if (!paths.every(isAllowed)) {
-    throw new ServiceError("forbidden", "You do not have access to one or more of these files");
-  }
-
+  const allowedPaths = paths.filter(
+    (path) =>
+      organizationIds.has(storedOrganizationIds.get(path) ?? "") ||
+      organizationIds.has(getUploadOrganizationId(path) ?? ""),
+  );
   const storage = getStorage();
   const urls = await Promise.all(
-    paths.map((path) => storage.getDownloadUrl(path, expiresInSeconds)),
+    allowedPaths.map((path) => storage.getDownloadUrl(path, expiresInSeconds)),
   );
 
-  return Object.fromEntries(paths.map((path, index) => [path, urls[index]]));
+  return Object.fromEntries(allowedPaths.map((path, index) => [path, urls[index]]));
 }
 
 export { createSongFileUpload, getUploadPrefix, isUploadPath, signSongFileUrls };

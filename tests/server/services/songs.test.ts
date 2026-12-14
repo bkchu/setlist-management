@@ -107,6 +107,26 @@ describe("songs", () => {
     expect(created.files?.[0].id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("should keep a client file id once and let the database pick the id of a repeat in the same save", async () => {
+    const sharedId = randomUUID();
+    const first = { ...createUploadedFile(home.organizationId, "first.pdf"), id: sharedId };
+    const second = { ...createUploadedFile(home.organizationId, "second.pdf"), id: sharedId };
+    const third = { ...createUploadedFile(home.organizationId, "third.pdf"), id: sharedId };
+    const created = await createSong(context.database, member, {
+      organizationId: home.organizationId,
+      title: "Repeated File Id",
+      files: [first, second],
+      keyedFiles: { G: [third] },
+    });
+    const ids = [...(created.files ?? []), ...(created.keyedFiles?.G ?? [])].map((file) => file.id);
+
+    expect(listPaths(created.files)).toEqual([first.path, second.path]);
+    expect(listPaths(created.keyedFiles?.G)).toEqual([third.path]);
+    expect(ids[0]).toBe(sharedId);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every((id) => /^[0-9a-f-]{36}$/.test(id))).toBe(true);
+  });
+
   it("should list an organization's songs newest first", async () => {
     const organization = await createTestOrganization(context, "Ordering Church");
     const createdAtByTitle = {

@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
+import { EmailNotVerifiedError } from "@/lib/auth-errors";
 import { getAuthProvidersFn } from "@/server/functions/auth-providers";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,6 +13,26 @@ import { ChromeIcon, GithubIcon } from "lucide-react";
 import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
 
 type Mode = "login" | "register" | "forgotPassword";
+type Notice = { title: string; description: string };
+
+// Every auth action swaps this page for the loading screen and mounts it again, so a notice lives in the URL, not in state.
+const NOTICES = new Map<string, Notice>([
+  [
+    "check-email",
+    {
+      title: "Check your email",
+      description:
+        "Please check your email to verify your account. Open the link we sent and you'll be signed in.",
+    },
+  ],
+  [
+    "verify-email",
+    {
+      title: "Verify your email to sign in",
+      description: "Your email isn't verified yet. We sent you a new verification link.",
+    },
+  ],
+]);
 
 // A faint, static service order behind the identity statement. Decorative,
 // reinforces "The Lectern" north star: the app is the setlist on the desk.
@@ -35,7 +56,8 @@ export default function Login() {
     user,
   } = useAuth();
   const navigate = useNavigate();
-  const { mode: qpMode } = useSearch({ from: "/login" });
+  const { mode: qpMode, notice: noticeKey } = useSearch({ from: "/login" });
+  const notice = noticeKey ? NOTICES.get(noticeKey) : undefined;
 
   const [mode, setMode] = useState<Mode>("login");
   const { data: providers } = useQuery({
@@ -46,13 +68,7 @@ export default function Login() {
   const hasSocialSignIn = Boolean(providers?.google || providers?.github);
 
   useEffect(() => {
-    if (qpMode === "register") {
-      setMode("register");
-    }
-
-    if (qpMode === "forgotPassword") {
-      setMode("forgotPassword");
-    }
+    setMode(qpMode === "register" || qpMode === "forgotPassword" ? qpMode : "login");
   }, [qpMode]);
 
   const [formData, setFormData] = useState({
@@ -94,7 +110,7 @@ export default function Login() {
         await login(formData.email, formData.password);
       } else if (mode === "register") {
         await register(formData.name, formData.email, formData.password);
-        toast.success("Account created");
+        navigate({ to: "/login", search: { notice: "check-email" }, replace: true });
       } else if (mode === "forgotPassword") {
         await sendPasswordResetEmail(formData.email);
         toast.success("Reset link sent", {
@@ -103,6 +119,12 @@ export default function Login() {
         setMode("login");
       }
     } catch (error) {
+      if (error instanceof EmailNotVerifiedError) {
+        navigate({ to: "/login", search: { notice: "verify-email" }, replace: true });
+
+        return;
+      }
+
       toast.error("Authentication error", {
         description:
           error instanceof Error ? error.message : "Failed to authenticate",
@@ -188,6 +210,13 @@ export default function Login() {
               <AlertDescription>
                 Sign in or create an account to accept your invite.
               </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {notice ? (
+            <Alert role="status">
+              <AlertTitle>{notice.title}</AlertTitle>
+              <AlertDescription>{notice.description}</AlertDescription>
             </Alert>
           ) : null}
 

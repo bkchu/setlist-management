@@ -6,7 +6,7 @@ import type { MigrationPlan } from "./mapping";
 import { createReport, isReportOk, safeErrorMessage } from "./report";
 import type { MigrationReport } from "./report";
 import { readSource } from "./source";
-import type { SourceReader } from "./source";
+import type { SourceData, SourceReader } from "./source";
 import { writeDatabase } from "./write";
 
 type MigrationOptions = {
@@ -22,6 +22,8 @@ type MigrationOptions = {
 
 type MigrationInput = {
   source: SourceReader;
+  /** Called once the source has been read, before anything is written or copied. */
+  closeSource?: () => Promise<void>;
   destination?: Database;
   storage?: DestinationStorage;
   fetchObject?: FetchObject;
@@ -32,6 +34,22 @@ type MigrationInput = {
 const DEFAULT_CONCURRENCY = 4;
 const DEFAULT_BATCH_SIZE = 500;
 const DEFAULT_RETRY_DELAY_MS = 500;
+
+/** Reads every source table, then releases the source so its connection is not held idle through the write and the file copy. */
+async function readAndReleaseSource(
+  input: MigrationInput,
+  log: (message: string) => void,
+): Promise<SourceData> {
+  try {
+    return await readSource(input.source);
+  } finally {
+    try {
+      await input.closeSource?.();
+    } catch (error) {
+      log(`source: closing the connection failed (ignored): ${safeErrorMessage(error)}`);
+    }
+  }
+}
 
 async function runDatabasePart(
   input: MigrationInput,
@@ -92,13 +110,13 @@ async function runFilesPart(
 }
 
 /**
- * Reads the Supabase data, writes it to the new database in one transaction, then copies the stored files.
+ * Reads the Supabase data and releases the source, writes it to the new database in one transaction, then copies the stored files.
  * The returned report says what was written, skipped and missing; `ok` is false when anything failed.
  */
 async function runMigration(input: MigrationInput): Promise<MigrationReport> {
   const options = input.options ?? {};
   const log = input.log ?? (() => {});
-  const sourceData = await readSource(input.source);
+  const sourceData = await readAndReleaseSource(input, log);
   const plan = buildMigrationPlan(sourceData, options.now ?? new Date());
   const report = createReport(plan, options.dryRun ?? false);
   let databaseOk = true;

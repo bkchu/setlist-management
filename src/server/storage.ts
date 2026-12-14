@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, normalize, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -38,6 +38,9 @@ function createS3Driver(): StorageDriver {
       accessKeyId: process.env.R2_ACCESS_KEY_ID as string,
       secretAccessKey: process.env.R2_SECRET_ACCESS_KEY as string,
     },
+    // The SDK default signs the CRC32 of an empty body into presigned PUT URLs, which R2 then checks against the real upload.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
   });
 
   return {
@@ -45,7 +48,8 @@ function createS3Driver(): StorageDriver {
       getSignedUrl(
         client,
         new PutObjectCommand({ Bucket: bucket, Key: path, ContentType: contentType }),
-        { expiresIn: UPLOAD_URL_TTL_SECONDS },
+        // The presigner leaves Content-Type unsigned unless asked, which would let the uploader store any type.
+        { expiresIn: UPLOAD_URL_TTL_SECONDS, signableHeaders: new Set(["content-type"]) },
       ),
     getDownloadUrl: (path, expiresInSeconds) =>
       getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: path }), {
@@ -96,8 +100,8 @@ function getLocalSecret(): string {
 }
 
 function resolveLocalPath(path: string): string {
-  const root = normalize(getLocalRoot());
-  const resolved = normalize(join(root, path));
+  const root = resolve(getLocalRoot());
+  const resolved = resolve(root, path);
 
   if (!resolved.startsWith(root + sep)) {
     throw new Error("Invalid storage path");

@@ -11,7 +11,9 @@ const EIGHT_HOURS_IN_SECONDS = 8 * 60 * 60;
 const signMock = vi.mocked(signSongFileUrlsFn);
 const createUploadMock = vi.mocked(createSongFileUploadFn);
 
-function signEveryPath({ data }: { data: { paths: string[] } }) {
+type SignCall = { data: { paths: string[] } };
+
+function signEveryPath({ data }: SignCall) {
   return Promise.resolve(
     Object.fromEntries(data.paths.map((path) => [path, `https://files.test/${path}?signed`])),
   );
@@ -100,23 +102,59 @@ describe("signSongFilePath", () => {
     expect(signMock).toHaveBeenCalledTimes(1);
   });
 
-  it("should reject only the path the server returned no URL for", async () => {
+  it("should reject only the waiters of a path the server left out", async () => {
     signMock.mockResolvedValue({ "org/one.pdf": "https://files.test/org/one.pdf?signed" } as never);
 
     const settled = Promise.allSettled([
+      signSongFilePath("org/one.pdf"),
+      signSongFilePath("org/gone.pdf"),
       signSongFilePath("org/one.pdf"),
       signSongFilePath("org/gone.pdf"),
     ]);
 
     await vi.advanceTimersByTimeAsync(10);
 
-    const [found, missing] = await settled;
+    expect(await settled).toEqual([
+      { status: "fulfilled", value: "https://files.test/org/one.pdf?signed" },
+      { status: "rejected", reason: new Error("File not available") },
+      { status: "fulfilled", value: "https://files.test/org/one.pdf?signed" },
+      { status: "rejected", reason: new Error("File not available") },
+    ]);
+    expect(signMock).toHaveBeenCalledTimes(1);
+  });
 
-    expect(found).toEqual({ status: "fulfilled", value: "https://files.test/org/one.pdf?signed" });
-    expect(missing.status).toBe("rejected");
-    expect((missing as PromiseRejectedResult).reason.message).toBe(
-      "No signed URL returned for org/gone.pdf",
-    );
+  it("should split a batch larger than 500 paths into several server calls", async () => {
+    const paths = Array.from({ length: 1201 }, (_unused, index) => `org/${index}.pdf`);
+
+    signMock.mockImplementation(signEveryPath as never);
+
+    const pending = Promise.all(paths.map((path) => signSongFilePath(path)));
+
+    await vi.advanceTimersByTimeAsync(10);
+
+    const urls = await pending;
+    const sentPaths = signMock.mock.calls.map(([call]) => (call as SignCall).data.paths);
+
+    expect(sentPaths.map((chunk) => chunk.length)).toEqual([500, 500, 201]);
+    expect(sentPaths.flat()).toEqual(paths);
+    expect(urls).toEqual(paths.map((path) => `https://files.test/${path}?signed`));
+  });
+
+  it("should reject only the waiters of the server call that failed when a batch was split", async () => {
+    const paths = Array.from({ length: 501 }, (_unused, index) => `org/${index}.pdf`);
+    const failure = new Error("Network request failed");
+
+    signMock.mockImplementation((({ data }: SignCall) =>
+      data.paths.length === 1 ? Promise.reject(failure) : signEveryPath({ data })) as never);
+
+    const settled = Promise.allSettled(paths.map((path) => signSongFilePath(path)));
+
+    await vi.advanceTimersByTimeAsync(10);
+
+    const results = await settled;
+
+    expect(results.slice(0, 500).every((result) => result.status === "fulfilled")).toBe(true);
+    expect(results[500]).toEqual({ status: "rejected", reason: failure });
   });
 
   it("should start a new batch after the previous one was sent", async () => {

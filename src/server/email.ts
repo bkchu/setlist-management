@@ -4,13 +4,23 @@ type OutgoingEmail = {
   text: string;
 };
 
+type EmailSender = (email: OutgoingEmail) => Promise<void>;
+
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
+
+let testSender: EmailSender | undefined;
 
 /**
  * Sends through Resend when RESEND_API_KEY is set. Without it the message is logged, which is how
- * local dev reads password reset links.
+ * local dev reads verification and password reset links.
  */
 async function sendEmail(email: OutgoingEmail): Promise<void> {
+  if (testSender) {
+    await testSender(email);
+
+    return;
+  }
+
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM ?? "The Sunday Setlist <no-reply@thesundaysetlist.app>";
 
@@ -38,5 +48,10 @@ async function sendEmail(email: OutgoingEmail): Promise<void> {
   }
 }
 
-export { sendEmail };
-export type { OutgoingEmail };
+/** Routes every email to the given function instead of Resend or the log; pass undefined to undo. */
+function setEmailSenderForTests(sender: EmailSender | undefined) {
+  testSender = sender;
+}
+
+export { sendEmail, setEmailSenderForTests };
+export type { EmailSender, OutgoingEmail };

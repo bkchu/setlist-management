@@ -117,6 +117,12 @@ type SourceConnection = {
   close: () => Promise<void>;
 };
 
+type PgSourceClient = SqlClient & {
+  connect: () => Promise<unknown>;
+  end: () => Promise<void>;
+  on: (event: "error", listener: (error: Error) => void) => unknown;
+};
+
 const QUERIES = {
   users: `
     SELECT id, email, encrypted_password, email_confirmed_at, raw_user_meta_data,
@@ -181,10 +187,18 @@ async function openReadOnlySource(client: SqlClient): Promise<SourceConnection> 
   };
 }
 
-/** Opens the Supabase database over `pg` in a read-only snapshot. */
-async function connectPgSource(connectionString: string): Promise<SourceConnection> {
-  const client = new pg.Client({ connectionString });
+/**
+ * Connects the client and opens the read-only snapshot on it; `close` rolls back and disconnects once, however often it is called.
+ * A socket error on an idle connection goes to `onError` instead of crashing the process.
+ */
+async function openPgSource(
+  client: PgSourceClient,
+  onError: (error: Error) => void = () => {},
+): Promise<SourceConnection> {
+  let closing: Promise<void> | undefined;
 
+  // pg emits "error" on the client when an idle connection drops, and Node exits on an "error" event nobody listens to.
+  client.on("error", onError);
   await client.connect();
 
   try {
@@ -192,8 +206,10 @@ async function connectPgSource(connectionString: string): Promise<SourceConnecti
 
     return {
       reader: connection.reader,
-      close: async () => {
-        await connection.close().finally(() => client.end());
+      close: () => {
+        closing ??= connection.close().finally(() => client.end());
+
+        return closing;
       },
     };
   } catch (error) {
@@ -201,6 +217,14 @@ async function connectPgSource(connectionString: string): Promise<SourceConnecti
 
     throw error;
   }
+}
+
+/** Opens the Supabase database over `pg` in a read-only snapshot. */
+function connectPgSource(
+  connectionString: string,
+  onError?: (error: Error) => void,
+): Promise<SourceConnection> {
+  return openPgSource(new pg.Client({ connectionString }), onError);
 }
 
 /** Reads every table the migration needs, failing on the first table or column that is not there. */
@@ -218,8 +242,9 @@ async function readSource(reader: SourceReader): Promise<SourceData> {
   };
 }
 
-export { connectPgSource, openReadOnlySource, readSource };
+export { connectPgSource, openPgSource, openReadOnlySource, readSource };
 export type {
+  PgSourceClient,
   SourceConnection,
   SourceData,
   SourceIdentity,

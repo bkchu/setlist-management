@@ -2,7 +2,7 @@
 
 One-time script that copies production data out of Supabase (Postgres, Supabase Auth, Supabase Storage) into the new Postgres database (Drizzle schema plus Better Auth tables) and the R2 bucket.
 
-It reads the Supabase database inside a single read-only transaction, so it sees one consistent snapshot and Postgres rejects any write on that connection. It writes the destination database inside one transaction: either every table lands or none does. Files are copied after the database part commits.
+It reads the Supabase database inside a single read-only transaction, so it sees one consistent snapshot and Postgres rejects any write on that connection. That connection is closed as soon as the read is done, before anything is written or copied. It writes the destination database inside one transaction: either every table lands or none does. Files are copied after the database part commits.
 
 ## What gets migrated
 

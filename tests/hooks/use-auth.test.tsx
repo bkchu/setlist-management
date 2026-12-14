@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
+import { EmailNotVerifiedError } from "@/lib/auth-errors";
 import { reportUnauthorized } from "@/lib/unauthorized";
 import { createOrganizationFn, listOrganizationsFn } from "@/server/functions/organizations";
 
@@ -66,6 +67,7 @@ vi.mock("@/server/functions/organizations", () => ({
 }));
 
 const ALICE: FakeSession = { user: { id: "user-1", email: "alice@example.test", name: "Alice" } };
+const BOB: FakeSession = { user: { id: "user-2", email: "bob@example.test", name: "Bob" } };
 const GRACE = {
   id: "org-1",
   name: "Grace Church",
@@ -90,18 +92,42 @@ function cachedData(queryClient: QueryClient) {
     .map((query) => query.queryKey);
 }
 
-function setup({ signedIn }: { signedIn: boolean }) {
+function setup({ signedIn, isPending = false }: { signedIn: boolean; isPending?: boolean }) {
   authMock.store.serverSession = signedIn ? ALICE : null;
-  authMock.store.snapshot = { data: authMock.store.serverSession, isPending: false };
+  authMock.store.snapshot = { data: isPending ? null : authMock.store.serverSession, isPending };
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const clearSpy = vi.spyOn(queryClient, "clear");
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>{children}</AuthProvider>
     </QueryClientProvider>
   );
 
-  return { queryClient, ...renderHook(() => useAuth(), { wrapper }) };
+  return { queryClient, clearSpy, ...renderHook(() => useAuth(), { wrapper }) };
+}
+
+/** Changes the session the way another tab or a focus refetch does: the server answer changes and the client refetches. */
+async function changeSessionElsewhere(session: FakeSession | null) {
+  authMock.store.serverSession = session;
+
+  await act(async () => {
+    await authMock.refetch();
+  });
+}
+
+function stubLocation(path: string) {
+  const [pathname, search = ""] = path.split("?");
+  const location = {
+    href: `http://localhost${path}`,
+    origin: "http://localhost",
+    pathname,
+    search: search ? `?${search}` : "",
+  };
+
+  vi.stubGlobal("location", location);
+
+  return location;
 }
 
 describe("useAuth", () => {
@@ -119,6 +145,10 @@ describe("useAuth", () => {
 
       return { data: { success: true }, error: null };
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("should have no user while signed out and not ask for organizations", () => {
@@ -179,6 +209,86 @@ describe("useAuth", () => {
     expect(authMock.refetch).not.toHaveBeenCalled();
   });
 
+  it("should sign up without signing the user in and point the emailed link at the app", async () => {
+    const { result } = setup({ signedIn: false });
+
+    authMock.signUpEmail.mockResolvedValue({ data: { token: null, user: ALICE.user }, error: null });
+
+    await act(async () => {
+      await result.current.register("Alice", "alice@example.test", "password-1");
+    });
+
+    expect(authMock.signUpEmail).toHaveBeenCalledWith({
+      name: "Alice",
+      email: "alice@example.test",
+      password: "password-1",
+      callbackURL: "/",
+      fetchOptions: { disableSignal: true },
+    });
+    expect(authMock.refetch).not.toHaveBeenCalled();
+    expect(result.current.user).toBeNull();
+    expect(result.current.error).toBeNull();
+    expect(listOrganizationsMock).not.toHaveBeenCalled();
+  });
+
+  it("should point the emailed link at the pending invite and keep the invite code for after sign-in", async () => {
+    const { result } = setup({ signedIn: false });
+
+    localStorage.setItem("pendingJoinCode", "AB CD/12");
+    authMock.signUpEmail.mockResolvedValue({ data: { token: null, user: ALICE.user }, error: null });
+
+    await act(async () => {
+      await result.current.register("Alice", "alice@example.test", "password-1");
+    });
+
+    expect(authMock.signUpEmail.mock.calls[0][0]).toMatchObject({
+      callbackURL: "/join?code=AB%20CD%2F12",
+    });
+    expect(localStorage.getItem("pendingJoinCode")).toBe("AB CD/12");
+  });
+
+  it("should reject a failed sign-up with the auth server's message", async () => {
+    const { result } = setup({ signedIn: false });
+    let thrown: unknown;
+
+    authMock.signUpEmail.mockResolvedValue({
+      data: null,
+      error: { code: "PASSWORD_TOO_SHORT", message: "Password too short" },
+    });
+
+    await act(async () => {
+      thrown = await result.current
+        .register("Alice", "alice@example.test", "123")
+        .catch((error: unknown) => error);
+    });
+
+    expect(thrown).toEqual(new Error("Password too short"));
+    expect(result.current.error).toBe("Password too short");
+  });
+
+  it("should reject a sign-in with an unverified email as EmailNotVerifiedError and stay signed out", async () => {
+    const { result } = setup({ signedIn: false });
+    let thrown: unknown;
+
+    authMock.signInEmail.mockResolvedValue({
+      data: null,
+      error: { code: "EMAIL_NOT_VERIFIED", message: "Email not verified", status: 403 },
+    });
+
+    await act(async () => {
+      thrown = await result.current
+        .login("alice@example.test", "correct-password")
+        .catch((error: unknown) => error);
+    });
+
+    expect(thrown).toBeInstanceOf(EmailNotVerifiedError);
+    expect(result.current.error).toBe(
+      "Your email isn't verified yet. We sent you a new verification link.",
+    );
+    expect(result.current.user).toBeNull();
+    expect(authMock.refetch).not.toHaveBeenCalled();
+  });
+
   it("should sign out and clear the query cache", async () => {
     const { result, queryClient } = setup({ signedIn: true });
 
@@ -193,6 +303,114 @@ describe("useAuth", () => {
     expect(result.current.user).toBeNull();
     expect(queryClient.getQueryData(["songs", "org-1"])).toBeUndefined();
     expect(cachedData(queryClient)).toEqual([]);
+  });
+
+  it("should clear the query cache when another tab signs the user out", async () => {
+    const { result, queryClient } = setup({ signedIn: true });
+
+    await waitFor(() => expect(result.current.user?.organizations).toHaveLength(2));
+    queryClient.setQueryData(["songs", "org-1"], [{ id: "song-1" }]);
+
+    await changeSessionElsewhere(null);
+
+    expect(result.current.user).toBeNull();
+    expect(authMock.signOut).not.toHaveBeenCalled();
+    expect(cachedData(queryClient)).toEqual([]);
+  });
+
+  it("should drop the previous user's cache and load the new user's organizations when the session changes to someone else", async () => {
+    const { result, queryClient } = setup({ signedIn: true });
+
+    await waitFor(() => expect(result.current.user?.organizations).toHaveLength(2));
+    queryClient.setQueryData(["songs", "org-1"], [{ id: "song-1" }]);
+    listOrganizationsMock.mockResolvedValue([HOPE] as never);
+
+    await changeSessionElsewhere(BOB);
+
+    await waitFor(() => expect(result.current.user?.organizations).toHaveLength(1));
+    expect(result.current.user).toMatchObject({ id: "user-2", organizationId: "org-2" });
+    expect(queryClient.getQueryData(["songs", "org-1"])).toBeUndefined();
+    expect(cachedData(queryClient)).toEqual([["orgs", "user-2"]]);
+  });
+
+  it("should keep the cache when the session first loads and when a signed-out visitor signs in", async () => {
+    const { result, queryClient, clearSpy } = setup({ signedIn: true, isPending: true });
+
+    queryClient.setQueryData(["authProviders"], { google: true });
+    expect(result.current.isLoading).toBe(true);
+
+    await changeSessionElsewhere(ALICE);
+    await waitFor(() => expect(result.current.user?.organizations).toHaveLength(2));
+    await changeSessionElsewhere(ALICE);
+
+    expect(clearSpy).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(["authProviders"])).toEqual({ google: true });
+
+    await changeSessionElsewhere(null);
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    queryClient.setQueryData(["authProviders"], { google: true });
+
+    await changeSessionElsewhere(BOB);
+    await waitFor(() => expect(result.current.user?.id).toBe("user-2"));
+
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData(["authProviders"])).toEqual({ google: true });
+  });
+
+  it("should send a signed-in user with no organization to the pending invite and forget the code", async () => {
+    const location = stubLocation("/login");
+
+    localStorage.setItem("pendingJoinCode", "JOIN42");
+    listOrganizationsMock.mockResolvedValue([] as never);
+
+    const { result } = setup({ signedIn: true });
+
+    await waitFor(() => expect(location.href).toBe("/join?code=JOIN42"));
+    expect(localStorage.getItem("pendingJoinCode")).toBeNull();
+    expect(result.current.user?.organizations).toEqual([]);
+  });
+
+  it("should use and forget the pending invite for a user who already belongs to an organization", async () => {
+    const location = stubLocation("/");
+
+    localStorage.setItem("pendingJoinCode", "JOIN42");
+
+    const { result } = setup({ signedIn: true });
+
+    await waitFor(() => expect(location.href).toBe("/join?code=JOIN42"));
+    expect(localStorage.getItem("pendingJoinCode")).toBeNull();
+    expect(result.current.user?.organizations).toHaveLength(2);
+  });
+
+  it("should leave the pending invite alone until someone is signed in and their organizations have loaded", async () => {
+    const location = stubLocation("/login");
+
+    localStorage.setItem("pendingJoinCode", "JOIN42");
+    listOrganizationsMock.mockReturnValue(new Promise(() => {}) as never);
+
+    const { result } = setup({ signedIn: false });
+
+    await changeSessionElsewhere(ALICE);
+    await waitFor(() => expect(listOrganizationsMock).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    expect(result.current.user?.id).toBe("user-1");
+    expect(localStorage.getItem("pendingJoinCode")).toBe("JOIN42");
+    expect(location.href).toBe("http://localhost/login");
+  });
+
+  it("should forget the pending invite without reloading when the user is already on it", async () => {
+    const location = stubLocation("/join?code=JOIN42");
+
+    localStorage.setItem("pendingJoinCode", "JOIN42");
+
+    const { result } = setup({ signedIn: true });
+
+    await waitFor(() => expect(result.current.user?.organizations).toHaveLength(2));
+    await waitFor(() => expect(localStorage.getItem("pendingJoinCode")).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    expect(location.href).toBe("http://localhost/join?code=JOIN42");
   });
 
   it("should switch the active organization and ignore one the user does not belong to", async () => {

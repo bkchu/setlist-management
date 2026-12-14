@@ -6,6 +6,7 @@ import type { Database } from "@/db/client";
 import { createLocalDatabase } from "@/db/local";
 import * as schema from "@/db/schema";
 import { createAuth } from "@/server/auth";
+import { setEmailSenderForTests } from "@/server/email";
 import type { FetchObject } from "../../scripts/migrate-from-supabase/files";
 import { uuidV5 } from "../../scripts/migrate-from-supabase/ids";
 import { formatReport } from "../../scripts/migrate-from-supabase/report";
@@ -446,13 +447,22 @@ describe("migrate-from-supabase end to end", () => {
     ).rejects.toThrow();
   });
 
-  it("should sign in a user whose password had no email identity row", async () => {
+  it("should accept the password of a user who had no email identity row and hold the sign-in until the unconfirmed email is verified", async () => {
     const auth = createAuth(destination);
-    const signedIn = await auth.api.signInEmail({
-      body: { email: "hal@example.com", password: HAL_PASSWORD },
+    const emailedTo: string[] = [];
+
+    setEmailSenderForTests(async (email) => {
+      emailedTo.push(email.to);
     });
 
-    expect(signedIn.user.id).toBe(USER_IDS.hal);
+    await expect(
+      auth.api.signInEmail({ body: { email: "hal@example.com", password: HAL_PASSWORD } }),
+    ).rejects.toMatchObject({ body: { code: "EMAIL_NOT_VERIFIED" } });
+    await expect(
+      auth.api.signInEmail({ body: { email: "hal@example.com", password: "not-the-password" } }),
+    ).rejects.toMatchObject({ body: { code: "INVALID_EMAIL_OR_PASSWORD" } });
+    expect(emailedTo).toEqual(["hal@example.com"]);
+    setEmailSenderForTests(undefined);
   });
 
   it("should insert nothing new on a second run", async () => {

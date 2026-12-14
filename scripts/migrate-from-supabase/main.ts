@@ -30,6 +30,15 @@ function log(message: string) {
   console.log(`[migrate] ${message}`);
 }
 
+/** Closes a connection without letting a failure to close change the outcome of a run that already finished. */
+async function closeQuietly(name: string, close: () => Promise<void>): Promise<void> {
+  try {
+    await close();
+  } catch (error) {
+    log(`${name}: closing the connection failed (ignored): ${safeErrorMessage(error)}`);
+  }
+}
+
 async function main(): Promise<number> {
   const options = parseArgs(process.argv.slice(2));
 
@@ -40,12 +49,15 @@ async function main(): Promise<number> {
   }
 
   const env = readEnv(process.env, options);
-  const source = await connectPgSource(env.sourceUrl);
+  const source = await connectPgSource(env.sourceUrl, (error) =>
+    log(`source: connection error (ignored): ${safeErrorMessage(error)}`),
+  );
   const destination = openDestination(env);
 
   try {
     const report = await runMigration({
       source: source.reader,
+      closeSource: source.close,
       destination: destination?.database,
       storage: env.supabaseStorage ? getStorage() : undefined,
       fetchObject: env.supabaseStorage
@@ -62,8 +74,11 @@ async function main(): Promise<number> {
 
     return report.ok ? 0 : 1;
   } finally {
-    await source.close();
-    await destination?.close();
+    await closeQuietly("source", source.close);
+
+    if (destination) {
+      await closeQuietly("destination", destination.close);
+    }
   }
 }
 

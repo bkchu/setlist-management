@@ -253,19 +253,27 @@ async function insertSongFiles(
     throw new ServiceError("invalid", "A file is already attached to another song");
   }
 
-  const takenIds = new Set(taken.map((row) => row.id));
+  const unavailableIds = new Set(taken.map((row) => row.id));
 
   await transaction.insert(songFiles).values(
-    files.map((file) => ({
-      id: file.id && !takenIds.has(file.id) ? file.id : undefined,
-      songId: song.id,
-      musicalKey: file.musicalKey,
-      name: file.name,
-      path: file.path,
-      contentType: file.contentType,
-      size: file.size,
-      position: file.position,
-    })),
+    files.map((file) => {
+      const keepId = file.id !== undefined && !unavailableIds.has(file.id);
+
+      if (file.id) {
+        unavailableIds.add(file.id);
+      }
+
+      return {
+        id: keepId ? file.id : undefined,
+        songId: song.id,
+        musicalKey: file.musicalKey,
+        name: file.name,
+        path: file.path,
+        contentType: file.contentType,
+        size: file.size,
+        position: file.position,
+      };
+    }),
   );
 }
 

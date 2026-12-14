@@ -135,7 +135,7 @@ describe("song-files", () => {
     });
   });
 
-  it("should reject the whole call when one path belongs to another organization", async () => {
+  it("should sign the allowed paths and leave out every path of another organization", async () => {
     const foreignPendingPath = createUploadedFile(other.organizationId, "pending.pdf").path;
     const climbingPath = `organizations/${home.organizationId}/../${other.organizationId}/x.pdf`;
     const disallowed = [
@@ -145,16 +145,25 @@ describe("song-files", () => {
       "unknown/path.pdf",
       `${other.organizationId}/legacy-not-saved.pdf`,
     ];
+    const urls = await signSongFileUrls(context.database, member, {
+      paths: [savedPath, ...disallowed, legacyPath],
+      expiresInSeconds: 3600,
+    });
 
-    for (const path of disallowed) {
-      await expect(
-        signSongFileUrls(context.database, member, {
-          paths: [savedPath, path],
-          expiresInSeconds: 3600,
-        }),
-      ).rejects.toMatchObject({ code: "forbidden" });
-    }
+    expect(urls).toEqual({
+      [savedPath]: `https://storage.test/download/${savedPath}?expires=3600`,
+      [legacyPath]: `https://storage.test/download/${legacyPath}?expires=3600`,
+    });
+    expect(storageCalls.downloads.map((call) => call.path)).toEqual([savedPath, legacyPath]);
+  });
 
+  it("should return nothing and sign nothing when no path is allowed", async () => {
+    await expect(
+      signSongFileUrls(context.database, member, {
+        paths: [foreignSavedPath, "unknown/path.pdf"],
+        expiresInSeconds: 3600,
+      }),
+    ).resolves.toEqual({});
     expect(storageCalls.downloads).toEqual([]);
   });
 
@@ -163,10 +172,32 @@ describe("song-files", () => {
 
     await expect(
       signSongFileUrls(context.database, loner, { paths: [savedPath], expiresInSeconds: 60 }),
-    ).rejects.toMatchObject({ code: "forbidden" });
+    ).resolves.toEqual({});
     await expect(
       signSongFileUrls(context.database, loner, { paths: [], expiresInSeconds: 60 }),
     ).resolves.toEqual({});
+    expect(storageCalls.downloads).toEqual([]);
+  });
+
+  it("should reject malformed input instead of skipping it", async () => {
+    const tooMany = Array.from({ length: 501 }, (_unused, index) => `unknown/${index}.pdf`);
+
+    await expect(
+      signSongFileUrls(context.database, member, { paths: tooMany, expiresInSeconds: 60 }),
+    ).rejects.toMatchObject({ code: "invalid" });
+    await expect(
+      signSongFileUrls(context.database, member, {
+        paths: [savedPath, 7] as unknown as string[],
+        expiresInSeconds: 60,
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+    await expect(
+      signSongFileUrls(context.database, member, {
+        paths: "organizations" as unknown as string[],
+        expiresInSeconds: 60,
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+    expect(storageCalls.downloads).toEqual([]);
   });
 
   it("should cap the expiry at eight hours and reject a non-positive one", async () => {

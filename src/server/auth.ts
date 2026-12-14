@@ -57,6 +57,7 @@ function createAuth(database: Database) {
     advanced: authAdvanced,
     emailAndPassword: {
       enabled: true,
+      requireEmailVerification: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,
       password: { hash: hashPassword, verify: verifyAnyPassword },
       sendResetPassword: async ({ user, url }) => {
@@ -64,6 +65,18 @@ function createAuth(database: Database) {
           to: user.email,
           subject: "Reset your Sunday Setlist password",
           text: `Use this link to choose a new password:\n\n${url}\n\nIf you didn't ask for this, ignore this email.`,
+        });
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendEmail({
+          to: user.email,
+          subject: "Confirm your Sunday Setlist email",
+          text: `Use this link to confirm your email and sign in:\n\n${url}\n\nIf you didn't create an account, ignore this email.`,
         });
       },
     },
