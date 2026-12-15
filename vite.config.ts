@@ -9,6 +9,10 @@ export default defineConfig({
     // Start bundles better-auth into the server; left external, zod would load from the app's v3 instead of better-auth's own v4.
     noExternal: ["zod"],
   },
+  build: {
+    // Vite 8's default list drops Safari older than 16.4; this is the Vite 5 default the live site was built with, so older iPads keep working.
+    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
+  },
   // The react plugin must come after the Start plugin.
   plugins: [
     tanstackStart({ spa: { enabled: true } }),
