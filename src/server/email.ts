@@ -22,7 +22,7 @@ async function sendEmail(email: OutgoingEmail): Promise<void> {
   }
 
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM ?? "The Sunday Setlist <no-reply@thesundaysetlist.app>";
+  const from = process.env.EMAIL_FROM ?? "The Sunday Setlist <hello@sundaysetlist.bkchu.dev>";
 
   if (!apiKey) {
     if (process.env.NODE_ENV === "production") {

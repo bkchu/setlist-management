@@ -157,7 +157,7 @@ export default function Onboarding() {
                 when you click it.
               </p>
               <p className="text-label text-fg-dim font-mono">
-                thesundaysetlist.app/join?code=ABC123
+                setlist-manager.netlify.app/join?code=ABC123
               </p>
               <div>
                 <Button

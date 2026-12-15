@@ -25,7 +25,7 @@ interface RouterContext {
   queryClient: QueryClient;
 }
 
-const SITE_URL = "https://thesundaysetlist.app";
+const SITE_URL = "https://setlist-manager.netlify.app";
 const SITE_TITLE = "The Sunday Setlist — Worship Planning Made Simple";
 const SITE_DESCRIPTION =
   "Plan, organize, and share your worship setlists with ease. The Sunday Setlist helps worship leaders build seamless services—song by song, key by key.";
