@@ -32,3 +32,4 @@ dist-ssr
 
 # Local database and file storage for dev
 .data
+.neon
