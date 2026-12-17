@@ -22,7 +22,7 @@ import {
 } from "@dnd-kit/sortable";
 import { OneTouchSongItem as QuickAccessSongItem } from "@/components/settings/one-touch-song-item";
 import { SongSearchCombobox } from "@/components/songs/song-search-combobox";
-import { JoinCodeManager } from "@/components/organization/join-code-manager";
+import { TeamSection } from "@/components/organization/team-section";
 import { LogOutIcon, PlusIcon } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -275,16 +275,7 @@ export default function Settings() {
           ) : null}
         </section>
 
-        {/* Team */}
-        <section className="flex flex-col gap-4">
-          <div>
-            <h2 className="text-headline text-fg">Team</h2>
-            <p className="mt-1 text-body text-fg-muted">
-              Invite members to collaborate on setlists.
-            </p>
-          </div>
-          <JoinCodeManager />
-        </section>
+        <TeamSection />
 
         {/* The sidebar holds the account menu from md up. */}
         <section className="flex flex-col gap-4 md:hidden">
