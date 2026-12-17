@@ -64,7 +64,7 @@ export default function Onboarding() {
     <div className="min-h-dvh bg-surface-base flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-lg flex flex-col gap-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <SundaySetlistLogo className="h-8 w-8 text-fg" />
+          <SundaySetlistLogo size={40} />
           <div>
             <h1 className="text-headline text-fg">Welcome to The Sunday Setlist</h1>
             <p className="mt-1 text-body text-fg-muted">

@@ -174,7 +174,7 @@ export default function Login() {
         {/* Brand statement */}
         <div className="relative flex h-full flex-col justify-between gap-10 px-6 py-10 sm:px-10 lg:px-12 lg:py-14">
           <div className="flex items-center gap-2">
-            <SundaySetlistLogo className="h-5 w-5 text-fg" />
+            <SundaySetlistLogo size={28} className="shrink-0" />
             <span className="text-title text-fg">The Sunday Setlist</span>
           </div>
 

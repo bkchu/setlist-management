@@ -79,8 +79,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: "twitter:title", content: SITE_TITLE },
       { name: "twitter:description", content: SITE_DESCRIPTION },
       { name: "twitter:image", content: SOCIAL_IMAGE },
-      { name: "theme-color", content: "#0f172a" },
-      { name: "msapplication-TileColor", content: "#0f172a" },
+      { name: "theme-color", content: "#0C0806" },
+      { name: "msapplication-TileColor", content: "#0C0806" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

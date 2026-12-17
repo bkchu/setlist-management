@@ -51,7 +51,7 @@ export function Sidebar() {
     <aside className="flex h-screen w-60 flex-col border-r border-hairline bg-surface-sunken">
       {/* Brand */}
       <div className="flex items-center gap-2 h-14 px-4 border-b border-hairline">
-        <SundaySetlistLogo className="h-5 w-5 text-fg" />
+        <SundaySetlistLogo size={28} className="shrink-0" />
         <span className="text-title text-fg">The Sunday Setlist</span>
       </div>
 

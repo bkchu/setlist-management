@@ -319,6 +319,17 @@ The iPad is the primary device. The sizes above are the mouse layout; touch gets
 - **Inputs:** 16px text on touch. iPhone Safari zooms the page on focus below that.
 - **Check:** `harness/touch-audit.mjs` in the wiki lists any tappable control under 44px at iPad and iPhone sizes. It should report zero.
 
+### Brand mark ("Set in Lines", December 2026)
+
+An S drawn in parallel honey lines (`#E8AA4E`) on a superellipse tile. It replaced the lowercase-s chip.
+
+- **Tile color:** in the app and the browser tab favicons the tile is warm charcoal `#241E1A`. The logo pack's ink `#0C0806` is the same as `bg-base`, so on the app's pages the tile disappeared. Icons shown against a wallpaper or a lighter background keep the ink tile: `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` and `og-image.png`.
+
+- **Size picks the drawing.** The mark has four drawings. Below 24px it uses two heavy lines, 24 to 29px and 30 to 39px each get a four-line drawing tuned for that size, and 40px and up use the master. `SundaySetlistLogo` takes a `size` in pixels and picks the drawing; never scale one drawing with CSS.
+- **Where it sits:** 28px next to the product name (sidebar, login), 40px above a centered page title (onboarding, reset password).
+- **Files:** `public/favicon.svg` is the 32px drawing on the charcoal tile; `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png` (full-bleed, iOS rounds it), `icon-192.png` and `icon-512.png` (pre-shaped tile, for `site.webmanifest`), and `og-image.png` (1200x630 link preview).
+- Keep a quarter of the tile's width clear around it. Never stretch it on one axis.
+
 ## 6. Do's and Don'ts
 
 ### Do:
