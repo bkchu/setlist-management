@@ -1,5 +1,16 @@
 import { relations, sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import {
   account,
   accountRelations,
@@ -131,6 +142,47 @@ const joinCodes = pgTable(
   (table) => [index("join_codes_organization_id_idx").on(table.organizationId)],
 );
 
+const invites = pgTable(
+  "invites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"email" | "link">().notNull(),
+    email: text("email"),
+    name: text("name"),
+    tokenHash: text("token_hash").notNull().unique(),
+    // Kept only for a share link, so its owner can copy it again. An email invite's secret signs someone in and exists only in the email.
+    token: text("token"),
+    role: text("role").notNull().default("member"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    viaLinkId: uuid("via_link_id").references((): AnyPgColumn => invites.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: uuid("accepted_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    check(
+      "invites_kind_shape",
+      sql`(kind = 'email' AND email IS NOT NULL AND token IS NULL AND expires_at IS NOT NULL) OR (kind = 'link' AND email IS NULL AND token IS NOT NULL AND expires_at IS NULL)`,
+    ),
+    uniqueIndex("invites_one_link_per_organization")
+      .on(table.organizationId)
+      .where(sql`kind = 'link'`),
+    uniqueIndex("invites_one_pending_email")
+      .on(table.organizationId, table.email)
+      .where(sql`kind = 'email' AND accepted_at IS NULL`),
+    index("invites_via_link_id_idx").on(table.viaLinkId),
+  ],
+);
+
 const songsRelations = relations(songs, ({ one, many }) => ({
   organization: one(organization, {
     fields: [songs.organizationId],
@@ -174,6 +226,7 @@ export {
   accountRelations,
   invitation,
   invitationRelations,
+  invites,
   joinCodes,
   joinCodesRelations,
   member,

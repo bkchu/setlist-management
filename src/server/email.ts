@@ -2,6 +2,8 @@ type OutgoingEmail = {
   to: string;
   subject: string;
   text: string;
+  /** Sent alongside `text` for mail clients that render HTML; the dev log prints only `text`. */
+  html?: string;
 };
 
 type EmailSender = (email: OutgoingEmail) => Promise<void>;
@@ -40,7 +42,13 @@ async function sendEmail(email: OutgoingEmail): Promise<void> {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ from, to: email.to, subject: email.subject, text: email.text }),
+    body: JSON.stringify({
+      from,
+      to: email.to,
+      subject: email.subject,
+      text: email.text,
+      html: email.html,
+    }),
   });
 
   if (!response.ok) {
