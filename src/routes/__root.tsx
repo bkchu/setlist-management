@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import {
@@ -6,11 +6,8 @@ import {
   Outlet,
   Scripts,
   createRootRouteWithContext,
-  useLocation,
-  useNavigate,
 } from "@tanstack/react-router";
 import { MotionConfig } from "framer-motion";
-import { toast } from "sonner";
 import { LoadingScreen } from "@/components/layout/loading-screen";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -115,31 +112,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootComponent,
 });
 
-function ToastOnJoin() {
-  const searchStr = useLocation({ select: (location) => location.searchStr });
-  const toastNavigate = useNavigate();
-
-  useEffect(() => {
-    const params = new URLSearchParams(searchStr);
-    const joined = params.get("joined");
-
-    if (joined === "1") {
-      const org = localStorage.getItem("joinSuccessOrgName");
-
-      toast.success("Joined organization", {
-        description: org ? `You are now a member of ${org}.` : "You're ready to collaborate.",
-        action: {
-          label: "Invite members",
-          onClick: () => toastNavigate({ to: "/settings" }),
-        },
-      });
-      localStorage.removeItem("joinSuccessOrgName");
-    }
-  }, [searchStr, toastNavigate]);
-
-  return null;
-}
-
 function AuthGate() {
   const { isLoading } = useAuth();
 
@@ -178,7 +150,6 @@ function RootComponent() {
               <AuthProvider>
                 <SongProvider>
                   <SettingsProvider>
-                    <ToastOnJoin />
                     <AuthGate />
                     <Toaster position="bottom-right" richColors />
                   </SettingsProvider>

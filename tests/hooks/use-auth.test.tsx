@@ -29,6 +29,8 @@ const authMock = vi.hoisted(() => {
     signInEmail: vi.fn(),
     signUpEmail: vi.fn(),
     signInSocial: vi.fn(),
+    signInMagicLink: vi.fn(),
+    magicLinkVerify: vi.fn(),
     signOut: vi.fn(),
     requestPasswordReset: vi.fn(),
     resetPassword: vi.fn(),
@@ -52,7 +54,12 @@ vi.mock("@/lib/auth-client", async () => {
 
         return { ...snapshot, refetch: authMock.refetch };
       },
-      signIn: { email: authMock.signInEmail, social: authMock.signInSocial },
+      signIn: {
+        email: authMock.signInEmail,
+        social: authMock.signInSocial,
+        magicLink: authMock.signInMagicLink,
+      },
+      magicLink: { verify: authMock.magicLinkVerify },
       signUp: { email: authMock.signUpEmail },
       signOut: authMock.signOut,
       requestPasswordReset: authMock.requestPasswordReset,
@@ -231,22 +238,6 @@ describe("useAuth", () => {
     expect(listOrganizationsMock).not.toHaveBeenCalled();
   });
 
-  it("should point the emailed link at the pending invite and keep the invite code for after sign-in", async () => {
-    const { result } = setup({ signedIn: false });
-
-    localStorage.setItem("pendingJoinCode", "AB CD/12");
-    authMock.signUpEmail.mockResolvedValue({ data: { token: null, user: ALICE.user }, error: null });
-
-    await act(async () => {
-      await result.current.register("Alice", "alice@example.test", "password-1");
-    });
-
-    expect(authMock.signUpEmail.mock.calls[0][0]).toMatchObject({
-      callbackURL: "/join?code=AB%20CD%2F12",
-    });
-    expect(localStorage.getItem("pendingJoinCode")).toBe("AB CD/12");
-  });
-
   it("should reject a failed sign-up with the auth server's message", async () => {
     const { result } = setup({ signedIn: false });
     let thrown: unknown;
@@ -357,60 +348,119 @@ describe("useAuth", () => {
     expect(queryClient.getQueryData(["authProviders"])).toEqual({ google: true });
   });
 
-  it("should send a signed-in user with no organization to the pending invite and forget the code", async () => {
-    const location = stubLocation("/login");
+  it("should sign a visitor in and open the organization they just joined, not the one they joined first", async () => {
+    const { result } = setup({ signedIn: false });
 
-    localStorage.setItem("pendingJoinCode", "JOIN42");
-    listOrganizationsMock.mockResolvedValue([] as never);
+    authMock.store.serverSession = ALICE;
 
-    const { result } = setup({ signedIn: true });
+    await act(async () => {
+      await result.current.showOrganization({ userId: "user-1", organizationId: "org-2" });
+    });
 
-    await waitFor(() => expect(location.href).toBe("/join?code=JOIN42"));
-    expect(localStorage.getItem("pendingJoinCode")).toBeNull();
-    expect(result.current.user?.organizations).toEqual([]);
-  });
-
-  it("should use and forget the pending invite for a user who already belongs to an organization", async () => {
-    const location = stubLocation("/");
-
-    localStorage.setItem("pendingJoinCode", "JOIN42");
-
-    const { result } = setup({ signedIn: true });
-
-    await waitFor(() => expect(location.href).toBe("/join?code=JOIN42"));
-    expect(localStorage.getItem("pendingJoinCode")).toBeNull();
+    expect(result.current.user).toMatchObject({ id: "user-1", organizationId: "org-2" });
     expect(result.current.user?.organizations).toHaveLength(2);
   });
 
-  it("should leave the pending invite alone until someone is signed in and their organizations have loaded", async () => {
-    const location = stubLocation("/login");
+  it("should have the organizations loaded by the time a join resolves, so the next page never sees a user without one", async () => {
+    const { result, queryClient } = setup({ signedIn: false });
 
-    localStorage.setItem("pendingJoinCode", "JOIN42");
-    listOrganizationsMock.mockReturnValue(new Promise(() => {}) as never);
+    authMock.store.serverSession = ALICE;
 
-    const { result } = setup({ signedIn: false });
+    await act(async () => {
+      await result.current.showOrganization({ userId: "user-1", organizationId: "org-1" });
 
-    await changeSessionElsewhere(ALICE);
-    await waitFor(() => expect(listOrganizationsMock).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 150));
-
-    expect(result.current.user?.id).toBe("user-1");
-    expect(localStorage.getItem("pendingJoinCode")).toBe("JOIN42");
-    expect(location.href).toBe("http://localhost/login");
+      expect(queryClient.getQueryData(["orgs", "user-1"])).toEqual([GRACE, HOPE]);
+    });
   });
 
-  it("should forget the pending invite without reloading when the user is already on it", async () => {
-    const location = stubLocation("/join?code=JOIN42");
-
-    localStorage.setItem("pendingJoinCode", "JOIN42");
+  it("should refetch the organizations when a signed-in user joins another one", async () => {
+    listOrganizationsMock.mockResolvedValue([GRACE] as never);
 
     const { result } = setup({ signedIn: true });
 
-    await waitFor(() => expect(result.current.user?.organizations).toHaveLength(2));
-    await waitFor(() => expect(localStorage.getItem("pendingJoinCode")).toBeNull());
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await waitFor(() => expect(result.current.user?.organizations).toHaveLength(1));
+    listOrganizationsMock.mockResolvedValue([GRACE, HOPE] as never);
 
-    expect(location.href).toBe("http://localhost/join?code=JOIN42");
+    await act(async () => {
+      await result.current.showOrganization({ userId: "user-1", organizationId: "org-2" });
+    });
+
+    expect(result.current.user?.organizationId).toBe("org-2");
+  });
+
+  it("should sign in with an emailed link and report a spent link without touching the session", async () => {
+    const { result } = setup({ signedIn: false });
+    let outcomes: boolean[] = [];
+
+    // A spent link redirects to the app, so the client hands back that page's HTML as the body.
+    authMock.magicLinkVerify.mockResolvedValueOnce({ data: "<!doctype html>", error: null });
+
+    await act(async () => {
+      outcomes = [await result.current.signInWithLink("spent-token")];
+    });
+
+    expect(outcomes).toEqual([false]);
+    expect(authMock.refetch).not.toHaveBeenCalled();
+    expect(result.current.user).toBeNull();
+
+    authMock.magicLinkVerify.mockImplementationOnce(async () => {
+      authMock.store.serverSession = ALICE;
+
+      return { data: { token: "session", user: ALICE.user }, error: null };
+    });
+
+    await act(async () => {
+      outcomes = [await result.current.signInWithLink("fresh-token")];
+    });
+
+    expect(outcomes).toEqual([true]);
+    expect(authMock.magicLinkVerify).toHaveBeenLastCalledWith({
+      query: { token: "fresh-token" },
+      fetchOptions: { disableSignal: true },
+    });
+    expect(result.current.user?.id).toBe("user-1");
+  });
+
+  it("should ask for a sign-in link without showing the loading screen, and pass on a refusal", async () => {
+    const { result } = setup({ signedIn: false });
+
+    authMock.signInMagicLink.mockResolvedValueOnce({ data: { status: true }, error: null });
+
+    await act(async () => {
+      await result.current.sendSignInLink("alice@example.test");
+    });
+
+    expect(authMock.signInMagicLink).toHaveBeenCalledWith({
+      email: "alice@example.test",
+      fetchOptions: { disableSignal: true },
+    });
+    expect(result.current.isLoading).toBe(false);
+
+    authMock.signInMagicLink.mockResolvedValueOnce({
+      data: null,
+      error: { message: "Too many requests" },
+    });
+
+    await expect(result.current.sendSignInLink("alice@example.test")).rejects.toThrow(
+      "Too many requests",
+    );
+  });
+
+  it("should come back from a provider sign-in to the page that asked for it", async () => {
+    stubLocation("/join/abc");
+
+    const { result } = setup({ signedIn: false });
+
+    authMock.signInSocial.mockResolvedValue({ data: {}, error: null });
+
+    await act(async () => {
+      await result.current.signInWithProvider("google", "/join/abc?auto=1");
+    });
+
+    expect(authMock.signInSocial).toHaveBeenCalledWith({
+      provider: "google",
+      callbackURL: "http://localhost/join/abc?auto=1",
+    });
   });
 
   it("should switch the active organization and ignore one the user does not belong to", async () => {

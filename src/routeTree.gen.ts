@@ -18,6 +18,9 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSetlistsRouteImport } from './routes/_app/setlists'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSongsRouteImport } from './routes/_app/songs'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as JoinTokenRouteImport } from './routes/join_.$token'
+import { Route as LoginLinkRouteImport } from './routes/login_.link'
 import { Route as AppSetlistIdRouteImport } from './routes/_app/setlist.$id'
 import { Route as AppSongIdRouteImport } from './routes/_app/song.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -67,6 +70,21 @@ const AppSongsRoute = AppSongsRouteImport.update({
   path: '/songs',
   getParentRoute: () => AppRoute,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join_/$token',
+  path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginLinkRoute = LoginLinkRouteImport.update({
+  id: '/login_/link',
+  path: '/login/link',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppSetlistIdRoute = AppSetlistIdRouteImport.update({
   id: '/setlist/$id',
   path: '/setlist/$id',
@@ -97,6 +115,9 @@ export interface FileRoutesByFullPath {
   '/setlists': typeof AppSetlistsRoute
   '/settings': typeof AppSettingsRoute
   '/songs': typeof AppSongsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/login/link': typeof LoginLinkRoute
   '/setlist/$id': typeof AppSetlistIdRoute
   '/song/$id': typeof AppSongIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -110,6 +131,9 @@ export interface FileRoutesByTo {
   '/setlists': typeof AppSetlistsRoute
   '/settings': typeof AppSettingsRoute
   '/songs': typeof AppSongsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
+  '/login/link': typeof LoginLinkRoute
   '/': typeof AppIndexRoute
   '/setlist/$id': typeof AppSetlistIdRoute
   '/song/$id': typeof AppSongIdRoute
@@ -126,6 +150,9 @@ export interface FileRoutesById {
   '/_app/setlists': typeof AppSetlistsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/songs': typeof AppSongsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/join_/$token': typeof JoinTokenRoute
+  '/login_/link': typeof LoginLinkRoute
   '/_app/': typeof AppIndexRoute
   '/_app/setlist/$id': typeof AppSetlistIdRoute
   '/_app/song/$id': typeof AppSongIdRoute
@@ -143,6 +170,9 @@ export interface FileRouteTypes {
     | '/setlists'
     | '/settings'
     | '/songs'
+    | '/invite/$token'
+    | '/join/$token'
+    | '/login/link'
     | '/setlist/$id'
     | '/song/$id'
     | '/api/auth/$'
@@ -156,6 +186,9 @@ export interface FileRouteTypes {
     | '/setlists'
     | '/settings'
     | '/songs'
+    | '/invite/$token'
+    | '/join/$token'
+    | '/login/link'
     | '/'
     | '/setlist/$id'
     | '/song/$id'
@@ -171,6 +204,9 @@ export interface FileRouteTypes {
     | '/_app/setlists'
     | '/_app/settings'
     | '/_app/songs'
+    | '/invite/$token'
+    | '/join_/$token'
+    | '/login_/link'
     | '/_app/'
     | '/_app/setlist/$id'
     | '/_app/song/$id'
@@ -184,6 +220,9 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  InviteTokenRoute: typeof InviteTokenRoute
+  JoinTokenRoute: typeof JoinTokenRoute
+  LoginLinkRoute: typeof LoginLinkRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiFilesSplatRoute: typeof ApiFilesSplatRoute
 }
@@ -253,6 +292,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSongsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join_/$token': {
+      id: '/join_/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login_/link': {
+      id: '/login_/link'
+      path: '/login/link'
+      fullPath: '/login/link'
+      preLoaderRoute: typeof LoginLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/setlist/$id': {
       id: '/_app/setlist/$id'
       path: '/setlist/$id'
@@ -310,6 +370,9 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  InviteTokenRoute: InviteTokenRoute,
+  JoinTokenRoute: JoinTokenRoute,
+  LoginLinkRoute: LoginLinkRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiFilesSplatRoute: ApiFilesSplatRoute,
 }

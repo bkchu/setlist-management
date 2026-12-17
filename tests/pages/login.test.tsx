@@ -48,6 +48,7 @@ const authMock = vi.hoisted(() => {
       login: asAction((...args: unknown[]) => login(...args)),
       register: asAction((...args: unknown[]) => register(...args)),
       sendPasswordResetEmail: vi.fn(),
+      sendSignInLink: vi.fn(),
       signInWithProvider: vi.fn(),
     },
   };
@@ -213,6 +214,25 @@ describe("Login page", () => {
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("should email a sign-in link from the sign-in form and say the same thing for any address", async () => {
+    const user = userEvent.setup();
+
+    authMock.actions.sendSignInLink.mockResolvedValue(undefined);
+
+    await renderLogin();
+    await user.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in with a link" })).toBeVisible();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Email"), "alice@example.test");
+    await user.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+
+    expect(await screen.findByText("Check your email")).toBeVisible();
+    expect(screen.getByText(/If alice@example\.test has an account/)).toBeVisible();
+    expect(authMock.actions.sendSignInLink).toHaveBeenCalledWith("alice@example.test");
   });
 
   it("should ignore a notice name it does not know", async () => {

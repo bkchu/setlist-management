@@ -22,6 +22,9 @@ const APP_PATHS = [
   "/reset-password",
   "/onboarding",
   "/join",
+  "/join/$token",
+  "/invite/$token",
+  "/login/link",
 ] as const;
 
 // jsdom does not implement scrollTo, which the router calls after every navigation.

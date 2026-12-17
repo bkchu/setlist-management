@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { SignInLinkRequest } from "@/components/auth/sign-in-link-request";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,7 +13,7 @@ import { toast } from "sonner";
 import { ChromeIcon, GithubIcon } from "lucide-react";
 import { SundaySetlistLogo } from "@/components/SundaySetlistLogo";
 
-type Mode = "login" | "register" | "forgotPassword";
+type Mode = "login" | "register" | "forgotPassword" | "signInLink";
 type Notice = { title: string; description: string };
 
 // Every auth action swaps this page for the loading screen and mounts it again, so a notice lives in the URL, not in state.
@@ -54,6 +55,7 @@ export default function Login() {
     signInWithProvider,
     sendPasswordResetEmail,
     user,
+    orgsLoading,
   } = useAuth();
   const navigate = useNavigate();
   const { mode: qpMode, notice: noticeKey } = useSearch({ from: "/login" });
@@ -68,7 +70,11 @@ export default function Login() {
   const hasSocialSignIn = Boolean(providers?.google || providers?.github);
 
   useEffect(() => {
-    setMode(qpMode === "register" || qpMode === "forgotPassword" ? qpMode : "login");
+    setMode(
+      qpMode === "register" || qpMode === "forgotPassword" || qpMode === "signInLink"
+        ? qpMode
+        : "login",
+    );
   }, [qpMode]);
 
   const [formData, setFormData] = useState({
@@ -76,26 +82,17 @@ export default function Login() {
     email: "",
     password: "",
   });
-  const [hasPendingInvite, setHasPendingInvite] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && user) {
+    // Until the organizations have loaded, a user who has one looks like a user who has none.
+    if (!isLoading && user && !orgsLoading) {
       if (user.organizationId) {
         navigate({ to: "/", replace: true });
       } else {
         navigate({ to: "/onboarding", replace: true });
       }
     }
-  }, [user, isLoading, navigate]);
-
-  useEffect(() => {
-    try {
-      const pending = localStorage.getItem("pendingJoinCode");
-      setHasPendingInvite(Boolean(pending));
-    } catch {
-      setHasPendingInvite(false);
-    }
-  }, []);
+  }, [user, isLoading, orgsLoading, navigate]);
 
   const handleChange = (eventArgs: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = eventArgs.target;
@@ -135,17 +132,22 @@ export default function Login() {
   const isLoginMode = mode === "login";
   const isRegisterMode = mode === "register";
   const isForgotPasswordMode = mode === "forgotPassword";
+  const isSignInLinkMode = mode === "signInLink";
 
   const title = isLoginMode
     ? "Sign in"
     : isRegisterMode
     ? "Create account"
+    : isSignInLinkMode
+    ? "Sign in with a link"
     : "Reset password";
 
   const description = isLoginMode
     ? "Welcome back."
     : isRegisterMode
     ? "Start managing your worship setlists."
+    : isSignInLinkMode
+    ? "We'll email you a link that signs you in. No password needed."
     : "We'll send a link to your email.";
 
   return (
@@ -204,15 +206,6 @@ export default function Login() {
             <p className="mt-1 text-body text-fg-muted">{description}</p>
           </div>
 
-          {hasPendingInvite ? (
-            <Alert>
-              <AlertTitle>Finish joining your team</AlertTitle>
-              <AlertDescription>
-                Sign in or create an account to accept your invite.
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
           {notice ? (
             <Alert role="status">
               <AlertTitle>{notice.title}</AlertTitle>
@@ -220,152 +213,178 @@ export default function Login() {
             </Alert>
           ) : null}
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            {isRegisterMode ? (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  name="name"
-                  placeholder="John Doe"
-                  required={isRegisterMode}
-                  value={formData.name}
-                  onChange={handleChange}
-                />
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="you@example.com"
-                required
-                value={formData.email}
-                onChange={handleChange}
-              />
-            </div>
-
-            {isLoginMode || isRegisterMode ? (
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Password</Label>
-                  {isLoginMode ? (
-                    <button
-                      type="button"
-                      onClick={() => setMode("forgotPassword")}
-                      className="tap-target text-label text-fg-muted hover:text-fg transition-colors duration-fast ease-out-quart touch:text-body"
-                    >
-                      Forgot password?
-                    </button>
-                  ) : null}
-                </div>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required={isLoginMode || isRegisterMode}
-                  minLength={6}
-                  value={formData.password}
-                  onChange={handleChange}
-                />
-                {isRegisterMode ? (
-                  <p className="text-label text-fg-dim">
-                    At least 6 characters
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-
-            <Button type="submit" disabled={isLoading} className="w-full">
-              {isLoading
-                ? "Please wait"
-                : isLoginMode
-                ? "Sign in"
-                : isRegisterMode
-                ? "Create account"
-                : "Send reset link"}
-            </Button>
-
-            {!isForgotPasswordMode && hasSocialSignIn ? (
-              <>
-                <div className="flex items-center gap-3">
-                  <span className="flex-1 h-px bg-hairline" />
-                  <span className="text-label text-fg-dim uppercase tracking-wide">
-                    Or
-                  </span>
-                  <span className="flex-1 h-px bg-hairline" />
-                </div>
-
-                <div
-                  className={
-                    providers?.google && providers.github
-                      ? "grid grid-cols-2 gap-2"
-                      : "grid gap-2"
-                  }
-                >
-                  {providers?.google ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => signInWithProvider("google")}
-                      disabled={isLoading}
-                    >
-                      <ChromeIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      Google
-                    </Button>
-                  ) : null}
-                  {providers?.github ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => signInWithProvider("github")}
-                      disabled={isLoading}
-                    >
-                      <GithubIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                      GitHub
-                    </Button>
-                  ) : null}
-                </div>
-              </>
-            ) : null}
-
-            <div className="text-center text-label text-fg-muted">
-              {isLoginMode ? (
-                <>
-                  Don't have an account?{" "}
-                  <button
-                    type="button"
-                    onClick={() => setMode("register")}
-                    className="tap-target text-honey hover:underline"
-                  >
-                    Sign up
-                  </button>
-                </>
-              ) : isRegisterMode ? (
-                <>
-                  Already have an account?{" "}
-                  <button
-                    type="button"
-                    onClick={() => setMode("login")}
-                    className="tap-target text-honey hover:underline"
-                  >
-                    Sign in
-                  </button>
-                </>
-              ) : (
+          {isSignInLinkMode ? (
+            <div className="flex flex-col gap-4">
+              <SignInLinkRequest />
+              <div className="text-center text-label text-fg-muted">
                 <button
                   type="button"
                   onClick={() => setMode("login")}
-                  className="text-honey hover:underline"
+                  className="tap-target text-honey mouse:hover:underline"
                 >
                   Back to sign in
                 </button>
-              )}
+              </div>
             </div>
-          </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              {isRegisterMode ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="name">Name</Label>
+                  <Input
+                    id="name"
+                    name="name"
+                    placeholder="John Doe"
+                    required={isRegisterMode}
+                    value={formData.name}
+                    onChange={handleChange}
+                  />
+                </div>
+              ) : null}
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  required
+                  value={formData.email}
+                  onChange={handleChange}
+                />
+              </div>
+
+              {isLoginMode || isRegisterMode ? (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Password</Label>
+                    {isLoginMode ? (
+                      <button
+                        type="button"
+                        onClick={() => setMode("forgotPassword")}
+                        className="tap-target text-label text-fg-muted hover:text-fg transition-colors duration-fast ease-out-quart touch:text-body"
+                      >
+                        Forgot password?
+                      </button>
+                    ) : null}
+                  </div>
+                  <Input
+                    id="password"
+                    name="password"
+                    type="password"
+                    required={isLoginMode || isRegisterMode}
+                    minLength={6}
+                    value={formData.password}
+                    onChange={handleChange}
+                  />
+                  {isRegisterMode ? (
+                    <p className="text-label text-fg-dim">
+                      At least 6 characters
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <Button type="submit" disabled={isLoading} className="w-full">
+                {isLoading
+                  ? "Please wait"
+                  : isLoginMode
+                  ? "Sign in"
+                  : isRegisterMode
+                  ? "Create account"
+                  : "Send reset link"}
+              </Button>
+
+              {isLoginMode ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setMode("signInLink")}
+                >
+                  Email me a sign-in link
+                </Button>
+              ) : null}
+
+              {!isForgotPasswordMode && hasSocialSignIn ? (
+                <>
+                  <div className="flex items-center gap-3">
+                    <span className="flex-1 h-px bg-hairline" />
+                    <span className="text-label text-fg-dim uppercase tracking-wide">
+                      Or
+                    </span>
+                    <span className="flex-1 h-px bg-hairline" />
+                  </div>
+
+                  <div
+                    className={
+                      providers?.google && providers.github
+                        ? "grid grid-cols-2 gap-2"
+                        : "grid gap-2"
+                    }
+                  >
+                    {providers?.google ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => signInWithProvider("google")}
+                        disabled={isLoading}
+                      >
+                        <ChromeIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        Google
+                      </Button>
+                    ) : null}
+                    {providers?.github ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => signInWithProvider("github")}
+                        disabled={isLoading}
+                      >
+                        <GithubIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        GitHub
+                      </Button>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
+
+              <div className="text-center text-label text-fg-muted">
+                {isLoginMode ? (
+                  <>
+                    Don't have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setMode("register")}
+                      className="tap-target text-honey hover:underline"
+                    >
+                      Sign up
+                    </button>
+                  </>
+                ) : isRegisterMode ? (
+                  <>
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setMode("login")}
+                      className="tap-target text-honey hover:underline"
+                    >
+                      Sign in
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setMode("login")}
+                    className="text-honey hover:underline"
+                  >
+                    Back to sign in
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
         </div>
       </main>
     </div>

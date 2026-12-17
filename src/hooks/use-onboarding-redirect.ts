@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 
-const PUBLIC_PATHS = ["/login", "/reset-password", "/onboarding", "/join"];
+const PUBLIC_ROOTS = ["/login", "/reset-password", "/onboarding", "/join", "/invite"];
+
+/** Tells whether a path is one a signed-in user without an organization may stay on, such as `/invite/<token>`. */
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_ROOTS.some((root) => pathname === root || pathname.startsWith(`${root}/`));
+}
 
 /**
  * Sends a signed-in user with no organization to onboarding once per page load.
@@ -13,19 +18,21 @@ function useOnboardingRedirect() {
   const navigate = useNavigate();
   const { user, isLoading, orgsLoading } = useAuth();
 
-  // Make org resolution sticky for the session to avoid flicker on focus
-  const [orgsReady, setOrgsReady] = useState(false);
+  // Sticky per user so a refetch on focus cannot flicker, and reset when the user changes so one user's answer never stands in for the next.
+  const [readyUserId, setReadyUserId] = useState<string>();
+  const userId = user?.id;
+  const orgsReady = Boolean(userId) && readyUserId === userId;
 
   useEffect(() => {
-    if (!user) {
-      setOrgsReady(false);
+    if (!userId) {
+      setReadyUserId(undefined);
       return;
     }
 
     if (!orgsLoading) {
-      setOrgsReady(true);
+      setReadyUserId(userId);
     }
-  }, [user, user?.id, orgsLoading]);
+  }, [userId, orgsLoading]);
 
   const shouldShowOnboarding = useMemo(() => {
     const hasOrgId = Boolean(user?.organizationId);
@@ -45,7 +52,7 @@ function useOnboardingRedirect() {
       orgsReady &&
       shouldShowOnboarding &&
       !hasRedirectedRef.current &&
-      !PUBLIC_PATHS.includes(pathname)
+      !isPublicPath(pathname)
     ) {
       hasRedirectedRef.current = true;
       navigate({ to: "/onboarding", replace: true });
@@ -53,4 +60,4 @@ function useOnboardingRedirect() {
   }, [isLoading, user, orgsReady, shouldShowOnboarding, pathname, navigate]);
 }
 
-export { useOnboardingRedirect };
+export { isPublicPath, useOnboardingRedirect };

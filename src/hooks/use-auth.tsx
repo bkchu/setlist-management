@@ -23,7 +23,14 @@ interface AuthContextProps {
   logout: () => Promise<void>;
   /** Creates the account and emails a verification link; the user is not signed in until they open it. */
   register: (name: string, email: string, password: string) => Promise<void>;
-  signInWithProvider: (provider: "google" | "github") => Promise<void>;
+  /** Leaves for the provider's sign-in page and comes back to `returnPath`, the app's home by default. */
+  signInWithProvider: (provider: "google" | "github", returnPath?: string) => Promise<void>;
+  /** Emails a link that signs the address in; resolves the same way whether or not it has an account. */
+  sendSignInLink: (email: string) => Promise<void>;
+  /** Signs in with the token from an emailed sign-in link; resolves false when the link is spent or expired. */
+  signInWithLink: (token: string) => Promise<boolean>;
+  /** Makes an organization the user just joined the active one, signing in as `userId` first when the join started a new session. */
+  showOrganization: (joined: { userId: string; organizationId: string }) => Promise<void>;
   sendPasswordResetEmail: (email: string) => Promise<void>;
   updatePassword: (password: string, token: string) => Promise<void>;
   switchOrganization: (organizationId: string) => void;
@@ -36,7 +43,6 @@ interface AuthContextProps {
 
 type AuthClientResult = { error: { message?: string; code?: string } | null };
 
-const PENDING_JOIN_CODE_KEY = "pendingJoinCode";
 // Better Auth answers a sign-in with this code (and a 403) while the email is unverified.
 const EMAIL_NOT_VERIFIED_CODE = "EMAIL_NOT_VERIFIED";
 // The auth client refetches the session 10 ms after these calls, which would cancel the refetch awaited here.
@@ -55,17 +61,6 @@ async function settle(call: Promise<AuthClientResult>, fallbackMessage: string):
   if (error) {
     throw new Error(error.message || fallbackMessage);
   }
-}
-
-function toJoinPath(joinCode: string): string {
-  return `/join?code=${encodeURIComponent(joinCode)}`;
-}
-
-/** Returns where the emailed verification link should land: the pending invite when there is one, otherwise the app. */
-function getVerificationCallbackPath(): string {
-  const pendingJoinCode = localStorage.getItem(PENDING_JOIN_CODE_KEY);
-
-  return pendingJoinCode ? toJoinPath(pendingJoinCode) : "/";
 }
 
 function toMembership(organization: OrganizationSummary): OrganizationMembership {
@@ -108,7 +103,6 @@ function AuthProvider({ children }: { children: ReactNode }) {
     enabled: Boolean(userId),
   });
   const refetchOrganizations = organizationsQuery.refetch;
-  const hasLoadedOrganizations = organizationsQuery.data !== undefined;
 
   const user = useMemo<User | null>(() => {
     if (!userId || !userEmail) {
@@ -141,32 +135,6 @@ function AuthProvider({ children }: { children: ReactNode }) {
       }),
     [queryClient, refetchSession],
   );
-
-  useEffect(() => {
-    if (!userId || !hasLoadedOrganizations) {
-      return;
-    }
-
-    const pendingJoinCode = localStorage.getItem(PENDING_JOIN_CODE_KEY);
-
-    if (!pendingJoinCode) {
-      return;
-    }
-
-    localStorage.removeItem(PENDING_JOIN_CODE_KEY);
-
-    const joinPath = toJoinPath(pendingJoinCode);
-
-    // The emailed verification link already lands on the invite, so going there again would only reload the page.
-    if (`${window.location.pathname}${window.location.search}` === joinPath) {
-      return;
-    }
-
-    // The sign-in page sends a user without an organization to onboarding first; the delay lets the invite win.
-    setTimeout(() => {
-      window.location.href = joinPath;
-    }, 100);
-  }, [userId, hasLoadedOrganizations]);
 
   const runAction = useCallback(async <Result,>(action: () => Promise<Result>): Promise<Result> => {
     setPendingActions((count) => count + 1);
@@ -203,7 +171,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
             name,
             email,
             password,
-            callbackURL: getVerificationCallbackPath(),
+            callbackURL: "/",
             // Sign-up starts no session (the email has to be verified first), so there is nothing to refetch.
             fetchOptions: WITHOUT_SESSION_SIGNAL,
           }),
@@ -227,14 +195,66 @@ function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signInWithProvider = useCallback(
-    (provider: "google" | "github") =>
+    (provider: "google" | "github", returnPath = "") =>
       runAction(() =>
         settle(
-          authClient.signIn.social({ provider, callbackURL: window.location.origin }),
+          authClient.signIn.social({
+            provider,
+            callbackURL: `${window.location.origin}${returnPath}`,
+          }),
           `Failed to sign in with ${provider}`,
         ),
       ),
     [runAction],
+  );
+
+  /** Resolves once the session and that user's organizations are both loaded, so the page shown next has them on its first render. */
+  const loadSignedInUser = useCallback(
+    async (signedInUserId: string) => {
+      await refetchSession();
+      await queryClient.fetchQuery({
+        queryKey: organizationKeys.list(signedInUserId),
+        queryFn: () => listOrganizationsFn(),
+        staleTime: 0,
+      });
+    },
+    [refetchSession, queryClient],
+  );
+
+  const sendSignInLink = useCallback(
+    (email: string) =>
+      settle(
+        authClient.signIn.magicLink({ email, fetchOptions: WITHOUT_SESSION_SIGNAL }),
+        "Couldn't send the sign-in link",
+      ),
+    [],
+  );
+
+  const signInWithLink = useCallback(
+    async (token: string): Promise<boolean> => {
+      const { data } = await authClient.magicLink.verify({
+        query: { token },
+        fetchOptions: WITHOUT_SESSION_SIGNAL,
+      });
+
+      // A spent or expired link answers with a redirect to the app's own HTML, so only a body that carries a user is a sign-in.
+      if (!data || typeof data !== "object" || !("user" in data)) {
+        return false;
+      }
+
+      await loadSignedInUser(data.user.id);
+
+      return true;
+    },
+    [loadSignedInUser],
+  );
+
+  const showOrganization = useCallback(
+    async (joined: { userId: string; organizationId: string }) => {
+      setSelection(joined);
+      await loadSignedInUser(joined.userId);
+    },
+    [loadSignedInUser],
   );
 
   const sendPasswordResetEmail = useCallback(
@@ -306,6 +326,9 @@ function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       register,
       signInWithProvider,
+      sendSignInLink,
+      signInWithLink,
+      showOrganization,
       sendPasswordResetEmail,
       updatePassword,
       switchOrganization,
@@ -321,6 +344,9 @@ function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       register,
       signInWithProvider,
+      sendSignInLink,
+      signInWithLink,
+      showOrganization,
       sendPasswordResetEmail,
       updatePassword,
       switchOrganization,

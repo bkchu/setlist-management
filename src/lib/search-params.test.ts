@@ -8,22 +8,22 @@ function readParam(searchStr: string, paramName: string) {
 }
 
 describe('search params', () => {
-  it('should keep a join code that looks like a number as the exact string', () => {
-    expect(readParam('?code=12E45678', 'code')).toBe('12E45678');
-    expect(readParam('?code=007123', 'code')).toBe('007123');
-    expect(readParam('?code=123456', 'code')).toBe('123456');
+  it('should keep a token that looks like a number as the exact string', () => {
+    expect(readParam('?token=12E45678', 'token')).toBe('12E45678');
+    expect(readParam('?token=007123', 'token')).toBe('007123');
+    expect(readParam('?token=123456', 'token')).toBe('123456');
   });
 
   it('should read plain params the way URLSearchParams.get does', () => {
     expect(readParam('?mode=register', 'mode')).toBe('register');
-    expect(readParam('?joined=1', 'joined')).toBe('1');
-    expect(readParam('?code=first&code=second', 'code')).toBe('first');
-    expect(readParam('', 'code')).toBeUndefined();
+    expect(readParam('?auto=1', 'auto')).toBe('1');
+    expect(readParam('?token=first&token=second', 'token')).toBe('first');
+    expect(readParam('', 'token')).toBeUndefined();
   });
 
   it('should write string values without quoting them', () => {
-    expect(stringifySearch({ joined: '1' })).toBe('?joined=1');
-    expect(stringifySearch({ code: '123456' })).toBe('?code=123456');
-    expect(stringifySearch({ code: undefined })).toBe('');
+    expect(stringifySearch({ auto: '1' })).toBe('?auto=1');
+    expect(stringifySearch({ token: '123456' })).toBe('?token=123456');
+    expect(stringifySearch({ token: undefined })).toBe('');
   });
 });

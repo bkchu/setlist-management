@@ -1,6 +1,6 @@
 import { parseSearchWith, stringifySearchWith } from "@tanstack/react-router";
 
-// The router's default JSON parsing turns a join code such as "12E45678" into a number, so values stay raw strings.
+// The router's default JSON parsing turns a value such as "12E45678" into a number, which would corrupt a token, so values stay raw strings.
 const parseSearch = parseSearchWith((value) => value);
 const stringifySearch = stringifySearchWith(JSON.stringify);
 
