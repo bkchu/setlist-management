@@ -7,8 +7,16 @@ import { songKeys } from "./keys";
 type UseGetSongProps = { songId?: string };
 
 /** Loads one song with its chart files and key history. */
-function fetchSongById(id: string): Promise<Song> {
-  return getSongFn({ data: { songId: id } });
+async function fetchSongById(id: string): Promise<Song> {
+  const song = await getSongFn({ data: { songId: id } });
+
+  if (import.meta.env.DEV) {
+    const { applySongFixture } = await import("@/dev/break-ui/fixtures");
+
+    return applySongFixture(song);
+  }
+
+  return song;
 }
 
 /** Query for one song, idle until an id is known. */
