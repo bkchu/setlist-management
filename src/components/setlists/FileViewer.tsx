@@ -29,7 +29,6 @@ export function FileViewer({
     startIndex: initialSlide,
   });
   const [currentSlideIndex, setCurrentSlideIndex] = useState(initialSlide);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const dialogContentRef = useRef<HTMLDivElement>(null);
   const carouselContainerRef = useRef<HTMLDivElement>(null);
   const [containerDimensions, setContainerDimensions] = useState({
@@ -90,25 +89,34 @@ export function FileViewer({
 
   useEffect(() => {
     const onFullscreenChange = () => {
-      const isFs = !!document.fullscreenElement;
-      setIsFullscreen(isFs);
-      if (!isFs) onOpenChange(false);
+      if (!document.fullscreenElement) {
+        onOpenChange(false);
+      }
     };
+
     document.addEventListener("fullscreenchange", onFullscreenChange);
+
     return () =>
       document.removeEventListener("fullscreenchange", onFullscreenChange);
   }, [onOpenChange]);
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => {
-        dialogContentRef.current?.requestFullscreen().catch((err) => {
-          console.error(
-            `Error attempting to enable full-screen mode: ${err.message} (${err.name})`
-          );
-        });
-      }, 0);
+    if (!isOpen) {
+      return;
     }
+
+    const timer = setTimeout(() => {
+      const viewer = dialogContentRef.current;
+
+      // iPhone Safari, and iPad Safari before 16.4, have no element fullscreen. The viewer already fills the window, so there it just stays that way.
+      if (typeof viewer?.requestFullscreen !== "function") {
+        return;
+      }
+
+      viewer.requestFullscreen().catch(() => undefined);
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   useEffect(() => {
@@ -140,21 +148,12 @@ export function FileViewer({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent
         ref={dialogContentRef}
-        className={
-          isFullscreen
-            ? "fixed inset-0 z-50 bg-background m-0 w-screen h-dvh max-w-none rounded-none flex flex-col"
-            : "max-w-6xl w-[95vw] sm:w-full overflow-y-auto max-h-[90vh]"
-        }
-        style={isFullscreen ? { padding: 0, margin: 0 } : {}}
+        className="fixed inset-0 z-50 m-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col rounded-none bg-background p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
       >
         <div className="relative space-y-4 w-full h-full">
           <div
             ref={carouselContainerRef}
-            className={
-              isFullscreen
-                ? "carousel-container relative h-dvh"
-                : "carousel-container relative h-[calc(100vh-200px)]"
-            }
+            className="carousel-container relative h-full"
           >
             <div className="overflow-hidden h-full" ref={emblaRef}>
               <div className="flex h-full">
@@ -171,7 +170,7 @@ export function FileViewer({
                             alt={slide.name}
                             className="h-auto max-w-full rounded-lg object-contain"
                             style={{
-                              maxHeight: "calc(100vh - 106px)",
+                              maxHeight: "calc(100dvh - 106px)",
                               maxWidth: "100%",
                             }}
                           />
@@ -208,8 +207,7 @@ export function FileViewer({
               </div>
             </div>
 
-            {isFullscreen &&
-              currentSlide &&
+            {currentSlide &&
               (currentSlide.notes || currentSlide.sectionOrder?.length) && (
                 <NotesBar
                   notes={currentSlide.notes}
