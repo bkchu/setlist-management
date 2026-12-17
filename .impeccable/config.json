@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "helvetica",
+        "createdAt": "2026-12-17T19:55:29.357Z",
+        "reason": "Claude decided: src/server/email-templates.ts is HTML email, where mail clients do not load the Geist web font, so the stack names system fonts on purpose"
+      }
+    ]
+  }
+}
