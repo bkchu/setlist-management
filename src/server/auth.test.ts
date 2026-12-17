@@ -89,7 +89,7 @@ describe("auth", () => {
       name: "Newcomer",
       email: "newcomer@example.com",
       password: "password123",
-      callbackURL: "/join?code=ABC123",
+      callbackURL: "/settings",
     });
     const body = await response.json();
 
@@ -107,7 +107,7 @@ describe("auth", () => {
     const link = findVerificationLink(sentEmails[0]);
 
     expect(`${link.origin}${link.pathname}`).toBe(`${ORIGIN}/api/auth/verify-email`);
-    expect(link.searchParams.get("callbackURL")).toBe("/join?code=ABC123");
+    expect(link.searchParams.get("callbackURL")).toBe("/settings");
   });
 
   it("should refuse a sign-in before verification with a 403 EMAIL_NOT_VERIFIED and send a new link", async () => {
@@ -208,6 +208,51 @@ describe("auth", () => {
     expect((await response.json()).user.id).toBe(migrated.id);
     expect(response.headers.get("set-cookie")).toContain("session_token=");
     expect(sentEmails).toEqual([]);
+  });
+
+  it("should email a returning user a link to the sign-in page that signs them in once", async () => {
+    const returning = await createTestUser(context.auth, "returning@example.com");
+
+    sentEmails = [];
+
+    const requested = await postJson("/sign-in/magic-link", { email: "returning@example.com" });
+    const link = new URL(
+      sentEmails[0].text.split(/\s+/).find((word) => word.includes("/login/link?token=")) as string,
+    );
+    const verifyUrl = `${ORIGIN}/api/auth/magic-link/verify?token=${link.searchParams.get("token")}`;
+
+    expect(requested.status).toBe(200);
+    expect(sentEmails.map((email) => [email.to, email.subject])).toEqual([
+      ["returning@example.com", "Your Sunday Setlist sign-in link"],
+    ]);
+    expect(`${link.origin}${link.pathname}`).toBe(`${ORIGIN}/login/link`);
+    expect(sentEmails[0].text).toContain("expires in 15 minutes");
+    expect(await countSessions("returning@example.com")).toBe(0);
+
+    const verified = await context.auth.handler(new Request(verifyUrl));
+
+    expect(verified.status).toBe(200);
+    expect((await verified.json()).user.id).toBe(returning.id);
+    expect(verified.headers.get("set-cookie")).toContain("session_token=");
+
+    const reused = await context.auth.handler(new Request(verifyUrl));
+
+    expect(reused.status).toBe(302);
+    expect(reused.headers.get("location")).toContain("error=INVALID_TOKEN");
+    expect(reused.headers.get("set-cookie")).toBeNull();
+    expect(await countSessions("returning@example.com")).toBe(1);
+  });
+
+  it("should answer a sign-in link request for an unknown address the same way and send nothing", async () => {
+    await createTestUser(context.auth, "known@example.com");
+    sentEmails = [];
+
+    const known = await postJson("/sign-in/magic-link", { email: "known@example.com" });
+    const unknown = await postJson("/sign-in/magic-link", { email: "nobody@example.com" });
+
+    expect([unknown.status, await unknown.json()]).toEqual([known.status, await known.json()]);
+    expect(sentEmails.map((email) => email.to)).toEqual(["known@example.com"]);
+    expect(await countSessions("nobody@example.com")).toBe(0);
   });
 
   it("should reject a wrong password against a bcrypt hash", async () => {

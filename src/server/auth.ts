@@ -1,12 +1,16 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { magicLink } from "better-auth/plugins/magic-link";
 import bcrypt from "bcryptjs";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import type { Database } from "@/db/client";
 import * as schema from "@/db/schema";
 import { authAdvanced, createAuthPlugins } from "./auth-shape";
 import { sendEmail } from "./email";
+import { SIGN_IN_LINK_TTL_MINUTES, buildSignInLinkEmail } from "./email-templates";
+import { invitePlugin } from "./invite-plugin";
 
 // The previous auth provider's minimum. Raising it would lock out migrated users at their next password change.
 const MIN_PASSWORD_LENGTH = 6;
@@ -49,6 +53,36 @@ function createSocialProviders() {
   return providers;
 }
 
+/**
+ * Emails a link to the app's own sign-in page, which signs the person in when they press its button.
+ * The plugin's own URL would sign in on a plain GET, and mail scanners that open every link would spend it first.
+ */
+function createSignInLinkPlugin(database: Database) {
+  return magicLink({
+    storeToken: "hashed",
+    expiresIn: SIGN_IN_LINK_TTL_MINUTES * 60,
+    disableSignUp: true,
+    sendMagicLink: async ({ email, url, token }) => {
+      const [account] = await database
+        .select({ id: schema.user.id })
+        .from(schema.user)
+        .where(eq(sql`lower(${schema.user.email})`, email.toLowerCase()))
+        .limit(1);
+
+      // Sign-up is off for these links, so a link sent to an unknown address could never work.
+      if (!account) {
+        return;
+      }
+
+      const link = new URL("/login/link", url);
+
+      link.searchParams.set("token", token);
+
+      await sendEmail(buildSignInLinkEmail({ to: email, link: link.toString() }));
+    },
+  });
+}
+
 function createAuth(database: Database) {
   return betterAuth({
     baseURL: process.env.BETTER_AUTH_URL,
@@ -85,7 +119,7 @@ function createAuth(database: Database) {
       // Lets a Google or GitHub sign-in attach to the migrated user with the same email.
       accountLinking: { enabled: true, trustedProviders: ["google", "github"] },
     },
-    plugins: createAuthPlugins(),
+    plugins: createAuthPlugins(invitePlugin(database), createSignInLinkPlugin(database)),
   });
 }
 
