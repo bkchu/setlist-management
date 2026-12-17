@@ -1,18 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { toSearchString } from "@/lib/search-params";
 import { JoinLinkPage } from "@/pages/join-link";
 
-/** Hands the share link secret to the page, and whether the visitor is returning from a provider sign-in that should finish the join. */
+/** Hands the share link secret to the page. */
 function JoinLinkRoute() {
   const { token } = Route.useParams();
-  const { auto } = Route.useSearch();
 
-  return <JoinLinkPage token={token} autoJoin={auto === "1"} />;
+  return <JoinLinkPage token={token} />;
 }
 
 export const Route = createFileRoute("/join_/$token")({
-  validateSearch: (search: Record<string, unknown>): { auto?: string } => ({
-    auto: toSearchString(search.auto),
-  }),
   component: JoinLinkRoute,
 });

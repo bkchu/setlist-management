@@ -36,7 +36,9 @@ vi.mock("@/hooks/use-auth", () => ({
   }),
 }));
 
-vi.mock("@/lib/auth-client", () => ({ authClient: { $fetch: mocks.acceptFetch } }));
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { $fetch: mocks.acceptFetch },
+}));
 
 vi.mock("@/server/functions/invites", () => ({
   lookUpInviteFn: vi.fn(),
@@ -45,7 +47,10 @@ vi.mock("@/server/functions/invites", () => ({
 }));
 
 vi.mock("@/server/functions/auth-providers", () => ({
-  getAuthProvidersFn: vi.fn(async () => ({ google: mocks.google, github: false })),
+  getAuthProvidersFn: vi.fn(async () => ({
+    google: mocks.google,
+    github: false,
+  })),
 }));
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
@@ -70,7 +75,9 @@ const SHARE_LINK: InviteLookup = {
 };
 
 async function renderPage(page: ReactElement, initialPath: string) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
 
   await renderWithRouter(
     <QueryClientProvider client={queryClient}>
@@ -82,6 +89,7 @@ async function renderPage(page: ReactElement, initialPath: string) {
 }
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   vi.clearAllMocks();
   mocks.user = null;
   mocks.google = false;
@@ -101,14 +109,18 @@ describe("Invite page", () => {
 
     await renderPage(<InvitePage token="secret" />, "/invite/secret");
 
-    expect(await screen.findByRole("heading", { name: "Join NCTC Dallas" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Join NCTC Dallas" }),
+    ).toBeVisible();
     expect(screen.getByText("Brandon invited you")).toBeVisible();
     expect(screen.getByText(/p•••@gmail\.com/)).toBeVisible();
 
     await user.type(screen.getByLabelText("Your name"), "Priya Shah");
     await user.click(screen.getByRole("button", { name: "Join NCTC Dallas" }));
 
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/));
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/),
+    );
     expect(mocks.acceptFetch).toHaveBeenCalledWith("/invite/accept", {
       method: "POST",
       body: { token: "secret", name: "Priya Shah" },
@@ -124,7 +136,9 @@ describe("Invite page", () => {
 
     await renderPage(<InvitePage token="secret" />, "/invite/secret");
 
-    expect(await screen.findByRole("button", { name: "Join NCTC Dallas" })).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: "Join NCTC Dallas" }),
+    ).toBeVisible();
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     expect(mocks.acceptFetch).not.toHaveBeenCalled();
   });
@@ -136,13 +150,20 @@ describe("Invite page", () => {
     lookUpMock.mockResolvedValue({ status: "accepted" });
     mocks.acceptFetch.mockResolvedValue({
       data: null,
-      error: { code: "INVITE_ALREADY_ACCEPTED", message: "This invite has already been used" },
+      error: {
+        code: "INVITE_ALREADY_ACCEPTED",
+        message: "This invite has already been used",
+      },
     });
 
     await renderPage(<InvitePage token="secret" />, "/invite/secret");
-    await user.click(await screen.findByRole("button", { name: "Join NCTC Dallas" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Join NCTC Dallas" }),
+    );
 
-    expect(await screen.findByRole("heading", { name: "You've already joined" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "You've already joined" }),
+    ).toBeVisible();
     expect(mocks.showOrganization).not.toHaveBeenCalled();
   });
 
@@ -153,13 +174,19 @@ describe("Invite page", () => {
 
     await renderPage(<InvitePage token="secret" />, "/invite/secret");
 
-    expect(await screen.findByRole("heading", { name: "You've already joined" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "You've already joined" }),
+    ).toBeVisible();
 
     await user.type(screen.getByLabelText("Email"), "priya@gmail.com");
-    await user.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+    await user.click(
+      screen.getByRole("button", { name: "Email me a sign-in link" }),
+    );
 
     expect(await screen.findByText("Check your email")).toBeVisible();
-    expect(screen.getByText(/If priya@gmail\.com has an account/)).toBeVisible();
+    expect(
+      screen.getByText(/If priya@gmail\.com has an account/),
+    ).toBeVisible();
     expect(mocks.sendSignInLink).toHaveBeenCalledWith("priya@gmail.com");
   });
 
@@ -167,15 +194,22 @@ describe("Invite page", () => {
     [{ status: "expired" } as const, "This invite has expired"],
     [{ status: "not_found" } as const, "This invite isn't active"],
     [SHARE_LINK, "This invite isn't active"],
-  ])("should say to ask for a new invite when the lookup answers %o", async (lookup, heading) => {
-    lookUpMock.mockResolvedValue(lookup);
+  ])(
+    "should say to ask for a new invite when the lookup answers %o",
+    async (lookup, heading) => {
+      lookUpMock.mockResolvedValue(lookup);
 
-    await renderPage(<InvitePage token="secret" />, "/invite/secret");
+      await renderPage(<InvitePage token="secret" />, "/invite/secret");
 
-    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
-    expect(screen.getByText("Ask the person who invited you for a new invite.")).toBeVisible();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
+      expect(
+        await screen.findByRole("heading", { name: heading }),
+      ).toBeVisible();
+      expect(
+        screen.getByText("Ask the person who invited you for a new invite."),
+      ).toBeVisible();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    },
+  );
 });
 
 describe("Share link page", () => {
@@ -185,19 +219,31 @@ describe("Share link page", () => {
     lookUpMock.mockResolvedValue(SHARE_LINK);
     requestMock.mockResolvedValue(undefined);
 
-    await renderPage(<JoinLinkPage token="team-link" autoJoin={false} />, "/join/team-link");
+    await renderPage(<JoinLinkPage token="team-link" />, "/join/team-link");
 
-    expect(await screen.findByRole("heading", { name: "Join NCTC Dallas" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Continue with Google" })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Join NCTC Dallas" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Continue with Google" }),
+    ).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Your name"), "Marcus Lee");
     await user.type(screen.getByLabelText("Email"), "marcus@example.com");
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeVisible();
-    expect(screen.getByText(/We sent a link to marcus@example\.com/)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Check your email" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/We sent a link to marcus@example\.com/),
+    ).toBeVisible();
     expect(requestMock).toHaveBeenCalledWith({
-      data: { token: "team-link", name: "Marcus Lee", email: "marcus@example.com" },
+      data: {
+        token: "team-link",
+        name: "Marcus Lee",
+        email: "marcus@example.com",
+      },
     });
   });
 
@@ -207,13 +253,21 @@ describe("Share link page", () => {
     mocks.google = true;
     lookUpMock.mockResolvedValue(SHARE_LINK);
 
-    await renderPage(<JoinLinkPage token="team-link" autoJoin={false} />, "/join/team-link");
-    await user.click(await screen.findByRole("button", { name: "Continue with Google" }));
+    await renderPage(<JoinLinkPage token="team-link" />, "/join/team-link");
+    await user.click(
+      await screen.findByRole("button", { name: "Continue with Google" }),
+    );
 
-    expect(mocks.signInWithProvider).toHaveBeenCalledWith("google", "/join/team-link?auto=1");
+    expect(mocks.signInWithProvider).toHaveBeenCalledWith(
+      "google",
+      "/join/team-link",
+    );
+    expect(window.sessionStorage.getItem("join-after-sign-in")).toBe(
+      "team-link",
+    );
   });
 
-  it("should join a signed-in visitor with one tap and open the team", async () => {
+  it("should join a signed-in visitor only after a tap, whatever the link's query says, and open the team", async () => {
     const user = userEvent.setup();
 
     mocks.user = { id: "user-7", email: "dana@example.com" };
@@ -224,14 +278,21 @@ describe("Share link page", () => {
       alreadyMember: false,
     });
 
-    await renderPage(<JoinLinkPage token="team-link" autoJoin={false} />, "/join/team-link");
+    await renderPage(
+      <JoinLinkPage token="team-link" />,
+      "/join/team-link?auto=1",
+    );
 
-    expect(await screen.findByText("Signed in as dana@example.com")).toBeVisible();
+    expect(
+      await screen.findByText("Signed in as dana@example.com"),
+    ).toBeVisible();
     expect(joinMock).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Join NCTC Dallas" }));
 
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/));
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/),
+    );
     expect(joinMock).toHaveBeenCalledWith({ data: { token: "team-link" } });
     expect(mocks.showOrganization).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "user-7", organizationId: "org-1" }),
@@ -247,22 +308,31 @@ describe("Share link page", () => {
       alreadyMember: true,
     });
 
-    await renderPage(<JoinLinkPage token="team-link" autoJoin />, "/join/team-link?auto=1");
+    window.sessionStorage.setItem("join-after-sign-in", "team-link");
 
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/));
+    await renderPage(<JoinLinkPage token="team-link" />, "/join/team-link");
+
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/),
+    );
     expect(joinMock).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith("You're already on NCTC Dallas");
+    expect(window.sessionStorage.getItem("join-after-sign-in")).toBeNull();
   });
 
   it("should say the link is off for anything that is not a live share link", async () => {
     lookUpMock.mockResolvedValue({ status: "not_found" });
 
-    await renderPage(<JoinLinkPage token="old-link" autoJoin={false} />, "/join/old-link");
+    await renderPage(<JoinLinkPage token="old-link" />, "/join/old-link");
 
     expect(
-      await screen.findByRole("heading", { name: "This link is no longer active" }),
+      await screen.findByRole("heading", {
+        name: "This link is no longer active",
+      }),
     ).toBeVisible();
-    expect(screen.getByText("Ask your team leader for a new invite.")).toBeVisible();
+    expect(
+      screen.getByText("Ask your team leader for a new invite."),
+    ).toBeVisible();
   });
 });
 
@@ -272,13 +342,18 @@ describe("Sign-in link page", () => {
 
     mocks.signInWithLink.mockResolvedValue(true);
 
-    await renderPage(<SignInLinkPage token="fresh" />, "/login/link?token=fresh");
+    await renderPage(
+      <SignInLinkPage token="fresh" />,
+      "/login/link?token=fresh",
+    );
 
     expect(mocks.signInWithLink).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/));
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/\|null$/),
+    );
     expect(mocks.signInWithLink).toHaveBeenCalledWith("fresh");
   });
 
@@ -287,13 +362,20 @@ describe("Sign-in link page", () => {
 
     mocks.signInWithLink.mockResolvedValue(false);
 
-    await renderPage(<SignInLinkPage token="spent" />, "/login/link?token=spent");
+    await renderPage(
+      <SignInLinkPage token="spent" />,
+      "/login/link?token=spent",
+    );
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(
-      await screen.findByRole("heading", { name: "This sign-in link has expired" }),
+      await screen.findByRole("heading", {
+        name: "This sign-in link has expired",
+      }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Email me a sign-in link" }),
+    ).toBeVisible();
     expect(screen.getByTestId("location")).toHaveTextContent("/login/link");
   });
 });

@@ -12,7 +12,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { useEnterOrganization, useInviteLookup } from "@/hooks/use-invite";
 import { getErrorMessage } from "@/lib/error-message";
 import { getAuthProvidersFn } from "@/server/functions/auth-providers";
-import { joinWithLinkFn, requestInviteFromLinkFn } from "@/server/functions/invites";
+import {
+  joinWithLinkFn,
+  requestInviteFromLinkFn,
+} from "@/server/functions/invites";
 import type { InviteLookup } from "@/server/services/invites";
 import type { User } from "@/types";
 
@@ -23,19 +26,33 @@ type RequestState =
   | { step: "sent"; email: string }
   | { step: "failed"; message: string };
 
-/** Joins the signed-in visitor with one tap, or with none when `autoJoin` says they just came back from signing in with Google. */
+const JOIN_AFTER_SIGN_IN_KEY = "join-after-sign-in";
+
+/**
+ * Reports once whether this browser just left for Google from this link's own button.
+ * A flag in the URL would let anyone's link join a signed-in visitor without a tap, so the flag lives in this tab's session storage.
+ */
+function takeJoinAfterSignIn(token: string): boolean {
+  const isReturning =
+    window.sessionStorage.getItem(JOIN_AFTER_SIGN_IN_KEY) === token;
+
+  window.sessionStorage.removeItem(JOIN_AFTER_SIGN_IN_KEY);
+
+  return isReturning;
+}
+
+/** Joins the signed-in visitor with one tap, or with none when they just came back from signing in with Google. */
 function JoinAsSignedInUser({
   token,
   link,
   user,
-  autoJoin,
 }: {
   token: string;
   link: ShareLinkLookup;
   user: User;
-  autoJoin: boolean;
 }) {
   const enterOrganization = useEnterOrganization();
+  const [autoJoin] = useState(() => takeJoinAfterSignIn(token));
   const [isJoining, setIsJoining] = useState(autoJoin);
   const hasAutoJoinedRef = useRef(false);
 
@@ -76,14 +93,22 @@ function JoinAsSignedInUser({
         <Button onClick={join} disabled={isJoining} className="w-full">
           {isJoining ? "Joining" : `Join ${link.organizationName}`}
         </Button>
-        <p className="text-center text-label text-fg-dim">Signed in as {user.email}</p>
+        <p className="text-center text-label text-fg-dim">
+          Signed in as {user.email}
+        </p>
       </div>
     </CenteredPage>
   );
 }
 
 /** Takes a signed-out visitor's name and email and sends them the invite email, or hands them to Google when it is set up. */
-function RequestInviteForm({ token, link }: { token: string; link: ShareLinkLookup }) {
+function RequestInviteForm({
+  token,
+  link,
+}: {
+  token: string;
+  link: ShareLinkLookup;
+}) {
   const { signInWithProvider } = useAuth();
   const { data: providers } = useQuery({
     queryKey: ["authProviders"],
@@ -102,7 +127,10 @@ function RequestInviteForm({ token, link }: { token: string; link: ShareLinkLook
       await requestInviteFromLinkFn({ data: { token, name, email } });
       setRequest({ step: "sent", email: email.trim() });
     } catch (error) {
-      setRequest({ step: "failed", message: getErrorMessage(error, "Couldn't send the email") });
+      setRequest({
+        step: "failed",
+        message: getErrorMessage(error, "Couldn't send the email"),
+      });
     }
   };
 
@@ -149,21 +177,30 @@ function RequestInviteForm({ token, link }: { token: string; link: ShareLinkLook
             {request.message}
           </p>
         ) : null}
-        <Button type="submit" disabled={request.step === "sending"} className="w-full">
+        <Button
+          type="submit"
+          disabled={request.step === "sending"}
+          className="w-full"
+        >
           {request.step === "sending" ? "Sending" : "Continue"}
         </Button>
         {providers?.google ? (
           <>
             <div className="flex items-center gap-3">
               <span className="h-px flex-1 bg-hairline" />
-              <span className="text-label uppercase tracking-wide text-fg-dim">Or</span>
+              <span className="text-label uppercase tracking-wide text-fg-dim">
+                Or
+              </span>
               <span className="h-px flex-1 bg-hairline" />
             </div>
             <Button
               type="button"
               variant="outline"
               className="w-full"
-              onClick={() => signInWithProvider("google", `/join/${token}?auto=1`)}
+              onClick={() => {
+                window.sessionStorage.setItem(JOIN_AFTER_SIGN_IN_KEY, token);
+                signInWithProvider("google", `/join/${token}`);
+              }}
             >
               <ChromeIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
               Continue with Google
@@ -179,7 +216,7 @@ function RequestInviteForm({ token, link }: { token: string; link: ShareLinkLook
 }
 
 /** The page a team's share link opens: one tap for someone signed in, name and email for someone who is not. */
-function JoinLinkPage({ token, autoJoin }: { token: string; autoJoin: boolean }) {
+function JoinLinkPage({ token }: { token: string }) {
   const { user } = useAuth();
   const lookup = useInviteLookup(token);
 
@@ -206,7 +243,7 @@ function JoinLinkPage({ token, autoJoin }: { token: string; autoJoin: boolean })
   }
 
   if (user) {
-    return <JoinAsSignedInUser token={token} link={lookup.data} user={user} autoJoin={autoJoin} />;
+    return <JoinAsSignedInUser token={token} link={lookup.data} user={user} />;
   }
 
   return <RequestInviteForm token={token} link={lookup.data} />;

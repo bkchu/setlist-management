@@ -4,7 +4,12 @@ import type { Database, Transaction } from "@/db/client";
 import { invites, member, organization, user } from "@/db/schema";
 import { sendEmail } from "@/server/email";
 import { INVITE_TTL_DAYS, buildInviteEmail } from "@/server/email-templates";
-import { isUuid, requireActor, requireMembership, requireRowMembership } from "./access";
+import {
+  isUuid,
+  requireActor,
+  requireMembership,
+  requireRowMembership,
+} from "./access";
 import type { Actor, OrganizationRole } from "./access";
 import { ServiceError } from "./errors";
 
@@ -31,7 +36,12 @@ type LinkInvite = {
 type Invite = EmailInvite | LinkInvite;
 
 type ResolvedInvite =
-  | { status: "ready"; invite: Invite; organizationName: string; inviterName: string }
+  | {
+      status: "ready";
+      invite: Invite;
+      organizationName: string;
+      inviterName: string;
+    }
   | { status: "accepted" }
   | { status: "expired" }
   | { status: "not_found" };
@@ -46,7 +56,12 @@ type InviteLookup =
       maskedEmail: string;
       needsName: boolean;
     }
-  | { status: "ready"; kind: "link"; organizationName: string; inviterName: string }
+  | {
+      status: "ready";
+      kind: "link";
+      organizationName: string;
+      inviterName: string;
+    }
   | { status: "accepted" }
   | { status: "expired" }
   | { status: "not_found" };
@@ -56,7 +71,11 @@ type InviteByEmailResult = {
   outcome: "sent" | "already_member" | "invalid" | "failed";
 };
 
-type LinkJoin = { organizationId: string; organizationName: string; alreadyMember: boolean };
+type LinkJoin = {
+  organizationId: string;
+  organizationName: string;
+  alreadyMember: boolean;
+};
 
 type InviteRow = typeof invites.$inferSelect;
 
@@ -68,6 +87,7 @@ const INVITE_TTL_MILLISECONDS = INVITE_TTL_DAYS * 24 * MILLISECONDS_PER_HOUR;
 const MAX_EMAILS_PER_REQUEST = 50;
 const MAX_NAME_LENGTH = 100;
 const LINK_REQUESTS_PER_HOUR = 20;
+const ORGANIZATION_INVITES_PER_HOUR = 100;
 const LINK_RESEND_COOLDOWN_MILLISECONDS = 5 * MILLISECONDS_PER_MINUTE;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The same predicates as the partial unique indexes, which is what lets ON CONFLICT pick them.
@@ -152,13 +172,20 @@ function getInviteLink(appUrl: string, token: string): string {
 }
 
 /** Finds the invite a secret belongs to and says whether it can still be used; reading it changes nothing. */
-async function resolveInvite(database: Database, token: unknown): Promise<ResolvedInvite> {
+async function resolveInvite(
+  database: Database,
+  token: unknown,
+): Promise<ResolvedInvite> {
   if (typeof token !== "string" || !token) {
     return { status: "not_found" };
   }
 
   const [found] = await database
-    .select({ row: invites, organizationName: organization.name, inviterName: user.name })
+    .select({
+      row: invites,
+      organizationName: organization.name,
+      inviterName: user.name,
+    })
     .from(invites)
     .innerJoin(organization, eq(invites.organizationId, organization.id))
     .innerJoin(user, eq(invites.createdBy, user.id))
@@ -196,19 +223,31 @@ async function resolveShareLink(database: Database, token: unknown) {
 }
 
 /** Loads the two names an invite email is written with: the inviting member's and the organization's. */
-async function loadSender(database: Database, actor: Actor, organizationId: string) {
+async function loadSender(
+  database: Database,
+  actor: Actor,
+  organizationId: string,
+) {
   const [sender] = await database
     .select({ inviterName: user.name, organizationName: organization.name })
     .from(member)
     .innerJoin(user, eq(member.userId, user.id))
     .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, actor.userId)));
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        eq(member.userId, actor.userId),
+      ),
+    );
 
   return sender;
 }
 
 /** Lists the lower-cased addresses of everyone already in the organization. */
-async function listMemberEmails(database: Database, organizationId: string): Promise<Set<string>> {
+async function listMemberEmails(
+  database: Database,
+  organizationId: string,
+): Promise<Set<string>> {
   const rows = await database
     .select({ email: user.email })
     .from(member)
@@ -220,7 +259,7 @@ async function listMemberEmails(database: Database, organizationId: string): Pro
 
 /** Creates the pending invite for an address, or gives the existing one a new secret and expiry; returns the secret, which is stored nowhere. */
 async function createOrRefreshEmailInvite(
-  database: Database,
+  database: Database | Transaction,
   invite: {
     organizationId: string;
     email: string;
@@ -257,6 +296,31 @@ async function createOrRefreshEmailInvite(
   return token;
 }
 
+/** Refuses when an organization would send more than its hourly allowance of invite emails, so an owner account cannot be used to mail in bulk. */
+async function requireSendBudget(
+  database: Database,
+  organizationId: string,
+  wanted: number,
+): Promise<void> {
+  const [recent] = await database
+    .select({ total: count() })
+    .from(invites)
+    .where(
+      and(
+        eq(invites.organizationId, organizationId),
+        eq(invites.kind, "email"),
+        gt(invites.sentAt, new Date(Date.now() - MILLISECONDS_PER_HOUR)),
+      ),
+    );
+
+  if (recent.total + wanted > ORGANIZATION_INVITES_PER_HOUR) {
+    throw new ServiceError(
+      "conflict",
+      `A team can send ${ORGANIZATION_INVITES_PER_HOUR} invites an hour. Try again later.`,
+    );
+  }
+}
+
 /** Adds the user to the organization unless they already belong; safe to run twice at once for the same pair. */
 async function ensureMember(
   transaction: Transaction,
@@ -282,7 +346,9 @@ async function ensureMember(
     return { alreadyMember: true };
   }
 
-  await transaction.insert(member).values({ ...membership, createdAt: new Date() });
+  await transaction
+    .insert(member)
+    .values({ ...membership, createdAt: new Date() });
 
   return { alreadyMember: false };
 }
@@ -308,7 +374,10 @@ async function claimEmailInvite(
           gt(invites.expiresAt, now),
         ),
       )
-      .returning({ organizationId: invites.organizationId, role: invites.role });
+      .returning({
+        organizationId: invites.organizationId,
+        role: invites.role,
+      });
 
     if (!claimed) {
       return undefined;
@@ -339,10 +408,16 @@ async function inviteByEmail(
   }
 
   if (emails.length > MAX_EMAILS_PER_REQUEST) {
-    throw new ServiceError("invalid", `Invite up to ${MAX_EMAILS_PER_REQUEST} people at a time`);
+    throw new ServiceError(
+      "invalid",
+      `Invite up to ${MAX_EMAILS_PER_REQUEST} people at a time`,
+    );
   }
 
   const sender = await loadSender(database, actor, input.organizationId);
+
+  await requireSendBudget(database, input.organizationId, emails.length);
+
   const memberEmails = await listMemberEmails(database, input.organizationId);
   const results: InviteByEmailResult[] = [];
 
@@ -359,7 +434,11 @@ async function inviteByEmail(
         createdBy: actor.userId,
       });
       const outcome = await sendEmail(
-        buildInviteEmail({ ...sender, to: email, link: getInviteLink(appUrl, token) }),
+        buildInviteEmail({
+          ...sender,
+          to: email,
+          link: getInviteLink(appUrl, token),
+        }),
       ).then(
         () => "sent" as const,
         (error: unknown) => {
@@ -377,12 +456,22 @@ async function inviteByEmail(
 }
 
 /** Loads a pending email invite for an owner of its organization; a missing invite and a non-member both get `not_found`. */
-async function requirePendingInvite(database: Database, actor: Actor, inviteId: string) {
+async function requirePendingInvite(
+  database: Database,
+  actor: Actor,
+  inviteId: string,
+) {
   const [row] = isUuid(inviteId)
     ? await database
         .select()
         .from(invites)
-        .where(and(eq(invites.id, inviteId), eq(invites.kind, "email"), isNull(invites.acceptedAt)))
+        .where(
+          and(
+            eq(invites.id, inviteId),
+            eq(invites.kind, "email"),
+            isNull(invites.acceptedAt),
+          ),
+        )
     : [];
 
   await requireRowMembership(
@@ -405,6 +494,9 @@ async function resendInvite(
 ): Promise<void> {
   const invite = await requirePendingInvite(database, actor, input.inviteId);
   const sender = await loadSender(database, actor, invite.organizationId);
+
+  await requireSendBudget(database, invite.organizationId, 1);
+
   const token = await createOrRefreshEmailInvite(database, {
     organizationId: invite.organizationId,
     email: invite.email,
@@ -412,7 +504,11 @@ async function resendInvite(
   });
 
   await sendEmail(
-    buildInviteEmail({ ...sender, to: invite.email, link: getInviteLink(appUrl, token) }),
+    buildInviteEmail({
+      ...sender,
+      to: invite.email,
+      link: getInviteLink(appUrl, token),
+    }),
   );
 }
 
@@ -424,7 +520,9 @@ async function cancelInvite(
 ): Promise<void> {
   const invite = await requirePendingInvite(database, actor, input.inviteId);
 
-  await database.delete(invites).where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt)));
+  await database
+    .delete(invites)
+    .where(and(eq(invites.id, invite.id), isNull(invites.acceptedAt)));
 }
 
 /** Returns the organization's share link, or null when it is turned off; only the organization's owner may. */
@@ -438,7 +536,12 @@ async function getShareLink(
   const [row] = await database
     .select()
     .from(invites)
-    .where(and(eq(invites.organizationId, input.organizationId), eq(invites.kind, "link")));
+    .where(
+      and(
+        eq(invites.organizationId, input.organizationId),
+        eq(invites.kind, "link"),
+      ),
+    );
 
   return row ? toLinkInvite(row) : null;
 }
@@ -462,7 +565,11 @@ async function createOrResetShareLink(
   const [row] = await database
     .insert(invites)
     .values({ ...fresh, organizationId: input.organizationId, kind: "link" })
-    .onConflictDoUpdate({ target: invites.organizationId, targetWhere: IS_LINK, set: fresh })
+    .onConflictDoUpdate({
+      target: invites.organizationId,
+      targetWhere: IS_LINK,
+      set: fresh,
+    })
     .returning();
 
   return toLinkInvite(row);
@@ -478,11 +585,19 @@ async function disableShareLink(
 
   await database
     .delete(invites)
-    .where(and(eq(invites.organizationId, input.organizationId), eq(invites.kind, "link")));
+    .where(
+      and(
+        eq(invites.organizationId, input.organizationId),
+        eq(invites.kind, "link"),
+      ),
+    );
 }
 
 /** Describes an invite to whoever holds its secret, with the invited address masked; needs no sign-in and spends nothing. */
-async function lookUpInvite(database: Database, input: { token: string }): Promise<InviteLookup> {
+async function lookUpInvite(
+  database: Database,
+  input: { token: string },
+): Promise<InviteLookup> {
   const resolved = await resolveInvite(database, input.token);
 
   if (resolved.status !== "ready") {
@@ -536,49 +651,60 @@ async function requestInviteFromLink(
     throw new ServiceError("invalid", "Enter your name");
   }
 
-  const now = Date.now();
-  const [recent] = await database
-    .select({ total: count() })
-    .from(invites)
-    .where(
-      and(
-        eq(invites.viaLinkId, link.id),
-        gt(invites.sentAt, new Date(now - MILLISECONDS_PER_HOUR)),
-      ),
+  // The lock makes the two limits and the write one step, so parallel requests cannot all pass the checks.
+  const token = await database.transaction(async (transaction) => {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`invite-link:${link.id}`}))`,
     );
 
-  if (recent.total >= LINK_REQUESTS_PER_HOUR) {
-    throw new ServiceError(
-      "conflict",
-      "This link has sent too many invites in the past hour. Try again later.",
-    );
-  }
+    const now = Date.now();
+    const [recent] = await transaction
+      .select({ total: count() })
+      .from(invites)
+      .where(
+        and(
+          eq(invites.viaLinkId, link.id),
+          gt(invites.sentAt, new Date(now - MILLISECONDS_PER_HOUR)),
+        ),
+      );
 
-  const [justSent] = await database
-    .select({ id: invites.id })
-    .from(invites)
-    .where(
-      and(
-        eq(invites.organizationId, link.organizationId),
-        eq(invites.email, email),
-        isNull(invites.acceptedAt),
-        gt(invites.sentAt, new Date(now - LINK_RESEND_COOLDOWN_MILLISECONDS)),
-      ),
-    )
-    .limit(1);
+    if (recent.total >= LINK_REQUESTS_PER_HOUR) {
+      throw new ServiceError(
+        "conflict",
+        "This link has sent too many invites in the past hour. Try again later.",
+      );
+    }
 
-  // Without this, one address would count once toward the hourly limit however many emails it was sent.
-  if (justSent) {
+    const [justSent] = await transaction
+      .select({ id: invites.id })
+      .from(invites)
+      .where(
+        and(
+          eq(invites.organizationId, link.organizationId),
+          eq(invites.email, email),
+          isNull(invites.acceptedAt),
+          gt(invites.sentAt, new Date(now - LINK_RESEND_COOLDOWN_MILLISECONDS)),
+        ),
+      )
+      .limit(1);
+
+    // Without this, one address would count once toward the hourly limit however many emails it was sent.
+    if (justSent) {
+      return undefined;
+    }
+
+    return createOrRefreshEmailInvite(transaction, {
+      organizationId: link.organizationId,
+      email,
+      name,
+      createdBy: link.createdBy,
+      viaLinkId: link.id,
+    });
+  });
+
+  if (!token) {
     return;
   }
-
-  const token = await createOrRefreshEmailInvite(database, {
-    organizationId: link.organizationId,
-    email,
-    name,
-    createdBy: link.createdBy,
-    viaLinkId: link.id,
-  });
 
   await sendEmail(
     buildInviteEmail({
@@ -598,7 +724,10 @@ async function joinWithLink(
 ): Promise<LinkJoin> {
   requireActor(actor);
 
-  const { invite: link, organizationName } = await resolveShareLink(database, input.token);
+  const { invite: link, organizationName } = await resolveShareLink(
+    database,
+    input.token,
+  );
   const { alreadyMember } = await database.transaction((transaction) =>
     ensureMember(transaction, {
       organizationId: link.organizationId,
@@ -607,7 +736,11 @@ async function joinWithLink(
     }),
   );
 
-  return { organizationId: link.organizationId, organizationName, alreadyMember };
+  return {
+    organizationId: link.organizationId,
+    organizationName,
+    alreadyMember,
+  };
 }
 
 export {
@@ -624,4 +757,10 @@ export {
   resolveInvite,
   toEmailInvite,
 };
-export type { EmailInvite, InviteByEmailResult, InviteLookup, LinkInvite, LinkJoin };
+export type {
+  EmailInvite,
+  InviteByEmailResult,
+  InviteLookup,
+  LinkInvite,
+  LinkJoin,
+};
