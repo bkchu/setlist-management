@@ -9,6 +9,8 @@ import { useCreateSong } from "@/api/songs/post";
 import { useUpdateSong } from "@/api/songs/put";
 import { useDeleteSong } from "@/api/songs/delete";
 import { AppLayout } from "@/components/layout/app-layout";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 
 export default function Songs() {
@@ -79,7 +81,18 @@ export default function Songs() {
   };
 
   return (
-    <AppLayout title="Songs">
+    <AppLayout
+      title="Songs"
+      headerChildren={
+        <Button
+          aria-label="New song"
+          onClick={() => navigate({ to: ".", state: { openNew: true } })}
+        >
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <span className="hidden sm:inline">New song</span>
+        </Button>
+      }
+    >
       <SongList
         songs={songs}
         isLoading={isLoading || isPending}

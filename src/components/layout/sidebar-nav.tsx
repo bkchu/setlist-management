@@ -11,15 +11,23 @@ interface SidebarNavProps {
     title: string;
     icon: typeof LucideIcon;
   }>;
+  onNavigate?: () => void;
   className?: string;
 }
 
-/**
- * Sidebar nav per DESIGN.md sidebar-item spec:
- *   default text=fg-muted, hover bg=surface-elevated text=fg,
- *   active bg=surface-elevated text=fg + 1px accent left edge.
- */
-export function SidebarNav({ items, className }: SidebarNavProps) {
+const SIDEBAR_ROW =
+  "group relative flex h-11 w-full items-center rounded-md text-title transition-colors duration-fast ease-out-quart focus-visible:outline-none lg:h-8 lg:touch:h-11";
+const SIDEBAR_ICON_CELL =
+  "relative flex h-full w-14 shrink-0 items-center justify-center lg:w-9 lg:touch:w-11";
+const SIDEBAR_ICON =
+  "h-5 w-5 shrink-0 lg:h-3.5 lg:w-3.5 lg:touch:h-5 lg:touch:w-5";
+const SIDEBAR_FILL =
+  "sidebar-fill absolute inset-y-0 left-0 rounded-md border border-transparent group-focus-visible:ring-1 group-focus-visible:ring-honey";
+const SIDEBAR_FILL_ON_PRESS =
+  "group-active:bg-surface-elevated mouse:group-hover:bg-surface-elevated";
+
+/** Sidebar links per the DESIGN.md sidebar-item spec, with the highlight drawn by `.sidebar-fill` so it fits the narrow rail. */
+function SidebarNav({ items, onNavigate, className }: SidebarNavProps) {
   const pathname = useLocation({ select: (location) => location.pathname });
 
   return (
@@ -32,31 +40,42 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
           <Link
             key={item.href}
             to={item.href}
+            aria-label={item.title}
+            onClick={onNavigate}
             className={cn(
-              "group relative inline-flex items-center gap-2 px-2.5 h-8 rounded-md touch:h-11 touch:gap-3",
-              "text-title transition-colors duration-fast ease-out-quart",
-              isActive
-                ? "bg-surface-elevated text-fg"
-                : "text-fg-muted hover:bg-surface-elevated hover:text-fg"
+              SIDEBAR_ROW,
+              isActive ? "text-fg" : "text-fg-muted mouse:hover:text-fg"
             )}
           >
-            {isActive && (
+            <span
+              aria-hidden
+              className={cn(
+                SIDEBAR_FILL,
+                isActive ? "bg-surface-elevated" : SIDEBAR_FILL_ON_PRESS
+              )}
+            />
+            {isActive ? (
               <span
                 aria-hidden
-                className="absolute left-0 top-1.5 bottom-1.5 w-px bg-honey"
+                className="absolute bottom-1.5 left-0 top-1.5 w-px bg-honey"
               />
-            )}
-            <Icon
-              className={cn(
-                "h-3.5 w-3.5 shrink-0 touch:h-5 touch:w-5",
-                isActive ? "text-fg" : "text-fg-dim group-hover:text-fg-muted"
-              )}
-              strokeWidth={1.75}
-            />
-            <span className="truncate">{item.title}</span>
+            ) : null}
+            <span className={SIDEBAR_ICON_CELL}>
+              <Icon className={SIDEBAR_ICON} strokeWidth={1.75} />
+            </span>
+            <span className="sidebar-label relative truncate">{item.title}</span>
           </Link>
         );
       })}
     </nav>
   );
 }
+
+export {
+  SIDEBAR_FILL,
+  SIDEBAR_FILL_ON_PRESS,
+  SIDEBAR_ICON,
+  SIDEBAR_ICON_CELL,
+  SIDEBAR_ROW,
+  SidebarNav,
+};

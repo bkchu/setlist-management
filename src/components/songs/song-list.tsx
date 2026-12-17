@@ -15,7 +15,7 @@ import {
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { Song, SongFile, getAllKeyedFiles } from "@/types";
+import { AVAILABLE_KEYS, Song, hasFilesForSpecificKey } from "@/types";
 import { SongForm } from "./song-form";
 import { useSettings } from "@/hooks/use-settings";
 import { toast } from "sonner";
@@ -134,10 +134,6 @@ export function SongList({
         <div className="flex-1 min-w-0">
           <SongSearchCombobox songs={songs} />
         </div>
-        <Button onClick={() => setShowAddForm(true)}>
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span className="hidden sm:inline">New song</span>
-        </Button>
       </div>
 
       {isLoading ? (
@@ -174,20 +170,9 @@ export function SongList({
                 song.id
               );
               const lastKey = song.keyHistory?.[0]?.key;
-              // Files live under keyedFiles (key -> SongFile[]) post-migration;
-              // song.files is the legacy flat array. Count unique paths across
-              // every key plus any legacy files.
-              const keyed = getAllKeyedFiles(song);
-              const filePaths = new Set<string>();
-              Object.values(keyed).forEach((keyFiles) => {
-                (keyFiles || []).forEach((songFile: SongFile) =>
-                  filePaths.add(songFile.path)
-                );
-              });
-              (song.files || []).forEach((songFile) =>
-                filePaths.add(songFile.path)
+              const chartKeys = AVAILABLE_KEYS.filter((key) =>
+                hasFilesForSpecificKey(song, key)
               );
-              const fileCount = filePaths.size;
 
               return (
                 <motion.li
@@ -217,17 +202,19 @@ export function SongList({
                           </span>
                         ) : null}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-3 text-label text-fg-dim font-mono">
-                        {lastKey ? (
-                          <span className="inline-flex items-center rounded-sm border border-hairline px-1.5 py-px text-fg-muted">
-                            {lastKey}
+                      <div className="mt-0.5 flex items-center gap-2 text-label text-fg-dim font-mono">
+                        <span>
+                          {lastKey ? `Last played in ${lastKey}` : "Never played"}
+                        </span>
+                        <span aria-hidden>·</span>
+                        {chartKeys.length > 0 ? (
+                          <span className="text-fg-muted">
+                            {chartKeys.length === 1 ? "Chart" : "Charts"} in{" "}
+                            {chartKeys.join(", ")}
                           </span>
                         ) : (
-                          <span>Never played</span>
+                          <span className="text-coral">No chart</span>
                         )}
-                        <span>
-                          {fileCount} {fileCount === 1 ? "file" : "files"}
-                        </span>
                       </div>
                     </div>
 

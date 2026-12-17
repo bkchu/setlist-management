@@ -23,7 +23,8 @@ import {
 import { OneTouchSongItem as QuickAccessSongItem } from "@/components/settings/one-touch-song-item";
 import { SongSearchCombobox } from "@/components/songs/song-search-combobox";
 import { JoinCodeManager } from "@/components/organization/join-code-manager";
-import { PlusIcon } from "lucide-react";
+import { LogOutIcon, PlusIcon } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
 const MAX_QUICK_ACCESS_SONGS = 3;
 
@@ -123,6 +124,7 @@ export default function Settings() {
     isLoading: isSettingsLoading,
   } = useSettings();
   const { songs } = useSongs();
+  const { user, logout } = useAuth();
 
   const quickAccessSongs = settings.oneTouchSongs.songIds
     .map((id) => songs.find((song) => song.id === id))
@@ -282,6 +284,22 @@ export default function Settings() {
             </p>
           </div>
           <JoinCodeManager />
+        </section>
+
+        {/* The sidebar holds the account menu from md up. */}
+        <section className="flex flex-col gap-4 md:hidden">
+          <div>
+            <h2 className="text-headline text-fg">Account</h2>
+            <p className="mt-1 text-body text-fg-muted">
+              {user?.name} · {user?.email}
+            </p>
+          </div>
+          <div>
+            <Button variant="outline" onClick={logout}>
+              <LogOutIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+              Log out
+            </Button>
+          </div>
         </section>
       </div>
     </AppLayout>

@@ -199,3 +199,60 @@
     transform: translate(-50%, -50%);
   }
 }
+
+/* Sidebar below `lg`: the full 240px sidebar is always laid out and clipped to a 72px rail until opened. */
+.sidebar-panel {
+  clip-path: inset(0 168px 0 0);
+  transition: clip-path 160ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.sidebar-panel[data-open] {
+  clip-path: inset(0);
+  transition-duration: 220ms;
+}
+
+/* The row highlight is its own box so it is a 56px tile in the rail and a full row when open. */
+.sidebar-fill {
+  width: 56px;
+  transition:
+    width 160ms cubic-bezier(0.25, 1, 0.5, 1),
+    background-color 150ms cubic-bezier(0.25, 1, 0.5, 1),
+    border-color 150ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.sidebar-panel[data-open] .sidebar-fill {
+  width: 100%;
+  transition-duration: 220ms, 150ms, 150ms;
+}
+
+.sidebar-label {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.sidebar-panel[data-open] .sidebar-label {
+  opacity: 1;
+  transition-duration: 200ms;
+}
+
+@media (min-width: 1024px) {
+  .sidebar-panel {
+    clip-path: none;
+  }
+
+  .sidebar-fill {
+    width: 100%;
+  }
+
+  .sidebar-label {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-panel,
+  .sidebar-fill,
+  .sidebar-label {
+    transition: none;
+  }
+}

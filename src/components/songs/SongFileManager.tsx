@@ -9,6 +9,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KeyChips, countChartsByKey } from "@/components/songs/key-chips";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -388,46 +389,13 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   return (
     <>
       <div className="flex flex-col gap-4">
-        {/* Toolbar: key picker (left) + upload (right) */}
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="flex flex-wrap gap-1">
-            {AVAILABLE_KEYS.map((key) => {
-              const fileCount =
-                allKeyedFiles[key as keyof typeof allKeyedFiles]?.length || 0;
-              const hasFiles = fileCount > 0;
-              const isSelected = selectedKey === key;
-
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => selectKey(key)}
-                  className={cn(
-                    "inline-flex items-center justify-center gap-1 rounded-sm border px-2 py-1 touch:min-h-11 touch:min-w-11 touch:px-3 touch:text-body",
-                    "font-mono text-label transition-colors duration-fast ease-out-quart",
-                    "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
-                    isSelected
-                      ? "border-honey text-honey bg-honey-soft"
-                      : hasFiles
-                      ? "border-hairline-strong text-fg hover:bg-surface-elevated"
-                      : "border-hairline text-fg-dim hover:text-fg-muted hover:bg-surface-elevated"
-                  )}
-                >
-                  <span>{key}</span>
-                  {hasFiles ? (
-                    <span
-                      className={cn(
-                        "text-label opacity-70",
-                        isSelected ? "text-honey" : "text-fg-dim"
-                      )}
-                    >
-                      {fileCount}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
+                <div className="flex flex-col items-start gap-3">
+          <KeyChips
+            className="w-full"
+            selectedKey={selectedKey}
+            onSelect={selectKey}
+            chartCounts={countChartsByKey(allKeyedFiles)}
+          />
 
           <Button
             variant="outline"

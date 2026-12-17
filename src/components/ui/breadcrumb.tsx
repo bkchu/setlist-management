@@ -16,7 +16,7 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
   return (
     <nav
       className={cn(
-        "flex items-center gap-1.5 text-label text-fg-muted touch:text-body",
+        "hidden md:flex items-center gap-1.5 text-label text-fg-muted touch:text-body",
         className
       )}
     >

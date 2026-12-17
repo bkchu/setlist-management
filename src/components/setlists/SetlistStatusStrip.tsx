@@ -53,6 +53,7 @@ function SetlistStatusStrip({
           type="button"
           variant={addSongVariant}
           size="sm"
+          className="font-sans"
           onClick={onAddSong}
           disabled={addSongDisabled}
           aria-label="Add song"
@@ -62,10 +63,12 @@ function SetlistStatusStrip({
         </Button>
       ) : null}
 
+      {/* From md up the page header holds this button. */}
       <Button
         type="button"
         variant={chartsVariant}
         size="sm"
+        className="font-sans md:hidden"
         onClick={onOpenCharts}
         disabled={chartsDisabled}
         aria-label="Open charts"

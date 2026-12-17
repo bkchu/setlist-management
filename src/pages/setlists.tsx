@@ -8,6 +8,8 @@ import { useCreateSetlist } from "@/api/setlists/post";
 import { useUpdateSetlist } from "@/api/setlists/put";
 import { useDeleteSetlist } from "@/api/setlists/delete";
 import { AppLayout } from "@/components/layout/app-layout";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
 export default function Setlists() {
   const { user } = useAuth();
@@ -73,7 +75,18 @@ export default function Setlists() {
   };
 
   return (
-    <AppLayout title="Setlists">
+    <AppLayout
+      title="Setlists"
+      headerChildren={
+        <Button
+          aria-label="New setlist"
+          onClick={() => navigate({ to: ".", state: { openNew: true } })}
+        >
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <span className="hidden sm:inline">New setlist</span>
+        </Button>
+      }
+    >
       <SetlistList
         setlists={setlists}
         isLoading={isLoading || isPending}

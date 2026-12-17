@@ -303,7 +303,9 @@ describe('SetlistPage Phase A', () => {
     it('should stay disabled when ready rows exist but no slides resolved', async () => {
       await renderWithProviders();
 
-      expect(await screen.findByRole('button', { name: /open charts/i })).toBeDisabled();
+      for (const button of await screen.findAllByRole('button', { name: /open charts/i })) {
+        expect(button).toBeDisabled();
+      }
     });
 
     it('should stay disabled while file slides are still loading', async () => {
@@ -311,14 +313,18 @@ describe('SetlistPage Phase A', () => {
       fileSlidesState.isLoading = true;
       await renderWithProviders();
 
-      expect(await screen.findByRole('button', { name: /open charts/i })).toBeDisabled();
+      for (const button of await screen.findAllByRole('button', { name: /open charts/i })) {
+        expect(button).toBeDisabled();
+      }
     });
 
     it('should enable once slides are loaded', async () => {
       fileSlidesState.flattenedSlides = [imageSlide];
       await renderWithProviders();
 
-      expect(await screen.findByRole('button', { name: /open charts/i })).toBeEnabled();
+      for (const button of await screen.findAllByRole('button', { name: /open charts/i })) {
+        expect(button).toBeEnabled();
+      }
     });
   });
 });

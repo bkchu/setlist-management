@@ -17,7 +17,6 @@ import { signSongFilePath } from "@/lib/storage";
 import { cn, isImage, isPDF } from "@/lib/utils";
 import {
   getFilesForKey,
-  hasFilesForSpecificKey,
   normalizeSectionOrder,
   SetlistSong,
   SectionOrder,
@@ -29,27 +28,11 @@ import {
   Loader2Icon,
   StickyNoteIcon,
 } from "lucide-react";
+import { KeyChips, countChartsByKey } from "@/components/songs/key-chips";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import "@/lib/pdf-worker";
-
-const KEY_OPTIONS = [
-  "G",
-  "Gb",
-  "F#",
-  "F",
-  "E",
-  "Eb",
-  "D",
-  "Db",
-  "C#",
-  "C",
-  "B",
-  "Bb",
-  "A",
-  "Ab",
-];
 
 interface EditSongDialogProps {
   editingSong: SetlistSong | null;
@@ -190,50 +173,23 @@ export function EditSongDialog({
         </DialogHeader>
 
         {editingSong && editableSong && (
-          <div className="flex flex-col gap-5">
-            {/* Key selection: hairline mono chips */}
+          <div className="flex min-w-0 flex-col gap-5">
             <div className="flex flex-col gap-2">
               <Label>Key</Label>
-              <div className="flex flex-wrap gap-1">
-                {KEY_OPTIONS.map((key) => {
-                  const hasFiles = songInDb
-                    ? hasFilesForSpecificKey(songInDb, key)
-                    : false;
-                  const isSelected = editableSong.key === key;
-
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => handleKeyChange(key)}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-sm border px-2 py-1",
-                        "font-mono text-label transition-colors duration-fast ease-out-quart",
-                        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-overlay",
-                        isSelected
-                          ? "border-honey text-honey bg-honey-soft"
-                          : hasFiles
-                          ? "border-hairline-strong text-fg hover:bg-surface-elevated"
-                          : "border-hairline text-fg-dim hover:text-fg-muted hover:bg-surface-elevated"
-                      )}
-                    >
-                      <span>{key}</span>
-                      {hasFiles && !isSelected ? (
-                        <span className="h-1 w-1 rounded-full bg-honey" />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+              <KeyChips
+                selectedKey={editableSong.key ?? ""}
+                onSelect={handleKeyChange}
+                chartCounts={countChartsByKey(songInDb?.keyedFiles)}
+              />
               <p className="text-label text-fg-dim">
-                Keys with files are marked with a dot.
+                A dot marks the keys that have a chart.
               </p>
             </div>
 
             {/* File preview */}
             {selectedKey ? (
               <div className="flex flex-col gap-2">
-                <Label>File for {selectedKey}</Label>
+                <Label>Chart for {selectedKey}</Label>
 
                 {isEditPreviewLoading ? (
                   <div className="flex items-center gap-2 border border-hairline rounded-md px-3 py-2 text-body text-fg-muted">
@@ -324,8 +280,8 @@ export function EditSongDialog({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    <p className="text-label text-fg-muted">
-                      No file for {selectedKey} yet.
+                    <p className="text-label text-coral">
+                      No chart for {selectedKey} yet.
                     </p>
                     <SongFileUploader
                       songId={editingSong.songId}

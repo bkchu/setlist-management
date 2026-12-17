@@ -1,5 +1,4 @@
 import {
-  linkOptions,
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
@@ -26,7 +25,6 @@ import { FileViewer } from "@/components/setlists/FileViewer";
 import { Header } from "@/components/layout/header";
 import { OneTouchSongs } from "@/components/setlists/one-touch-songs";
 import { SetlistForm } from "@/components/setlists/setlist-form";
-import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -349,7 +347,6 @@ export function SetlistPage() {
           id: setlist.id,
           payload: { songs: reorderedSongs },
         });
-        toast.success("Order updated");
       } catch {
         toast.error("Error updating song order");
       }
@@ -393,7 +390,6 @@ export function SetlistPage() {
               id: setlist.id,
               payload: { songs: reorderedSongs },
             });
-            toast.success("Songs reordered");
           } catch {
             toast.error("Error reordering songs");
           }
@@ -459,24 +455,6 @@ export function SetlistPage() {
 
   const setlistArray = useMemo(() => (setlist ? [setlist] : []), [setlist]);
 
-  const breadcrumbItems = useMemo(
-    () => [
-      { label: "Setlists", link: linkOptions({ to: "/setlists" }) },
-      ...(setlist
-        ? [
-            {
-              label: setlist.name,
-              link: linkOptions({
-                to: "/setlist/$id",
-                params: { id: setlist.id },
-              }),
-            },
-          ]
-        : []),
-    ],
-    [setlist]
-  );
-
   const emptySetlist = useMemo<Setlist>(
     () => ({ id: '', name: '', date: new Date().toISOString(), songs: [], createdAt: '', updatedAt: '' }),
     []
@@ -540,12 +518,24 @@ export function SetlistPage() {
   return (
     <div className="flex flex-col">
       <Header
-        title={
-          setlist.date
-            ? format(new Date(setlist.date), "EEEE, MMMM d")
-            : "Setlist"
-        }
+        title={setlist.name}
+        subtitle={[
+          setlist.date ? format(new Date(setlist.date), "EEEE, MMMM d") : null,
+          readiness.summary.countdown
+            ? renderCountdown(readiness.summary.countdown)
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        back={{ to: "/setlists", label: "Setlists" }}
       >
+        <Button
+          className="hidden md:inline-flex"
+          onClick={handleOpenCharts}
+          disabled={chartsDisabled}
+        >
+          Open charts
+        </Button>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -594,22 +584,6 @@ export function SetlistPage() {
 
       <main className="flex-1 bg-surface-base">
         <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
-          <div className="mb-6">
-            <Breadcrumb items={breadcrumbItems} />
-          </div>
-
-          {/* Doc-style headline */}
-          <div className="pb-4">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-headline text-fg">{setlist.name}</h1>
-            </div>
-            {readiness.summary.countdown ? (
-              <p className="mt-1 font-mono text-label text-fg-muted">
-                {renderCountdown(readiness.summary.countdown)}
-              </p>
-            ) : null}
-          </div>
-
           <SetlistStatusStrip
             summary={readiness.summary}
             onOpenCharts={handleOpenCharts}

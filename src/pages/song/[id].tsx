@@ -1,5 +1,4 @@
 import {
-  linkOptions,
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
@@ -8,7 +7,6 @@ import { useUpdateSong } from "@/api/songs/put";
 import { useDeleteSong } from "@/api/songs/delete";
 import { useState, useEffect } from "react";
 import { Header } from "@/components/layout/header";
-import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SongForm } from "@/components/songs/song-form";
@@ -173,6 +171,7 @@ export default function SongPage() {
       <Header
         title={song.title}
         subtitle={song.artist || undefined}
+        back={{ to: "/songs", label: "Songs" }}
       >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -198,34 +197,8 @@ export default function SongPage() {
 
       <main className="flex-1 bg-surface-base">
         <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
-          <div className="mb-6">
-            <Breadcrumb
-              items={[
-                { label: "Songs", link: linkOptions({ to: "/songs" }) },
-                {
-                  label: song.title,
-                  link: linkOptions({
-                    to: "/song/$id",
-                    params: { id: song.id },
-                  }),
-                },
-              ]}
-            />
-          </div>
-
-          {/* Doc-style headline */}
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-6 border-b border-hairline">
-            <h1 className="text-headline text-fg">{song.title}</h1>
-            {song.artist ? (
-              <>
-                <span aria-hidden className="text-fg-dim">·</span>
-                <span className="text-body text-fg-muted">{song.artist}</span>
-              </>
-            ) : null}
-          </div>
-
           {/* Last updated meta */}
-          <div className="py-3 text-mono text-fg-dim border-b border-hairline">
+          <div className="pb-3 text-mono text-fg-dim border-b border-hairline">
             Updated {format(new Date(song.updatedAt), "MMM d, yyyy")}
           </div>
 

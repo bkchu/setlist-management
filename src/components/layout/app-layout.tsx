@@ -7,6 +7,7 @@ interface AppLayoutProps {
   subtitle?: string;
   headerChildren?: ReactNode;
   searchBar?: React.ReactNode;
+  brand?: boolean;
 }
 
 /**
@@ -19,10 +20,11 @@ export function AppLayout({
   subtitle,
   headerChildren,
   searchBar,
+  brand,
 }: AppLayoutProps) {
   return (
     <>
-      <Header title={title} subtitle={subtitle} searchBar={searchBar}>
+      <Header title={title} subtitle={subtitle} searchBar={searchBar} brand={brand}>
         {headerChildren}
       </Header>
 

@@ -136,6 +136,9 @@ export default function Dashboard() {
     (setlist) => normalizeToDateOnly(setlist.date) >= today
   );
   const nextSetlist = upcoming[0];
+  const lastSetlist = sorted
+    .filter((setlist) => normalizeToDateOnly(setlist.date) < today)
+    .at(-1);
   const restUpcoming = upcoming.slice(1, 6);
 
   const oneWeek = new Date(today);
@@ -176,7 +179,9 @@ export default function Dashboard() {
 
   return (
     <AppLayout
-      title="Home"
+      title={`${greeting}${firstName ? `, ${firstName}` : ""}`}
+      subtitle={format(new Date(), "EEEE, MMMM d")}
+      brand
       headerChildren={
         <Button
           onClick={() => setShowSetlistForm(true)}
@@ -196,7 +201,7 @@ export default function Dashboard() {
         {/* Greeting: time-aware, warm without chatter */}
         <motion.div
           variants={heroMotion}
-          className="text-label text-fg-muted"
+          className="text-label text-fg-muted md:hidden"
         >
           <span className="font-mono text-fg-dim">
             {format(new Date(), "EEE · MMM d")}
@@ -258,6 +263,40 @@ export default function Dashboard() {
                   {heroStatus}
                 </p>
               ) : null}
+            </Link>
+          ) : lastSetlist ? (
+            <Link
+              to="/setlist/$id"
+              params={{ id: lastSetlist.id }}
+              className="group block rounded-lg border border-hairline p-6 transition-colors duration-fast ease-out-quart hover:bg-surface-elevated active:bg-surface-elevated"
+            >
+              <div
+                id="next-up"
+                className="text-label text-fg-dim uppercase tracking-wide"
+              >
+                Last service
+              </div>
+              <h2 className="mt-2 text-display text-fg">
+                {format(new Date(lastSetlist.date), "EEEE, MMMM d")}
+              </h2>
+              <div className="mt-1 text-headline text-fg-muted">
+                {lastSetlist.name}
+              </div>
+              <div className="mt-6 flex items-center gap-4 text-mono text-fg-muted">
+                <span>
+                  {lastSetlist.songs.length}{" "}
+                  {lastSetlist.songs.length === 1 ? "song" : "songs"}
+                </span>
+                <span aria-hidden className="text-fg-dim">
+                  ·
+                </span>
+                <span className="inline-flex items-center gap-1 text-fg">
+                  Open <ArrowRight className="h-3 w-3" strokeWidth={2} />
+                </span>
+              </div>
+              <p className="mt-4 pt-4 border-t border-hairline text-body text-fg-muted">
+                Nothing planned yet for the next one.
+              </p>
             </Link>
           ) : (
             <div className="rounded-lg border border-hairline bg-transparent p-6">

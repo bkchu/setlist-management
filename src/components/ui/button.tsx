@@ -24,13 +24,13 @@ const buttonVariants = cva(
           "bg-transparent text-coral hover:bg-coral/10 active:bg-coral/15",
         // Outline: hairline border, transparent. Secondary actions.
         outline:
-          "border border-hairline bg-transparent text-fg hover:bg-surface-elevated hover:border-hairline-strong",
+          "border border-hairline bg-transparent text-fg hover:bg-surface-elevated hover:border-hairline-strong active:bg-surface-elevated",
         // Secondary: subtle filled. Tertiary actions.
         secondary:
           "bg-surface-elevated text-fg hover:bg-surface-elevated/80 border border-hairline",
         // Ghost: no chrome at rest. Toolbar / row actions.
         ghost:
-          "bg-transparent text-fg-muted hover:bg-surface-elevated hover:text-fg",
+          "bg-transparent text-fg-muted hover:bg-surface-elevated hover:text-fg active:bg-surface-elevated active:text-fg",
         // Link: type-only.
         link: "text-honey underline-offset-4 hover:underline",
       },

@@ -255,7 +255,7 @@ describe('computeRowMemo', () => {
       { setlistId: 's1', date: new Date(2026, 3, 12), key: 'E' },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
-    expect(memo).toEqual({ kind: 'neutral', text: 'Apr 12 · E' });
+    expect(memo).toEqual({ kind: 'neutral', text: 'Last played Apr 12' });
   });
 
   it('returns neutral memo without key when past appearance had no key', () => {
@@ -263,7 +263,7 @@ describe('computeRowMemo', () => {
       { setlistId: 's1', date: new Date(2026, 3, 12), key: null },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
-    expect(memo).toEqual({ kind: 'neutral', text: 'Apr 12' });
+    expect(memo).toEqual({ kind: 'neutral', text: 'Last played Apr 12' });
   });
 
   it('uses the most recent appearance when multiple exist', () => {

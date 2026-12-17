@@ -25,9 +25,7 @@ export function SuggestedKeys({
   const history = getKeyHistoryForSong(songId, condensed);
 
   if (history.length === 0) {
-    return (
-      <p className="text-xs text-muted-foreground">No previous keys found.</p>
-    );
+    return null;
   }
 
   const historyWithLatestDate = history
@@ -39,13 +37,18 @@ export function SuggestedKeys({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-label text-fg-muted">Played before in</span>
         {quick.map((k) => (
           <Button
             key={k}
             size="sm"
-            variant={selectedKey === k ? "default" : "outline"}
-            className="h-7 px-2 text-xs"
+            variant="outline"
+            className={
+              selectedKey === k
+                ? "border-honey bg-honey-soft font-mono text-honey"
+                : "font-mono"
+            }
             onClick={() => onSelectKey(k)}
           >
             {k}
@@ -55,7 +58,6 @@ export function SuggestedKeys({
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-2 text-xs"
             onClick={() => setShowFullHistory((v) => !v)}
           >
             {showFullHistory ? "Hide history" : "Show history"}

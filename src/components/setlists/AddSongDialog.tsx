@@ -13,6 +13,7 @@ import { useSongs } from "@/hooks/use-songs";
 import { toast } from "sonner";
 import { signSongFilePath } from "@/lib/storage";
 import {
+  AVAILABLE_KEYS,
   Song,
   getFilesForKey,
   hasFilesForSpecificKey,
@@ -32,23 +33,24 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCreateSong } from "@/api/songs/post";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 import { SectionOrder } from "@/types/song";
+import { KeyChips, countChartsByKey } from "@/components/songs/key-chips";
 
-const KEY_OPTIONS = [
-  "G",
-  "Gb",
-  "F#",
-  "F",
-  "E",
-  "Eb",
-  "D",
-  "Db",
-  "C#",
-  "C",
-  "B",
-  "Bb",
-  "A",
-  "Ab",
-];
+/** The key a newly picked song starts in: its default, else its only key with a chart, else none. */
+function initialKeyFor(song: Song | undefined): string {
+  if (!song) {
+    return "";
+  }
+
+  if (song.default_key) {
+    return song.default_key;
+  }
+
+  const keysWithCharts = AVAILABLE_KEYS.filter((key) =>
+    hasFilesForSpecificKey(song, key)
+  );
+
+  return keysWithCharts.length === 1 ? keysWithCharts[0] : "";
+}
 
 interface AddSongDialogProps {
   isOpen: boolean;
@@ -83,7 +85,7 @@ export function AddSongDialog({
   const [previewFileUrl, setPreviewFileUrl] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
-  const [activeTab, setActiveTab] = useState<"create" | "existing">("create");
+  const [activeTab, setActiveTab] = useState<"create" | "existing">("existing");
   const navigate = useNavigate();
 
   const resetState = () => {
@@ -133,8 +135,6 @@ export function AddSongDialog({
 
     setIsAddingSong(true);
     try {
-      console.log(addSongForm.key);
-
       const tempId = crypto.randomUUID();
       const newSong: SetlistSong = {
         id: tempId,
@@ -224,18 +224,17 @@ export function AddSongDialog({
       <DialogContent className="sm:max-w-md w-[95vw] sm:w-full overflow-y-auto max-h-[90vh] p-4">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">
-            Add Song to Setlist
+            Add song to setlist
           </DialogTitle>
         </DialogHeader>
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as "create" | "existing")}
-          defaultValue="create"
-          className="space-y-4"
+          className="min-w-0 space-y-4"
         >
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="create">Create new</TabsTrigger>
             <TabsTrigger value="existing">Add existing</TabsTrigger>
+            <TabsTrigger value="create">Create new</TabsTrigger>
           </TabsList>
 
           <TabsContent value="create">
@@ -257,7 +256,7 @@ export function AddSongDialog({
                       organizationId: user!.organizationId!,
                     });
 
-                    const key = meta?.selectedKey || "G";
+                    const key = meta?.selectedKey ?? "";
                     const newSetlistSong: SetlistSong = {
                       id: crypto.randomUUID(),
                       songId: created.id,
@@ -296,7 +295,7 @@ export function AddSongDialog({
           <TabsContent value="existing">
             <div className="space-y-4">
               <div className="space-y-2 flex flex-col gap-2">
-                <Label className="text-sm font-medium">Select Song</Label>
+                <Label className="text-sm font-medium">Select song</Label>
                 <SongSearchCombobox
                   songs={songsNotInSetlist}
                   value={addSongForm.songId}
@@ -306,7 +305,7 @@ export function AddSongDialog({
                     setAddSongForm((prev) => ({
                       ...prev,
                       songId,
-                      key: selected?.default_key || "",
+                      key: initialKeyFor(selected),
                       notes: "",
                       sectionOrder: normalizeSectionOrder(
                         selected?.defaultSectionOrder
@@ -317,34 +316,46 @@ export function AddSongDialog({
                   placeholder="Search for a song to add..."
                 />
               </div>
-              {addSongForm.songId && (
-                <div className="space-y-2">
+              {selectedSongInModal && (
+                <div className="flex flex-col gap-3">
                   <Label className="text-sm font-medium">Key</Label>
-
-                  <div className="grid grid-cols-6 gap-2">
-                    {KEY_OPTIONS.map((key) => {
-                      const hasFiles = selectedSongInModal
-                        ? hasFilesForSpecificKey(selectedSongInModal, key)
-                        : false;
-                      const isSelected = addSongForm.key === key;
-                      return (
-                        <Button
-                          key={key}
-                          variant={isSelected ? "default" : "outline"}
-                          size="sm"
-                          className="h-10 relative"
-                          onClick={() => {
-                            setAddSongForm((prev) => ({ ...prev, key }));
-                          }}
-                        >
-                          {key}
-                          {hasFiles && (
-                            <span className="absolute -top-1 -right-1 block h-2 w-2 rounded-full bg-primary" />
-                          )}
-                        </Button>
-                      );
-                    })}
-                  </div>
+                  <KeyChips
+                    selectedKey={addSongForm.key}
+                    onSelect={(key) =>
+                      setAddSongForm((prev) => ({ ...prev, key }))
+                    }
+                    chartCounts={countChartsByKey(
+                      selectedSongInModal.keyedFiles
+                    )}
+                  />
+                  <SuggestedKeys
+                    songId={addSongForm.songId}
+                    setlists={setlists}
+                    selectedKey={addSongForm.key}
+                    onSelectKey={(key) =>
+                      setAddSongForm((prev) => ({ ...prev, key }))
+                    }
+                  />
+                  <FileSection
+                    selectedSong={selectedSongInModal}
+                    selectedKey={addSongForm.key}
+                    previewFileUrl={previewFileUrl}
+                    isPreviewLoading={isPreviewLoading}
+                    onFileAdded={(newFile) => {
+                      const newKeyedFiles = {
+                        ...(selectedSongInModal.keyedFiles || {}),
+                      };
+                      const key = addSongForm.key as MusicalKey;
+                      newKeyedFiles[key] = [
+                        ...(newKeyedFiles[key] ?? []),
+                        newFile,
+                      ];
+                      setSelectedSongInModal({
+                        ...selectedSongInModal,
+                        keyedFiles: newKeyedFiles,
+                      });
+                    }}
+                  />
                 </div>
               )}
               {addSongForm.songId && (
@@ -381,46 +392,6 @@ export function AddSongDialog({
                 </div>
               )}
 
-              {addSongForm.songId && (
-                <div className="mt-4 border-t pt-3">
-                  <div className="mb-2 text-xs text-muted-foreground font-medium">
-                    Suggested keys
-                  </div>
-                  <SuggestedKeys
-                    songId={addSongForm.songId}
-                    setlists={setlists}
-                    selectedKey={addSongForm.key}
-                    onSelectKey={(k) =>
-                      setAddSongForm((prev) => ({ ...prev, key: k }))
-                    }
-                  />
-                </div>
-              )}
-              {selectedSongInModal && (
-                <div className="mt-4">
-                  <FileSection
-                    selectedSong={selectedSongInModal}
-                    selectedKey={addSongForm.key}
-                    previewFileUrl={previewFileUrl}
-                    isPreviewLoading={isPreviewLoading}
-                    onFileAdded={(newFile) => {
-                      if (!selectedSongInModal) return;
-                      const newKeyedFiles = {
-                        ...(selectedSongInModal.keyedFiles || {}),
-                      };
-                      const key = addSongForm.key as MusicalKey;
-                      if (!newKeyedFiles[key]) {
-                        newKeyedFiles[key] = [];
-                      }
-                      newKeyedFiles[key].push(newFile);
-                      setSelectedSongInModal({
-                        ...selectedSongInModal,
-                        keyedFiles: newKeyedFiles,
-                      });
-                    }}
-                  />
-                </div>
-              )}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm font-medium">Notes</Label>
@@ -458,7 +429,7 @@ export function AddSongDialog({
         </Tabs>
 
         {activeTab === "existing" && (
-          <DialogFooter>
+          <DialogFooter className="sticky -bottom-4 -mx-4 -mb-4 border-t border-hairline bg-surface-overlay px-4 py-3">
             <Button
               variant="outline"
               onClick={() => {
@@ -472,7 +443,7 @@ export function AddSongDialog({
             <Button
               onClick={handleAddNewSong}
               className="px-4"
-              disabled={isAddingSong || !selectedSongInModal}
+              disabled={isAddingSong || !selectedSongInModal || !addSongForm.key}
             >
               {isAddingSong ? (
                 <>
@@ -480,7 +451,7 @@ export function AddSongDialog({
                   Adding...
                 </>
               ) : (
-                "Add Song"
+                "Add song"
               )}
             </Button>
           </DialogFooter>

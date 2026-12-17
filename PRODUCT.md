@@ -8,7 +8,7 @@ product
 
 Worship teams: one leader building setlists (laptop, midweek), multiple band members checking assigned songs (phone or tablet during rehearsal). Not a performance-time display tool — a coordination and planning tool used in calm, focused conditions.
 
-The iPad is the primary device (decided 2026-12-16). Most of the team reads and edits on one, and charts are read from it in fullscreen. Design for touch first; a laptop with a mouse gets the denser layout.
+The iPad is the primary device (decided 2026-12-16). It is held mostly in portrait (2026-12-17), so 768 to 834px wide with the sidebar showing is the layout to check first. Most of the team reads and edits on one, and charts are read from it in fullscreen. Design for touch first; a laptop with a mouse gets the denser layout.
 
 ## Product Purpose
 

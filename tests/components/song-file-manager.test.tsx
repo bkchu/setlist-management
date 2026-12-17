@@ -126,7 +126,7 @@ describe('SongFileManager', () => {
 
       const outgoingImage = screen.getByAltText('g.png');
 
-      fireEvent.click(screen.getByRole('button', { name: /^E\s*1$/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'E, 1 chart' }));
 
       const incomingImage = screen.getByAltText('e.png');
 

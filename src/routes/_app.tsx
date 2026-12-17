@@ -17,10 +17,10 @@ function AppShell() {
 
   return (
     <div className="relative flex w-full min-h-dvh bg-surface-base text-fg">
-      <div className="hidden md:block fixed left-0 top-0 z-10">
+      <div className="hidden md:block">
         <Sidebar />
       </div>
-      <div className="flex-1 flex flex-col min-h-0 min-w-0 md:ml-60">
+      <div className="flex-1 flex flex-col min-h-0 min-w-0 md:ml-[72px] lg:ml-60">
         <div className="flex-1 overflow-auto pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
           <Outlet />
         </div>

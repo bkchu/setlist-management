@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Setlist } from "@/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -61,6 +71,7 @@ export function SetlistList({
 }: SetlistListProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingSetlist, setEditingSetlist] = useState<Setlist | null>(null);
+  const [deletingSetlist, setDeletingSetlist] = useState<Setlist | null>(null);
 
   const shouldOpenNew = useLocation({
     select: (location) => Boolean(location.state.openNew),
@@ -99,6 +110,14 @@ export function SetlistList({
     }
   };
 
+  const handleConfirmDelete = () => {
+    if (deletingSetlist) {
+      onDeleteSetlist(deletingSetlist.id);
+    }
+
+    setDeletingSetlist(null);
+  };
+
   const handleOpenAddForm = () => {
     setEditingSetlist(null);
     setIsFormOpen(true);
@@ -121,10 +140,6 @@ export function SetlistList({
         <div className="flex-1 min-w-0">
           <SetlistSearchCombobox setlists={setlists} />
         </div>
-        <Button onClick={handleOpenAddForm}>
-          <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span className="hidden sm:inline">New setlist</span>
-        </Button>
       </div>
 
       {isLoading ? (
@@ -238,7 +253,7 @@ export function SetlistList({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-coral focus:text-coral data-[highlighted]:text-coral"
-                            onSelect={() => onDeleteSetlist(setlist.id)}
+                            onSelect={() => setDeletingSetlist(setlist)}
                           >
                             Delete setlist
                           </DropdownMenuItem>
@@ -263,6 +278,32 @@ export function SetlistList({
         setlist={editingSetlist ?? undefined}
         onSubmit={editingSetlist ? handleEditSubmit : handleAddSubmit}
       />
+
+      <AlertDialog
+        open={Boolean(deletingSetlist)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeletingSetlist(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete setlist?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes{" "}
+              <span className="text-fg">{deletingSetlist?.name}</span> and its
+              song order. The songs stay in your library.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmDelete}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

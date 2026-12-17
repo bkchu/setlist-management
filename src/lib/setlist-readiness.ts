@@ -94,11 +94,11 @@ function computeRowMemo(
     };
   }
 
-  if (!lastKey) {
-    return { kind: 'neutral', text: `${dateLabel}` };
+  if (!lastKey || lastKey === currentKey) {
+    return { kind: 'neutral', text: `Last played ${dateLabel}` };
   }
 
-  return { kind: 'neutral', text: `${dateLabel} · ${lastKey}` };
+  return { kind: 'neutral', text: `Last played ${dateLabel} · ${lastKey}` };
 }
 
 const HISTORICAL_THRESHOLD = 3;

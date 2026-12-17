@@ -30,6 +30,14 @@ interface SetlistFormProps {
   onSubmit: (setlist: Partial<Setlist>) => Promise<void> | void;
 }
 
+/** The coming Sunday, or the given day when it is one. */
+function nextSunday(from: Date): Date {
+  const date = new Date(from);
+  date.setDate(date.getDate() + ((7 - date.getDay()) % 7));
+
+  return date;
+}
+
 export function SetlistForm({
   open,
   onOpenChange,
@@ -39,7 +47,7 @@ export function SetlistForm({
   const initialize = useCallback(() => {
     return {
       name: setlist?.name || "",
-      date: setlist?.date ? new Date(setlist.date) : new Date(),
+      date: setlist?.date ? new Date(setlist.date) : nextSunday(new Date()),
     };
   }, [setlist]);
 

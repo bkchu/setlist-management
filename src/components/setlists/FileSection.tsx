@@ -1,24 +1,27 @@
 import { useEffect, useState } from "react";
+import { FileIcon } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { SongFileUploader } from "@/components/songs/song-file-uploader";
-import { FileIcon } from "lucide-react";
 import { getFilesForKey, Song, SongFile } from "@/types";
-import { isImage, isPDF } from "@/lib/utils";
+import { isImage } from "@/lib/utils";
 
-export function FileSection({
-  selectedSong,
-  selectedKey,
-  previewFileUrl,
-  isPreviewLoading,
-  onFileAdded,
-}: {
+interface FileSectionProps {
   selectedSong: Song;
   selectedKey: string;
   previewFileUrl: string | null;
   isPreviewLoading: boolean;
   onFileAdded: (file: SongFile) => void;
-}) {
+}
+
+/** Shows the chart the selected key will open, or an uploader when that key has none. */
+function FileSection({
+  selectedSong,
+  selectedKey,
+  previewFileUrl,
+  isPreviewLoading,
+  onFileAdded,
+}: FileSectionProps): JSX.Element {
   const [showUploader, setShowUploader] = useState(false);
 
   useEffect(() => {
@@ -27,97 +30,67 @@ export function FileSection({
 
   if (!selectedKey) {
     return (
-      <div className="rounded-lg border-2 border-dashed border-muted-foreground/20 p-8 text-center">
-        <p className="text-sm font-medium text-muted-foreground">
-          Please select a key for this song.
-        </p>
-        <p className="text-xs text-muted-foreground mt-1">
-          Keys with available files are marked with a dot.
-        </p>
-      </div>
+      <p className="text-label text-fg-muted">
+        Pick a key. A dot marks the keys that have a chart.
+      </p>
     );
   }
 
   const filesForSelectedKey = getFilesForKey(selectedSong, selectedKey);
+  const firstFile = filesForSelectedKey[0];
 
   if (isPreviewLoading) {
     return (
-      <div className="flex items-center justify-center p-8 text-sm text-muted-foreground">
-        <span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-        Loading preview...
+      <div className="flex items-center gap-2 text-label text-fg-muted">
+        <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-fg-muted border-t-transparent" />
+        Loading chart
       </div>
     );
   }
 
-  if (filesForSelectedKey.length > 0 && previewFileUrl) {
+  if (!firstFile) {
     return (
-      <div className="space-y-2">
-        <Label className="text-sm font-medium">
-          File Preview (Key: {selectedKey})
-        </Label>
-        <div className="rounded-md border bg-muted/20 p-2 flex justify-center items-center">
-          {isImage(filesForSelectedKey[0].name) ? (
-            <img
-              src={previewFileUrl}
-              alt="preview"
-              className="rounded-md max-h-60"
-            />
-          ) : isPDF(filesForSelectedKey[0].name) ? (
-            <p className="text-sm text-muted-foreground p-4">
-              PDF preview not available here, but file is present.
-            </p>
-          ) : (
-            <div className="p-4 text-center text-sm text-muted-foreground">
-              <FileIcon className="mx-auto h-8 w-8" />
-              <p>
-                {filesForSelectedKey[0].name}
-                <br />
-                (Preview not available)
-              </p>
-            </div>
-          )}
-        </div>
-        <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 px-2 text-xs"
-            onClick={() => setShowUploader((v) => !v)}
-          >
-            {showUploader ? "Hide uploader" : "Add file"}
-          </Button>
-        </div>
-        {showUploader && (
-          <SongFileUploader
-            songId={selectedSong.id}
-            songKey={selectedKey}
-            onUploadComplete={(newFile: SongFile) => {
-              onFileAdded(newFile);
-              setShowUploader(false);
-            }}
-          />
-        )}
+      <div className="flex flex-col gap-2">
+        <p className="text-label text-coral">No chart for {selectedKey} yet.</p>
+        <SongFileUploader
+          songId={selectedSong.id}
+          songKey={selectedKey}
+          onUploadComplete={onFileAdded}
+        />
       </div>
     );
   }
 
   return (
-    <div className="space-y-2">
-      <div className="rounded-lg border-2 border-dashed border-muted-foreground/20 p-6 text-center text-sm text-muted-foreground">
-        No file exists for this key yet. You can add the song now and upload a
-        file from the song page later.
-      </div>
-      <div className="flex justify-end">
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label>Chart for {selectedKey}</Label>
         <Button
+          type="button"
           variant="ghost"
           size="sm"
-          className="h-8 px-2 text-xs"
-          onClick={() => setShowUploader((v) => !v)}
+          onClick={() => setShowUploader((isShown) => !isShown)}
         >
-          {showUploader ? "Hide uploader" : "Add file"}
+          {showUploader ? "Cancel" : "Add another"}
         </Button>
       </div>
-      {showUploader && (
+
+      {previewFileUrl && isImage(firstFile.name) ? (
+        <div className="flex justify-center rounded-md border border-hairline bg-surface-sunken p-2">
+          <img
+            src={previewFileUrl}
+            alt={firstFile.name}
+            className="max-h-60 rounded-sm object-contain"
+          />
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 rounded-md border border-hairline px-3 py-2.5 text-body text-fg">
+          <FileIcon className="h-4 w-4 shrink-0 text-fg-dim" strokeWidth={1.75} />
+          <span className="truncate">{firstFile.name}</span>
+        </div>
+      )}
+
+      {showUploader ? (
         <SongFileUploader
           songId={selectedSong.id}
           songKey={selectedKey}
@@ -126,7 +99,9 @@ export function FileSection({
             setShowUploader(false);
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 }
+
+export { FileSection };
