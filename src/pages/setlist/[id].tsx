@@ -9,6 +9,7 @@ import { useFileSlides } from "@/hooks/use-file-slides";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { pluralize } from "@/lib/pluralize";
+import { formatDayWithYear } from "@/lib/dates";
 import { SetlistSong, Setlist, Song } from "@/types";
 import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
@@ -32,7 +33,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { format } from "date-fns";
 import {} from "@/components/ui/dialog";
 import {
   DndContext,
@@ -53,6 +53,8 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 
+const MAX_COUNTDOWN_DAYS = 60;
+
 function renderCountdown(label: CountdownLabel): string {
   switch (label.kind) {
     case 'today': {
@@ -65,7 +67,7 @@ function renderCountdown(label: CountdownLabel): string {
       return `${label.dayName} in ${pluralize(label.days, 'day')}`;
     }
     case 'past': {
-      return `${pluralize(label.days, 'day')} ago`;
+      return label.days > MAX_COUNTDOWN_DAYS ? '' : `${pluralize(label.days, 'day')} ago`;
     }
   }
 }
@@ -520,7 +522,7 @@ export function SetlistPage() {
       <Header
         title={setlist.name}
         subtitle={[
-          setlist.date ? format(new Date(setlist.date), "EEEE, MMMM d") : null,
+          setlist.date ? formatDayWithYear(new Date(setlist.date), "EEEE, MMMM d") : null,
           readiness.summary.countdown
             ? renderCountdown(readiness.summary.countdown)
             : null,

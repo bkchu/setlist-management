@@ -1,3 +1,4 @@
+import { MAX_NOTES_LENGTH, MAX_TITLE_LENGTH } from "@/lib/limits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -260,6 +261,7 @@ export function SongForm({
         </Label>
         <Input
           id="title"
+              maxLength={MAX_TITLE_LENGTH}
           name="title"
           value={formData.title}
           onChange={handleChange}
@@ -279,6 +281,7 @@ export function SongForm({
         </Label>
         <Input
           id="artist"
+              maxLength={MAX_TITLE_LENGTH}
           name="artist"
           value={formData.artist}
           onChange={handleChange}
@@ -297,6 +300,7 @@ export function SongForm({
         </Label>
         <Textarea
           id="notes"
+              maxLength={MAX_NOTES_LENGTH}
           name="notes"
           value={formData.notes}
           onChange={handleChange}

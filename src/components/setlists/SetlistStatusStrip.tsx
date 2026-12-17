@@ -33,16 +33,16 @@ function SetlistStatusStrip({
   return (
     <div
       className={cn(
-        'flex items-center gap-4 rounded-md border border-hairline px-3.5 py-1.5',
+        'flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-hairline px-3.5 py-1.5',
         'font-mono text-label text-fg-muted'
       )}
     >
-      <span className="text-fg">{songCountLabel}</span>
+      <span className="whitespace-nowrap text-fg">{songCountLabel}</span>
 
       {attentionLabel ? (
         <>
           <span aria-hidden>·</span>
-          <span className="text-coral">{attentionLabel}</span>
+          <span className="whitespace-nowrap text-coral">{attentionLabel}</span>
         </>
       ) : null}
 

@@ -1,3 +1,4 @@
+import { MAX_TITLE_LENGTH } from "@/lib/limits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -143,6 +144,7 @@ export function SetlistForm({
             <Label htmlFor="name">Name</Label>
             <Input
               id="name"
+              maxLength={MAX_TITLE_LENGTH}
               value={name}
               onChange={(eventArgs) => {
                 setName(eventArgs.target.value);

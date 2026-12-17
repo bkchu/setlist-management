@@ -1,3 +1,4 @@
+import { MAX_NOTES_LENGTH } from "@/lib/limits";
 import { useCallback, useEffect, useState } from "react";
 import { Document, Page } from "react-pdf";
 import {
@@ -326,6 +327,7 @@ export function EditSongDialog({
                 Performance notes
               </Label>
               <Textarea
+                maxLength={MAX_NOTES_LENGTH}
                 value={editableSong.notes || ""}
                 onChange={(eventArgs) => handleNotesChange(eventArgs.target.value)}
                 placeholder="e.g., Skip verse 2, watch for tempo change"

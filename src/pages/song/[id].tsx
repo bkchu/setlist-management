@@ -208,7 +208,7 @@ export default function SongPage() {
               <div className="text-label text-fg-dim uppercase tracking-wide mb-2">
                 Notes
               </div>
-              <p className="text-body text-fg max-w-prose">{song.notes}</p>
+              <p className="text-body text-fg max-w-prose whitespace-pre-line [overflow-wrap:anywhere]">{song.notes}</p>
             </section>
           ) : null}
 
@@ -241,36 +241,29 @@ export default function SongPage() {
                   Prefills when you add this song to a setlist. Override per setlist if needed.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="ghost"
-                  onClick={() => setSectionOrder([])}
-                  disabled={sectionOrder.length === 0 || isSavingOrder}
-                >
-                  Clear
-                </Button>
-                <Button
-                  onClick={handleSaveSectionOrder}
-                  disabled={isSavingOrder}
-                >
-                  {isSavingOrder ? (
-                    <>
-                      <Loader2Icon
-                        className="h-3 w-3 animate-spin"
-                        strokeWidth={1.75}
-                      />
-                      Saving
-                    </>
-                  ) : (
-                    "Save order"
-                  )}
-                </Button>
-              </div>
             </div>
             <SectionOrderEditor
               value={sectionOrder}
               onChange={setSectionOrder}
             />
+            <div className="mt-4 flex justify-end">
+              <Button
+                onClick={handleSaveSectionOrder}
+                disabled={isSavingOrder}
+              >
+                {isSavingOrder ? (
+                  <>
+                    <Loader2Icon
+                      className="h-3 w-3 animate-spin"
+                      strokeWidth={1.75}
+                    />
+                    Saving
+                  </>
+                ) : (
+                  "Save order"
+                )}
+              </Button>
+            </div>
           </section>
         </div>
       </main>

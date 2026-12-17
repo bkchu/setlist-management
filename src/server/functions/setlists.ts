@@ -1,3 +1,4 @@
+import { MAX_NOTES_LENGTH, MAX_TITLE_LENGTH } from "@/lib/limits";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -18,7 +19,7 @@ const setlistSongSchema = z.object({
   songId: z.string(),
   order: z.number().optional(),
   key: z.string().nullish(),
-  notes: z.string().nullish(),
+  notes: z.string().max(MAX_NOTES_LENGTH).nullish(),
   sectionOrder: sectionOrderSchema.nullish(),
 });
 
@@ -38,7 +39,7 @@ const getSetlistFn = createServerFn({ method: "GET" })
 const createSetlistFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
-    parseInput(z.object({ organizationId: idSchema, name: z.string(), date: z.string() })),
+    parseInput(z.object({ organizationId: idSchema, name: z.string().max(MAX_TITLE_LENGTH), date: z.string() })),
   )
   .handler(({ context, data }) => createSetlist(context.database, context.actor, data));
 
@@ -50,7 +51,7 @@ const updateSetlistFn = createServerFn({ method: "POST" })
       z.object({
         setlistId: idSchema,
         payload: z.object({
-          name: z.string().optional(),
+          name: z.string().max(MAX_TITLE_LENGTH).optional(),
           date: z.string().optional(),
           songs: z.array(setlistSongSchema).optional(),
         }),

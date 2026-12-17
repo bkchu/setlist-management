@@ -1,11 +1,15 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { format } from "date-fns";
+import { formatDayWithYear } from "@/lib/dates";
 import { ArrowRightIcon } from "lucide-react";
 import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+
+const VISIBLE_ENTRIES = 12;
 
 interface KeyHistoryEntry {
   id: string;
@@ -24,13 +28,18 @@ interface SongKeyHistoryProps {
  * shows the originating setlist with a jump link.
  */
 export function SongKeyHistory({ keyHistory }: SongKeyHistoryProps) {
+  const [showAll, setShowAll] = useState(false);
+
   if (!keyHistory || keyHistory.length === 0) {
     return null;
   }
 
+  const hiddenCount = showAll ? 0 : Math.max(keyHistory.length - VISIBLE_ENTRIES, 0);
+  const visibleEntries = showAll ? keyHistory : keyHistory.slice(0, VISIBLE_ENTRIES);
+
   return (
     <div className="flex flex-wrap gap-1.5">
-      {keyHistory.map((entry) => (
+      {visibleEntries.map((entry) => (
         <HoverCard key={entry.id} openDelay={200} closeDelay={100}>
           <HoverCardTrigger asChild>
             <Link
@@ -40,7 +49,7 @@ export function SongKeyHistory({ keyHistory }: SongKeyHistoryProps) {
             >
               <span className="font-mono text-label text-fg">{entry.key}</span>
               <span className="font-mono text-label text-fg-dim group-hover:text-fg-muted">
-                {format(new Date(entry.playedAt), "MMM d")}
+                {formatDayWithYear(new Date(entry.playedAt), "MMM d")}
               </span>
             </Link>
           </HoverCardTrigger>
@@ -60,6 +69,15 @@ export function SongKeyHistory({ keyHistory }: SongKeyHistoryProps) {
           </HoverCardContent>
         </HoverCard>
       ))}
+      {hiddenCount > 0 ? (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="inline-flex items-center rounded-sm px-2 py-1 touch:min-h-11 touch:px-3 font-mono text-label text-fg-muted transition-colors duration-fast ease-out-quart hover:text-fg"
+        >
+          Show {hiddenCount} more
+        </button>
+      ) : null}
     </div>
   );
 }

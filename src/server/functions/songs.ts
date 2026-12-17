@@ -1,3 +1,4 @@
+import { MAX_NOTES_LENGTH, MAX_TITLE_LENGTH } from "@/lib/limits";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createSong, deleteSong, getSong, listSongs, updateSong } from "@/server/services/songs";
@@ -26,9 +27,9 @@ const createSongFn = createServerFn({ method: "POST" })
     parseInput(
       z.object({
         organizationId: idSchema,
-        title: z.string(),
-        artist: z.string().optional(),
-        notes: z.string().optional(),
+        title: z.string().max(MAX_TITLE_LENGTH),
+        artist: z.string().max(MAX_TITLE_LENGTH).optional(),
+        notes: z.string().max(MAX_NOTES_LENGTH).optional(),
         defaultSectionOrder: sectionOrderSchema.optional(),
         ...songFilePartsSchema,
       }),
@@ -44,9 +45,9 @@ const updateSongFn = createServerFn({ method: "POST" })
       z.object({
         songId: idSchema,
         patch: z.object({
-          title: z.string().optional(),
-          artist: z.string().optional(),
-          notes: z.string().optional(),
+          title: z.string().max(MAX_TITLE_LENGTH).optional(),
+          artist: z.string().max(MAX_TITLE_LENGTH).optional(),
+          notes: z.string().max(MAX_NOTES_LENGTH).optional(),
           defaultSectionOrder: sectionOrderSchema.optional(),
           ...songFilePartsSchema,
         }),

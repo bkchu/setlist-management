@@ -43,7 +43,7 @@ const Header = ({
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 flex h-14 touch:h-16 w-full items-center justify-between gap-2 sm:gap-4",
+        "sticky top-0 z-20 flex min-h-14 touch:min-h-16 py-1.5 w-full items-center justify-between gap-2 sm:gap-4",
         "border-b border-hairline bg-surface-base",
         "px-4 sm:px-6",
         className
@@ -73,7 +73,7 @@ const Header = ({
             brand ? "hidden md:flex" : "flex"
           )}
         >
-          <h1 className="truncate text-headline text-fg">{title}</h1>
+          <h1 className="line-clamp-2 break-words text-headline text-fg">{title}</h1>
           {subtitle ? (
             <p className="truncate text-label text-fg-muted">{subtitle}</p>
           ) : null}

@@ -37,6 +37,9 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import "@/lib/pdf-worker";
 
+// Kept visible when a long name is cut, so versions and extensions stay readable.
+const FILE_NAME_TAIL = 14;
+
 interface SongFileManagerProps {
   song: Song;
   onFilesChange: (keyedFiles: KeyedSongFiles) => Promise<unknown> | void;
@@ -102,6 +105,21 @@ function FilePreviewContent({
         <Document
           file={url}
           onLoadError={handleReady}
+          error={
+            <p
+              className="px-4 py-12 text-center text-label text-fg-muted"
+              style={{ width }}
+            >
+              This PDF could not be shown.{" "}
+              <button
+                type="button"
+                onClick={onOpen}
+                className="text-honey hover:underline"
+              >
+                Open file
+              </button>
+            </p>
+          }
           loading={
             <div
               className="flex items-center justify-center py-12"
@@ -477,8 +495,16 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                         <span className="inline-flex items-center rounded-sm border border-hairline px-1.5 py-0.5 font-mono text-label text-fg-muted shrink-0">
                           {typeLabel}
                         </span>
-                        <span className="truncate text-body text-fg">
-                          {file.name}
+                        <span
+                          title={file.name}
+                          className="flex min-w-0 text-body text-fg"
+                        >
+                          <span className="truncate">
+                            {file.name.slice(0, -FILE_NAME_TAIL)}
+                          </span>
+                          <span className="shrink-0 whitespace-pre">
+                            {file.name.slice(-FILE_NAME_TAIL)}
+                          </span>
                         </span>
                       </div>
                       <div className="flex items-center gap-0.5 shrink-0">

@@ -30,4 +30,11 @@ function formatSetlistCountdown(
   return { kind: 'past', days: Math.abs(days) };
 }
 
-export { formatSetlistCountdown };
+/** Formats a day with the given pattern and adds the year when the date is not in the current year. */
+function formatDayWithYear(date: Date, pattern: string, now: Date = new Date()): string {
+  const withYear = date.getFullYear() === now.getFullYear() ? pattern : `${pattern}, yyyy`;
+
+  return format(date, withYear);
+}
+
+export { formatDayWithYear, formatSetlistCountdown };
