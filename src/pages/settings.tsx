@@ -104,7 +104,7 @@ function QuickAccessSongSlot({
           Add song to slot {index + 1}
         </span>
         <PlusIcon
-          className="h-3.5 w-3.5 text-fg-dim group-hover:text-fg"
+          className="h-3.5 w-3.5 touch:h-[18px] touch:w-[18px] text-fg-dim group-hover:text-fg"
           strokeWidth={1.75}
         />
       </button>

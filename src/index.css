@@ -182,3 +182,20 @@
     background: var(--bg-overlay);
   }
 }
+
+/* Finger-sized hit area around a control that stays visually small. Touch only. */
+@media (pointer: coarse) {
+  :where(.tap-target) {
+    position: relative;
+  }
+
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+}

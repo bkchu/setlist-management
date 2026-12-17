@@ -91,7 +91,7 @@ export function OneTouchSongItem({
             size="icon"
             onClick={onRemove}
             className={cn(
-              "h-8 w-8 text-muted-foreground/60 opacity-0 transition-all",
+              "h-8 w-8 text-muted-foreground/60 mouse:opacity-0 transition-all",
               "hover:bg-destructive/10 hover:text-destructive",
               "focus-visible:opacity-100",
               "group-hover:opacity-100"

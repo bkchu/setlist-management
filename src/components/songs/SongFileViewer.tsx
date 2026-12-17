@@ -153,7 +153,7 @@ export function SongFileViewer({ song }: SongFileViewerProps) {
                 setSelectedFileIndex(0);
               }}
               className={cn(
-                "flex items-center gap-1.5 rounded-sm border px-2 py-1 font-mono text-label transition-colors duration-fast ease-out-quart",
+                "flex items-center justify-center gap-1.5 rounded-sm border px-2 py-1 font-mono text-label transition-colors duration-fast ease-out-quart touch:min-h-11 touch:min-w-11 touch:px-3 touch:text-body",
                 selectedKey === key
                   ? "border-honey text-honey bg-honey-soft"
                   : "border-hairline text-fg-muted hover:text-fg hover:bg-surface-elevated"

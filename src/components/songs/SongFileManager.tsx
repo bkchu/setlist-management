@@ -403,7 +403,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                   type="button"
                   onClick={() => selectKey(key)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-sm border px-2 py-1",
+                    "inline-flex items-center justify-center gap-1 rounded-sm border px-2 py-1 touch:min-h-11 touch:min-w-11 touch:px-3 touch:text-body",
                     "font-mono text-label transition-colors duration-fast ease-out-quart",
                     "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
                     isSelected
@@ -531,7 +531,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                         <Button
                           variant="destructive"
                           size="icon-sm"
-                          className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+                          className="mouse:opacity-0 mouse:group-hover:opacity-100 mouse:focus-visible:opacity-100 transition-opacity"
                           onClick={(eventArgs) => {
                             eventArgs.stopPropagation();
                             setFileToDelete(file);

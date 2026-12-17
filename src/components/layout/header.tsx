@@ -97,7 +97,7 @@ const Header = ({
             <button
               type="button"
               aria-label="Account menu"
-              className="md:hidden inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-fg-muted text-label transition-colors duration-fast ease-out-quart hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
+              className="md:hidden inline-flex h-7 w-7 touch:h-11 touch:w-11 touch:text-body shrink-0 items-center justify-center rounded-full bg-surface-elevated text-fg-muted text-label transition-colors duration-fast ease-out-quart hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
             >
               {initial}
             </button>

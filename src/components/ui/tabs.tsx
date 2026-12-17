@@ -31,7 +31,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "relative inline-flex items-center whitespace-nowrap pb-2 pt-1",
+      "relative inline-flex items-center whitespace-nowrap pb-2 pt-1 touch:min-h-11",
       "text-title text-fg-muted",
       "transition-colors duration-fast ease-out-quart",
       "hover:text-fg",

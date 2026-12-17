@@ -278,7 +278,7 @@ The primary repeating component for setlists, songs, and most list views.
 - **Padding:** 10px vertical / 16px horizontal, 44px row height (mobile-tap-safe).
 - **Hover:** Background fades to `bg-elevated` over 150ms ease-out-quart. No translate, no shadow, no scale.
 - **Active / selected:** Background `bg-elevated` + title text color `accent`. A 1px solid `accent` left edge (full-height, 1px wide — *this is the only sanctioned vertical accent stripe in the system and it is exactly 1px*).
-- **Action affordances:** Right-aligned ghost icon buttons that appear at row hover via opacity, not via mount.
+- **Action affordances:** Right-aligned ghost icon buttons. With a mouse they appear at row hover via opacity, not via mount. On touch they are always visible.
 
 ### Cards (used sparingly)
 
@@ -308,10 +308,22 @@ The primary repeating component for setlists, songs, and most list views.
 - **Input:** No border, transparent background, full-width header. Bottom hairline separates from results.
 - **Results:** Row-list pattern; selected row gets accent left edge.
 
+### Touch (iPad first)
+
+The iPad is the primary device. The sizes above are the mouse layout; touch gets its own.
+
+- **Detect the input, not the width.** Use the `touch:` variant (`pointer: coarse`) and the `mouse:` variant (`hover: hover` and `pointer: fine`). An iPad is wider than `md` and has no mouse, so `md:` must never stand in for "has a mouse".
+- **Hit area:** every tappable control is at least 44px by 44px on touch. Buttons, inputs, selects, menu items, tabs, chips and nav items grow to 44px. A control that must stay small (checkbox, switch, drag handle, inline text link) takes the `tap-target` class, which adds an invisible 44px hit area.
+- **Icons:** 18px inside text buttons and fields, 20px in icon-only buttons and navigation. 14px is the mouse size.
+- **Hover:** hover styles apply only with a mouse (`hoverOnlyWhenSupported`). Nothing is hidden behind hover on touch; on iPad Safari a hover-revealed control costs the first tap.
+- **Inputs:** 16px text on touch. iPhone Safari zooms the page on focus below that.
+- **Check:** `harness/touch-audit.mjs` in the wiki lists any tappable control under 44px at iPad and iPhone sizes. It should report zero.
+
 ## 6. Do's and Don'ts
 
 ### Do:
 
+- **Do** size for touch with `touch:` and reveal-on-hover with `mouse:`; never with a width breakpoint.
 - **Do** use OKLCH for every color value. Never `#000`, never `#fff`, never raw hex if a token exists.
 - **Do** use the honey accent on ≤10% of any surface (The One Voice Rule).
 - **Do** use rows for repeating content; reserve cards for single highlighted objects.

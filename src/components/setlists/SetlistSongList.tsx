@@ -182,10 +182,13 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           aria-label="Reorder"
           {...attributes}
           {...listeners}
-          className="cursor-grab active:cursor-grabbing text-fg-dim hover:text-fg-muted touch-manipulation -m-1 p-1 inline-flex items-center justify-center"
+          className="cursor-grab active:cursor-grabbing text-fg-dim hover:text-fg-muted touch-manipulation -m-1 p-1 inline-flex items-center justify-center tap-target"
           style={{ touchAction: "none" }}
         >
-          <GripVertical className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <GripVertical
+            className="h-3.5 w-3.5 touch:h-5 touch:w-5"
+            strokeWidth={1.75}
+          />
         </button>
 
         {/* Position number (mono) */}
@@ -230,9 +233,9 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           />
         </div>
 
-        {/* Row actions. Mobile: single overflow menu. Desktop: inline icons,
-            hover-revealed. Drag handle on the left lets touch users reorder. */}
-        <div className="md:hidden shrink-0">
+        {/* Row actions. Touch and narrow screens: single overflow menu. Wide
+            screens with a mouse: inline icons, hover-revealed. */}
+        <div className="md:mouse:hidden shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -271,7 +274,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           </DropdownMenu>
         </div>
 
-        <div className="hidden md:flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-out-quart">
+        <div className="hidden md:mouse:flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-out-quart">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

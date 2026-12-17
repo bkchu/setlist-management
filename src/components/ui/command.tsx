@@ -45,14 +45,14 @@ const CommandInput = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
   <div
-    className="flex items-center border-b border-hairline px-3.5 h-11"
+    className="flex items-center border-b border-hairline px-3.5 h-11 touch:h-12"
     cmdk-input-wrapper=""
   >
     <MagnifyingGlassIcon className="mr-2.5 h-3.5 w-3.5 shrink-0 text-fg-dim" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
-        "flex h-full w-full bg-transparent text-body text-fg",
+        "flex h-full w-full bg-transparent text-body text-fg touch:text-base",
         "outline-none placeholder:text-fg-dim",
         "disabled:cursor-not-allowed disabled:opacity-40",
         className
@@ -132,7 +132,7 @@ const CommandItem = React.forwardRef<
     ref={ref}
     className={cn(
       "relative flex cursor-default select-none items-center gap-2",
-      "rounded-sm px-2.5 py-2 text-body text-fg outline-none",
+      "rounded-sm px-2.5 py-2 text-body text-fg outline-none touch:min-h-11",
       "data-[selected=true]:bg-surface-elevated data-[selected=true]:text-fg",
       "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40",
       "[&_svg]:pointer-events-none [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0 [&_svg]:text-fg-muted",

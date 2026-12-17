@@ -11,7 +11,7 @@ const Textarea = React.forwardRef<
       className={cn(
         "flex min-h-[80px] w-full rounded-md",
         "border border-hairline bg-surface-sunken",
-        "px-3 py-2 text-body text-fg",
+        "px-3 py-2 text-body text-fg touch:text-base",
         "transition-colors duration-fast ease-out-quart",
         "placeholder:text-fg-dim",
         "hover:border-hairline-strong",

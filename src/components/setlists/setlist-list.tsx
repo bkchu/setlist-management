@@ -214,7 +214,7 @@ export function SetlistList({
 
                     {/* Actions */}
                     <div
-                      className="shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity duration-fast ease-out-quart"
+                      className="shrink-0 mouse:opacity-0 mouse:group-hover:opacity-100 mouse:focus-within:opacity-100 transition-opacity duration-fast ease-out-quart"
                       onClick={(eventArgs) => eventArgs.preventDefault()}
                     >
                       <DropdownMenu>

@@ -11,6 +11,7 @@ const buttonVariants = cva(
     "transition-colors duration-fast ease-out-quart",
     "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
     "disabled:pointer-events-none disabled:opacity-40",
+    "touch:[&_svg]:h-[18px] touch:[&_svg]:w-[18px]",
   ].join(" "),
   {
     variants: {
@@ -35,11 +36,12 @@ const buttonVariants = cva(
       },
       size: {
         // 32px h, 8/14 padding — the system default.
-        default: "h-8 px-3.5 text-title",
-        sm: "h-7 px-2.5 text-label",
-        lg: "h-10 px-5 text-title",
-        icon: "h-8 w-8",
-        "icon-sm": "h-7 w-7",
+        default: "h-8 px-3.5 text-title touch:h-11 touch:px-4",
+        sm: "h-7 px-2.5 text-label touch:h-11 touch:px-3.5 touch:text-body",
+        lg: "h-10 px-5 text-title touch:h-12",
+        icon: "h-8 w-8 touch:h-11 touch:w-11 touch:[&_svg]:h-5 touch:[&_svg]:w-5",
+        "icon-sm":
+          "h-7 w-7 touch:h-11 touch:w-11 touch:[&_svg]:h-5 touch:[&_svg]:w-5",
       },
     },
     defaultVariants: {

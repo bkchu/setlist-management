@@ -22,7 +22,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-[34px] w-full items-center justify-between gap-2 whitespace-nowrap",
+      "flex h-[34px] w-full items-center justify-between gap-2 whitespace-nowrap touch:h-11",
       "rounded-md border border-hairline bg-surface-sunken px-3 py-2",
       "text-body text-fg",
       "transition-colors duration-fast ease-out-quart",
@@ -37,7 +37,7 @@ const SelectTrigger = React.forwardRef<
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <CaretSortIcon className="h-3.5 w-3.5 text-fg-dim" />
+      <CaretSortIcon className="h-3.5 w-3.5 text-fg-dim touch:h-[18px] touch:w-[18px]" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -138,7 +138,7 @@ const SelectItem = React.forwardRef<
     ref={ref}
     className={cn(
       "relative flex w-full cursor-default select-none items-center",
-      "rounded-sm py-1.5 pl-2 pr-8 text-body text-fg outline-none",
+      "rounded-sm py-1.5 pl-2 pr-8 text-body text-fg outline-none touch:min-h-11",
       "focus:bg-surface-elevated focus:text-fg",
       "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
       className

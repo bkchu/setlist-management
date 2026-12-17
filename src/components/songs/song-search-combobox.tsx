@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { Song } from "@/types";
 
 const triggerClasses = cn(
-  "flex h-[34px] w-full items-center gap-2.5 rounded-md",
+  "flex h-[34px] w-full items-center gap-2.5 rounded-md touch:h-11 touch:[&_svg]:h-[18px] touch:[&_svg]:w-[18px]",
   "border border-hairline bg-surface-sunken px-3",
   "text-body text-fg",
   "transition-colors duration-fast ease-out-quart",

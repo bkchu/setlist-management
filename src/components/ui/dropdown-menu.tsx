@@ -22,12 +22,13 @@ const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 const menuItemClasses = [
   "relative flex cursor-default select-none items-center gap-2",
-  "rounded-sm px-2 py-1.5 text-body text-fg outline-none",
+  "rounded-sm px-2 py-1.5 text-body text-fg outline-none touch:min-h-11 touch:px-3",
   "transition-colors duration-fast ease-out-quart",
   "focus:bg-surface-elevated focus:text-fg",
   "data-[highlighted]:bg-surface-elevated data-[highlighted]:text-fg",
   "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
   "[&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:text-fg-muted",
+  "touch:[&_svg]:h-[18px] touch:[&_svg]:w-[18px]",
 ].join(" ");
 
 const menuContentClasses = [

@@ -8,6 +8,8 @@ product
 
 Worship teams: one leader building setlists (laptop, midweek), multiple band members checking assigned songs (phone or tablet during rehearsal). Not a performance-time display tool — a coordination and planning tool used in calm, focused conditions.
 
+The iPad is the primary device (decided 2026-12-16). Most of the team reads and edits on one, and charts are read from it in fullscreen. Design for touch first; a laptop with a mouse gets the denser layout.
+
 ## Product Purpose
 
 Setlist management for worship music teams. Leaders build services, musicians check what they're playing, everyone stays coordinated. Success = zero confusion before Sunday. The tool should disappear; the music is what matters.
@@ -38,4 +40,4 @@ Focused. Precise. Unhurried. The tool earns trust by being completely legible an
 
 ## Accessibility & Inclusion
 
-WCAG AA minimum. Readable in mixed ambient light (church offices, rehearsal rooms, not just dim screens). Adequate touch targets for phone use during rehearsal.
+WCAG AA minimum. Readable in mixed ambient light (church offices, rehearsal rooms, not just dim screens). On touch devices every tappable control is at least 44px and nothing depends on hover.

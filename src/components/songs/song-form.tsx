@@ -274,7 +274,7 @@ export function SongForm({
           value={formData.title}
           onChange={handleChange}
           placeholder="Amazing Grace"
-          className="h-10 sm:h-11"
+          className="h-11"
           required
         />
       </div>
@@ -293,7 +293,7 @@ export function SongForm({
           value={formData.artist}
           onChange={handleChange}
           placeholder="John Newton"
-          className="h-10 sm:h-11"
+          className="h-11"
         />
       </div>
 
@@ -353,7 +353,7 @@ export function SongForm({
                   Select Key
                 </Label>
                 <Select value={selectedKey} onValueChange={setSelectedKey}>
-                  <SelectTrigger className="w-full h-10 sm:h-9">
+                  <SelectTrigger className="w-full">
                     <SelectValue placeholder="Select a key" />
                   </SelectTrigger>
                   <SelectContent>
@@ -505,7 +505,7 @@ export function SongForm({
         </div>
       ) : (
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="submit" disabled={isSubmitting} className="h-10 sm:h-9">
+          <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? (
               <>
                 <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />

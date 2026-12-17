@@ -242,7 +242,7 @@ export function SongList({
                           "transition-opacity",
                           isOneTouch
                             ? "opacity-100 text-honey hover:text-honey"
-                            : "opacity-100 md:opacity-0 md:group-hover:opacity-100 text-fg-muted"
+                            : "mouse:opacity-0 mouse:group-hover:opacity-100 mouse:focus-visible:opacity-100 text-fg-muted"
                         )}
                         onClick={(eventArgs) =>
                           toggleOneTouch(song, eventArgs)
@@ -261,7 +261,7 @@ export function SongList({
                             variant="ghost"
                             size="icon-sm"
                             aria-label="Actions"
-                            className="opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                            className="mouse:opacity-0 mouse:group-hover:opacity-100 mouse:focus-visible:opacity-100"
                           >
                             <MoreHorizontal
                               className="h-3.5 w-3.5"

@@ -57,7 +57,10 @@ export function MobileNav() {
                   className="absolute top-0 left-1/2 -translate-x-1/2 h-px w-8 bg-honey"
                 />
               ) : null}
-              <Icon className="h-4 w-4" strokeWidth={isActive ? 2 : 1.75} />
+              <Icon
+                className="h-4 w-4 touch:h-5 touch:w-5"
+                strokeWidth={isActive ? 2 : 1.75}
+              />
               <span className="text-label leading-none">{item.name}</span>
             </Link>
           );

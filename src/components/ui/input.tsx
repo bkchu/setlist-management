@@ -11,7 +11,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         className={cn(
           [
-            "flex h-[34px] w-full rounded-md",
+            // 16px text on touch: iPhone Safari zooms the page when a focused input's text is smaller.
+            "flex h-[34px] w-full rounded-md touch:h-11 touch:text-base",
             "border border-hairline bg-surface-sunken",
             "px-3 py-2 text-body text-fg",
             "transition-colors duration-fast ease-out-quart",

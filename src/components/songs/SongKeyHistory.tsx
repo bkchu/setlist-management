@@ -36,7 +36,7 @@ export function SongKeyHistory({ keyHistory }: SongKeyHistoryProps) {
             <Link
               to="/setlist/$id"
               params={{ id: entry.setlistId }}
-              className="group inline-flex items-center gap-2 rounded-sm border border-hairline px-2 py-1 transition-colors duration-fast ease-out-quart hover:border-hairline-strong hover:bg-surface-elevated"
+              className="group inline-flex items-center gap-2 rounded-sm border border-hairline px-2 py-1 touch:min-h-11 touch:px-3 transition-colors duration-fast ease-out-quart hover:border-hairline-strong hover:bg-surface-elevated"
             >
               <span className="font-mono text-label text-fg">{entry.key}</span>
               <span className="font-mono text-label text-fg-dim group-hover:text-fg-muted">

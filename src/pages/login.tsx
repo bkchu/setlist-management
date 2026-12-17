@@ -256,7 +256,7 @@ export default function Login() {
                     <button
                       type="button"
                       onClick={() => setMode("forgotPassword")}
-                      className="text-label text-fg-muted hover:text-fg transition-colors duration-fast ease-out-quart"
+                      className="tap-target text-label text-fg-muted hover:text-fg transition-colors duration-fast ease-out-quart touch:text-body"
                     >
                       Forgot password?
                     </button>
@@ -339,7 +339,7 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() => setMode("register")}
-                    className="text-honey hover:underline"
+                    className="tap-target text-honey hover:underline"
                   >
                     Sign up
                   </button>
@@ -350,7 +350,7 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() => setMode("login")}
-                    className="text-honey hover:underline"
+                    className="tap-target text-honey hover:underline"
                   >
                     Sign in
                   </button>

@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
+  // Without this, iPad Safari spends the first tap on the hover style and needs a second tap to click.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./pages/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
@@ -157,5 +159,12 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // Screen width says nothing about the input: an iPad is wider than `md` and has no mouse.
+    require("tailwindcss/plugin")(({ addVariant }) => {
+      addVariant("touch", "@media (pointer: coarse)");
+      addVariant("mouse", "@media (hover: hover) and (pointer: fine)");
+    }),
+  ],
 };

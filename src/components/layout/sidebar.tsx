@@ -78,11 +78,15 @@ export function Sidebar() {
             });
             document.dispatchEvent(eventArgs);
           }}
-          className="group flex w-full items-center gap-2 px-2.5 h-8 rounded-md border border-hairline bg-surface-base text-fg-muted hover:bg-surface-elevated hover:text-fg transition-colors duration-fast ease-out-quart focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-sunken"
+          className="group flex w-full items-center gap-2 px-2.5 h-8 touch:h-11 touch:gap-3 touch:[&_svg]:h-[18px] touch:[&_svg]:w-[18px] rounded-md border border-hairline bg-surface-base text-fg-muted hover:bg-surface-elevated hover:text-fg transition-colors duration-fast ease-out-quart focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-sunken"
         >
           <SearchIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-          <span className="flex-1 text-left text-label">Search</span>
-          <kbd className="font-mono text-label text-fg-dim">⌘K</kbd>
+          <span className="flex-1 text-left text-label touch:text-body">
+            Search
+          </span>
+          <kbd className="font-mono text-label text-fg-dim touch:hidden">
+            ⌘K
+          </kbd>
         </button>
       </div>
 

@@ -139,7 +139,7 @@ function FilterPill({
     <button
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-label transition-colors duration-fast ease-out-quart",
+        "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-label transition-colors duration-fast ease-out-quart touch:min-h-11 touch:px-3.5 touch:text-body",
         isActive
           ? "border-honey/40 bg-honey-soft text-honey"
           : "border-hairline text-fg-muted hover:bg-surface-elevated hover:text-fg"

@@ -33,7 +33,7 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
             key={item.href}
             to={item.href}
             className={cn(
-              "group relative inline-flex items-center gap-2 px-2.5 h-8 rounded-md",
+              "group relative inline-flex items-center gap-2 px-2.5 h-8 rounded-md touch:h-11 touch:gap-3",
               "text-title transition-colors duration-fast ease-out-quart",
               isActive
                 ? "bg-surface-elevated text-fg"
@@ -48,7 +48,7 @@ export function SidebarNav({ items, className }: SidebarNavProps) {
             )}
             <Icon
               className={cn(
-                "h-3.5 w-3.5 shrink-0",
+                "h-3.5 w-3.5 shrink-0 touch:h-5 touch:w-5",
                 isActive ? "text-fg" : "text-fg-dim group-hover:text-fg-muted"
               )}
               strokeWidth={1.75}

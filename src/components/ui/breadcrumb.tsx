@@ -16,16 +16,19 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
   return (
     <nav
       className={cn(
-        "flex items-center gap-1.5 text-label text-fg-muted",
+        "flex items-center gap-1.5 text-label text-fg-muted touch:text-body",
         className
       )}
     >
       <Link
         to="/"
-        className="inline-flex items-center text-fg-dim hover:text-fg transition-colors duration-fast ease-out-quart"
+        className="inline-flex items-center justify-center text-fg-dim hover:text-fg transition-colors duration-fast ease-out-quart touch:h-11 touch:w-11 touch:-ml-3"
         aria-label="Home"
       >
-        <HomeIcon className="h-3 w-3" strokeWidth={1.75} />
+        <HomeIcon
+          className="h-3 w-3 touch:h-[18px] touch:w-[18px]"
+          strokeWidth={1.75}
+        />
       </Link>
       {items.map((item, index) => (
         <div
@@ -39,7 +42,7 @@ export function Breadcrumb({ items, className }: BreadcrumbProps) {
           <Link
             {...item.link}
             className={cn(
-              "hover:text-fg transition-colors duration-fast ease-out-quart",
+              "inline-flex items-center hover:text-fg transition-colors duration-fast ease-out-quart touch:min-h-11 touch:px-1",
               index === items.length - 1 && "text-fg"
             )}
           >
