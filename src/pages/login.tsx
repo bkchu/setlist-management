@@ -77,6 +77,20 @@ export default function Login() {
     );
   }, [qpMode]);
 
+  useEffect(() => {
+    // One try per tab, so a failed dev sign-in lands on the normal form and does not loop.
+    if (
+      import.meta.env.DEV &&
+      import.meta.env.VITE_DEV_SIGN_IN === "1" &&
+      !isLoading &&
+      !user &&
+      !window.sessionStorage.getItem("dev-sign-in-tried")
+    ) {
+      window.sessionStorage.setItem("dev-sign-in-tried", "1");
+      window.location.replace("/api/auth/dev/sign-in");
+    }
+  }, [isLoading, user]);
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",

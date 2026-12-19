@@ -1,3 +1,4 @@
+import { devSignInPlugin } from "@/server/dev-sign-in-plugin";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
@@ -119,7 +120,11 @@ function createAuth(database: Database) {
       // Lets a Google or GitHub sign-in attach to the migrated user with the same email.
       accountLinking: { enabled: true, trustedProviders: ["google", "github"] },
     },
-    plugins: createAuthPlugins(invitePlugin(database), createSignInLinkPlugin(database)),
+    plugins: createAuthPlugins(
+      invitePlugin(database),
+      createSignInLinkPlugin(database),
+      devSignInPlugin(),
+    ),
   });
 }
 
