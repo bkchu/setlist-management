@@ -300,6 +300,35 @@ describe("songs", () => {
     );
   });
 
+  it("should keep every unchanged, renamed, moved and reordered file's id when a song is saved again", async () => {
+    const plain = createUploadedFile(home.organizationId, "plain.pdf");
+    const first = createUploadedFile(home.organizationId, "first.pdf");
+    const second = createUploadedFile(home.organizationId, "second.pdf");
+    const created = await createSong(context.database, member, {
+      organizationId: home.organizationId,
+      title: "Stable Ids",
+      files: [plain],
+      keyedFiles: { G: [first, second] },
+    });
+    const untouched = await updateSong(context.database, member, {
+      songId: created.id,
+      patch: { title: "Stable Ids Again", files: created.files, keyedFiles: created.keyedFiles },
+    });
+    const rearranged = await updateSong(context.database, member, {
+      songId: created.id,
+      patch: {
+        files: [],
+        keyedFiles: { G: [second, { ...first, id: randomUUID(), name: "renamed.pdf" }], A: [plain] },
+      },
+    });
+
+    expect(untouched.files?.map((file) => file.id)).toEqual([plain.id]);
+    expect(untouched.keyedFiles?.G?.map((file) => file.id)).toEqual([first.id, second.id]);
+    expect(rearranged.keyedFiles?.G?.map((file) => file.id)).toEqual([second.id, first.id]);
+    expect(rearranged.keyedFiles?.A?.map((file) => file.id)).toEqual([plain.id]);
+    expect(storageCalls.removed).toEqual([]);
+  });
+
   it("should move a plain file under a key without deleting it", async () => {
     const file = createUploadedFile(home.organizationId, "legacy.pdf");
     const created = await createSong(context.database, member, {

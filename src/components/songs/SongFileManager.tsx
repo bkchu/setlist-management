@@ -5,9 +5,19 @@ import {
   ChevronDownIcon,
   ExternalLinkIcon,
   Loader2Icon,
+  PenLineIcon,
   PlusIcon,
   Trash2Icon,
 } from "lucide-react";
+import { useGetChartInkSummary } from "@/api/chart-ink/get";
+import { describeInkLoss } from "@/components/charts/ink/ink-copy";
+import { canHoldInk } from "@/components/charts/ink/ink-id";
+import { InkMarkings } from "@/components/charts/ink/ink-markings";
+import {
+  useFilesWithLastingInk,
+  useLastingMarkings,
+} from "@/components/charts/ink/use-chart-ink";
+import { ChartMarkupViewer } from "@/components/songs/chart-markup-viewer";
 import { Button } from "@/components/ui/button";
 import { KeyChips, countChartsByKey } from "@/components/songs/key-chips";
 import {
@@ -63,6 +73,10 @@ function FilePreviewContent({
   onOpen: () => void;
 }) {
   const hasInlinePreview = isImage(file.name) || isPDF(file.name);
+  const markings = useLastingMarkings(
+    hasInlinePreview && canHoldInk(file.id) ? file.id : undefined,
+    1
+  );
   const isReadyWithoutPreview = Boolean(url) && !hasInlinePreview;
   const handleReady = useCallback(
     () => onReady(file.path),
@@ -88,14 +102,16 @@ function FilePreviewContent({
 
   if (isImage(file.name)) {
     return (
-      <img
-        src={url}
-        alt={file.name}
-        onLoad={handleReady}
-        onError={handleReady}
-        style={{ maxWidth: width }}
-        className="w-auto h-auto max-w-full object-contain rounded-lg border border-hairline shadow-ambient-low bg-surface-base"
-      />
+      <div className="relative h-fit w-fit max-w-full" style={{ maxWidth: width }}>
+        <img
+          src={url}
+          alt={file.name}
+          onLoad={handleReady}
+          onError={handleReady}
+          className="w-auto h-auto max-w-full object-contain rounded-lg border border-hairline shadow-ambient-low bg-surface-base"
+        />
+        <InkMarkings strokes={markings} />
+      </div>
     );
   }
 
@@ -132,14 +148,17 @@ function FilePreviewContent({
             </div>
           }
         >
-          <Page
-            pageNumber={1}
-            width={width}
-            renderTextLayer={false}
-            renderAnnotationLayer={false}
-            onRenderSuccess={handleReady}
-            onRenderError={handleReady}
-          />
+          <div className="relative">
+            <Page
+              pageNumber={1}
+              width={width}
+              renderTextLayer={false}
+              renderAnnotationLayer={false}
+              onRenderSuccess={handleReady}
+              onRenderError={handleReady}
+            />
+            <InkMarkings strokes={markings} />
+          </div>
         </Document>
       </div>
     );
@@ -186,6 +205,20 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<SongFile | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [fileToMarkUp, setFileToMarkUp] = useState<SongFile | null>(null);
+  const { data: inkSummary } = useGetChartInkSummary({
+    songFileId: fileToDelete && canHoldInk(fileToDelete.id) ? fileToDelete.id : undefined,
+  });
+  const inkLoss = describeInkLoss(inkSummary);
+  const inkFileIds = useMemo(
+    () =>
+      Object.values(allKeyedFiles)
+        .flat()
+        .map((file) => file.id)
+        .filter(canHoldInk),
+    [allKeyedFiles],
+  );
+  const markedFileIds = useFilesWithLastingInk(inkFileIds);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewNode, setPreviewNode] = useState<HTMLDivElement | null>(null);
   const [previewWidth, setPreviewWidth] = useState(480);
@@ -508,6 +541,22 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                         </span>
                       </div>
                       <div className="flex items-center gap-0.5 shrink-0">
+                        {isPDF(file.name) || isImage(file.name) ? (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={(eventArgs) => {
+                              eventArgs.stopPropagation();
+                              setFileToMarkUp(file);
+                            }}
+                            aria-label={
+                              markedFileIds.has(file.id) ? "View markings" : "Mark up file"
+                            }
+                            className={markedFileIds.has(file.id) ? "text-honey" : undefined}
+                          >
+                            <PenLineIcon className="h-3 w-3" strokeWidth={1.75} />
+                          </Button>
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -610,6 +659,15 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
         )}
       </div>
 
+      {fileToMarkUp ? (
+        <ChartMarkupViewer
+          song={song}
+          musicalKey={selectedKey}
+          file={fileToMarkUp}
+          onClose={() => setFileToMarkUp(null)}
+        />
+      ) : null}
+
       <AlertDialog
         open={!!fileToDelete}
         onOpenChange={(open) => !open && setFileToDelete(null)}
@@ -620,7 +678,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
             <AlertDialogDescription>
               Permanently delete{" "}
               <span className="text-fg">{fileToDelete?.name}</span> from this
-              song. This cannot be undone.
+              song. This cannot be undone.{inkLoss ? ` ${inkLoss}` : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

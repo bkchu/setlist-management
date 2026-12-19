@@ -17,6 +17,8 @@ interface UseFileSlidesOptions {
   notesResolver?: (song: Song) => string;
   sectionOrderResolver?: (song: Song) => Song["defaultSectionOrder"];
   songOrderer?: (songs: Song[]) => Song[];
+  /** Narrows a song's charts for the resolved key, for a viewer that opens one chart. */
+  fileFilter?: (file: SongFile) => boolean;
 }
 
 // Safer signing that properly handles special characters in path segments (e.g., "#")
@@ -30,6 +32,7 @@ export function useFileSlides({
   notesResolver = () => "",
   sectionOrderResolver = () => undefined,
   songOrderer,
+  fileFilter,
 }: UseFileSlidesOptions) {
   const [numPages, setNumPages] = useState<Record<string, number>>({});
 
@@ -54,7 +57,8 @@ export function useFileSlides({
 
     for (const song of filteredSongs) {
       const key = keyResolver(song);
-      const relevantFiles = getFilesForKey(song, key);
+      const keyFiles = getFilesForKey(song, key);
+      const relevantFiles = fileFilter ? keyFiles.filter(fileFilter) : keyFiles;
       const notes = notesResolver(song);
       const sectionOrder = sectionOrderResolver(song);
 
@@ -71,6 +75,7 @@ export function useFileSlides({
     notesResolver,
     sectionOrderResolver,
     songOrderer,
+    fileFilter,
   ]);
 
   // Use TanStack Query to fetch signed URLs for all files

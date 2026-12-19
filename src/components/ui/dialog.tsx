@@ -30,8 +30,11 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    /** Extra props for the close button in the corner. */
+    closeProps?: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Close>;
+  }
+>(({ className, children, closeProps, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -50,6 +53,7 @@ const DialogContent = React.forwardRef<
     >
       {children}
       <DialogPrimitive.Close
+        {...closeProps}
         className={cn(
           "absolute right-3 top-3 h-7 w-7 inline-flex items-center justify-center touch:h-11 touch:w-11 touch:right-1.5 touch:top-1.5 touch:[&_svg]:h-5 touch:[&_svg]:w-5",
           "rounded-md text-fg-muted",

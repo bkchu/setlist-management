@@ -1,10 +1,29 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Music2Icon } from "lucide-react";
+import { Music2Icon, PenLineIcon, XIcon } from "lucide-react";
 import { Document, Page } from "react-pdf";
 import useEmblaCarousel from "embla-carousel-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SlideItem } from "@/types";
 import { NotesBar } from "./notes-bar";
+import { useGetSetInkOnOtherCharts } from "@/api/chart-ink/get";
+import { describeSetInkElsewhere } from "@/components/charts/ink/ink-copy";
+import {
+  hasSeenPen as readHasSeenPen,
+  markPenSeen,
+  readFingerDraws,
+  readInkSettings,
+  saveFingerDraws,
+  saveInkSettings,
+} from "@/components/charts/ink/ink-device";
+import { canHoldInk } from "@/components/charts/ink/ink-id";
+import { isStylusTouch } from "@/components/charts/ink/ink-input";
+import { InkLayer } from "@/components/charts/ink/ink-layer";
+import { InkToolbar } from "@/components/charts/ink/ink-toolbar";
+import type { InkPageRef, InkSettings } from "@/components/charts/ink/ink-types";
+import { useChartInk } from "@/components/charts/ink/use-chart-ink";
+import { HomeScreenHint } from "@/components/charts/home-screen-hint";
+import { CHART_BOTTOM_INSET, useChartZoom } from "@/components/charts/ink/use-chart-zoom";
+import { usePenTap } from "@/components/charts/ink/use-pen-tap";
 import "@/lib/pdf-worker";
 
 interface FileViewerProps {
@@ -14,6 +33,16 @@ interface FileViewerProps {
   initialSlide?: number;
   onPdfPageCountDiscovered?: (path: string, numPages: number) => void;
   onSaveNotes?: (songId: string, notes: string) => void;
+  /** Ink drawn in the viewer belongs to this setlist; without it, ink stays on the chart. */
+  setlistId?: string;
+}
+
+const ZOOM_CONTENT =
+  "relative h-fit w-fit max-w-full origin-top-left data-[zoom-eased]:transition-transform data-[zoom-eased]:duration-fast data-[zoom-eased]:ease-out-quart motion-reduce:data-[zoom-eased]:transition-none";
+
+/** Names the chart page a slide shows; an image chart is page 1. */
+function toInkPage(slide: SlideItem): InkPageRef {
+  return { songFileId: slide.id, page: slide.pageNumber ?? 1 };
 }
 
 export function FileViewer({
@@ -22,13 +51,64 @@ export function FileViewer({
   slides,
   initialSlide = 0,
   onPdfPageCountDiscovered,
+  setlistId,
 }: FileViewerProps) {
+  const inkFileIds = useMemo(
+    () => [...new Set(slides.map((slide) => slide.id).filter(canHoldInk))].sort(),
+    [slides],
+  );
+  const ink = useChartInk({ setlistId, songFileIds: inkFileIds, isOpen });
+  const { data: setInkOnOtherCharts } = useGetSetInkOnOtherCharts({
+    setlistId,
+    songFileIds: inkFileIds,
+    isEnabled: isOpen,
+  });
+  const penTap = usePenTap();
+  const [isLastingInk, setIsLastingInk] = useState(!setlistId);
+  const activeSetlistId = isLastingInk ? undefined : setlistId;
+  const [inkSettings, setInkSettings] = useState<InkSettings>(readInkSettings);
+  const [isToolbarOpen, setIsToolbarOpen] = useState(false);
+  const [isInkHidden, setIsInkHidden] = useState(false);
+  const [strokeCount, setStrokeCount] = useState(0);
+  const [hasSeenPen, setHasSeenPen] = useState(readHasSeenPen);
+  // Once a pen has been used on this device, fingers keep swiping pages even with the toolbar open.
+  const [isFingerDrawingOn, setIsFingerDrawingOn] = useState(readFingerDraws);
+  const fingerDraws = isToolbarOpen && !isInkHidden && (!hasSeenPen || isFingerDrawingOn);
+  const fingerDrawsRef = useRef(fingerDraws);
+
+  fingerDrawsRef.current = fingerDraws;
+
+  /** Applies a tool, size or color change and remembers it on this device. */
+  const handleInkSettingsChange = useCallback((settings: InkSettings) => {
+    setInkSettings(settings);
+    saveInkSettings(settings);
+  }, []);
+
+  const holdsSwipeRef = useRef<(eventArgs: MouseEvent | TouchEvent) => boolean>(() => false);
+
+  const handlePenSeen = useCallback(() => {
+    markPenSeen();
+    setHasSeenPen(true);
+    setIsToolbarOpen(true);
+  }, []);
+
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: false,
     align: "center",
     startIndex: initialSlide,
+    watchDrag: (_emblaApi, eventArgs) =>
+      !fingerDrawsRef.current &&
+      !holdsSwipeRef.current(eventArgs) &&
+      !("touches" in eventArgs && isStylusTouch(eventArgs)),
   });
   const [currentSlideIndex, setCurrentSlideIndex] = useState(initialSlide);
+  const zoom = useChartZoom({
+    root: emblaApi?.rootNode(),
+    slideIndex: currentSlideIndex,
+    fingerDrawsRef,
+  });
+
+  holdsSwipeRef.current = zoom.holdsSwipe;
   const dialogContentRef = useRef<HTMLDivElement>(null);
   const carouselContainerRef = useRef<HTMLDivElement>(null);
   const [containerDimensions, setContainerDimensions] = useState({
@@ -96,9 +176,45 @@ export function FileViewer({
 
     document.addEventListener("fullscreenchange", onFullscreenChange);
 
-    return () =>
-      document.removeEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
   }, [onOpenChange]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const visual = window.visualViewport;
+
+    if (!visual) {
+      return;
+    }
+
+    // iPad Safari lays the page out taller than the part it shows under its floating toolbar, and slides the shown part around inside it. The viewer follows the shown part, or its top edge ends up under the toolbar.
+    const follow = () => {
+      const viewer = dialogContentRef.current;
+
+      if (!viewer) {
+        return;
+      }
+
+      viewer.style.top = `${visual.offsetTop}px`;
+      viewer.style.height = `${visual.height}px`;
+      viewer.style.setProperty("--viewer-height", `${visual.height}px`);
+    };
+
+    // The dialog mounts its content after this effect first runs.
+    const timer = setTimeout(follow, 0);
+
+    visual.addEventListener("resize", follow);
+    visual.addEventListener("scroll", follow);
+
+    return () => {
+      clearTimeout(timer);
+      visual.removeEventListener("resize", follow);
+      visual.removeEventListener("scroll", follow);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -110,6 +226,11 @@ export function FileViewer({
 
       // iPhone Safari, and iPad Safari before 16.4, have no element fullscreen. The viewer already fills the window, so there it just stays that way.
       if (typeof viewer?.requestFullscreen !== "function") {
+        return;
+      }
+
+      // iPad Safari leaves element fullscreen when a touch drags downward, and a page cannot turn that off. A resting palm while drawing triggers it.
+      if (window.matchMedia?.("(any-pointer: coarse)").matches) {
         return;
       }
 
@@ -134,82 +255,263 @@ export function FileViewer({
     return () => window.removeEventListener("resize", updateDimensions);
   }, [isOpen]);
 
-  const onDocumentLoadSuccess = (
-    { numPages }: { numPages: number },
-    path: string
-  ) => {
+  const onDocumentLoadSuccess = ({ numPages }: { numPages: number }, path: string) => {
     // Notify the parent hook so it can expand slides
     if (onPdfPageCountDiscovered) {
       onPdfPageCountDiscovered(path, numPages);
     }
   };
 
+  const renderInkLayer = (slide: SlideItem) => {
+    if (!canHoldInk(slide.id)) {
+      return null;
+    }
+
+    const page = toInkPage(slide);
+
+    return (
+      <>
+        {isToolbarOpen && isLastingInk && setlistId ? (
+          <div className="pointer-events-none absolute inset-0 rounded-lg ring-[3px] ring-inset ring-honey">
+            <span className="absolute left-2 top-2 rounded-full bg-honey px-2.5 py-1 text-label font-medium text-surface-base">
+              These markings show every time.
+            </span>
+          </div>
+        ) : null}
+        <InkLayer
+          strokes={ink.visibleStrokes(page)}
+          settings={inkSettings}
+          fingerDraws={fingerDraws}
+          isHidden={isInkHidden}
+          isEditing={isToolbarOpen}
+          activeSetlistId={activeSetlistId}
+          onAddStroke={(stroke) => {
+            ink.addStroke(page, stroke, activeSetlistId);
+            setStrokeCount((count) => count + 1);
+          }}
+          onEraseStroke={(strokeId) => ink.removeStroke(page, strokeId)}
+          onPenSeen={handlePenSeen}
+        />
+      </>
+    );
+  };
+
+  // The zoom pill and the "These markings show every time" label use the same strip along the top, and both matter more in the moment.
+  const isSetInkHintHidden = zoom.scale > 1 || (isToolbarOpen && isLastingInk);
+
+  /** Words the line that points at this set's notes on another chart of the slide's song, when there are any. */
+  const describeSetInkHint = (slide: SlideItem | undefined) =>
+    slide
+      ? describeSetInkElsewhere(
+          (setInkOnOtherCharts ?? [])
+            .filter((chart) => chart.songId === slide.song_id)
+            .map((chart) => chart.musicalKey),
+        )
+      : undefined;
+
+  /** Renders the line that points at this set's notes on another chart of the slide's song. */
+  const renderSetInkHint = (slide: SlideItem) => {
+    const hint = describeSetInkHint(slide);
+
+    return hint && !isSetInkHintHidden ? (
+      <p className="pointer-events-none absolute right-14 top-3.5 z-10 max-w-[calc(100%-4.5rem)] truncate rounded-full border border-hairline bg-surface-overlay px-2.5 py-1 text-label text-fg-muted shadow-ambient-low">
+        {hint}
+      </p>
+    ) : null;
+  };
+
+  // The Home Screen hint uses the top strip too, and it can wait for a chart where nothing else needs that strip.
+  const isHomeScreenHintHidden =
+    isToolbarOpen || zoom.scale > 1 || Boolean(describeSetInkHint(currentSlide));
+
+  const currentPage =
+    currentSlide && canHoldInk(currentSlide.id) ? toInkPage(currentSlide) : undefined;
+  const hasSetInk = currentPage ? !isLastingInk && ink.hasSetInk(currentPage) : false;
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent
         ref={dialogContentRef}
+        closeProps={penTap}
         className="fixed inset-0 z-50 m-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col rounded-none bg-background p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
       >
         <div className="relative space-y-4 w-full h-full">
           <div
             ref={carouselContainerRef}
-            className="carousel-container relative h-full"
+            className={`carousel-container relative h-full ${
+              zoom.scale > 1 ? "touch-none" : "touch-pan-y"
+            }`}
           >
             <div className="overflow-hidden h-full" ref={emblaRef}>
               <div className="flex h-full">
                 {slides.map((slide) => (
-                  <div
-                    key={slide.key}
-                    className="relative min-w-full flex-[0_0_100%] h-full"
-                  >
+                  <div key={slide.key} className="relative min-w-full flex-[0_0_100%] h-full">
                     <div className="space-y-4 flex flex-col h-full">
-                      <div className="flex flex-1 justify-center overflow-y-auto bg-muted/20 rounded-lg">
+                      <div
+                        data-zoom-viewport
+                        className={`flex flex-1 justify-center rounded-lg bg-muted/20 ${
+                          zoom.scale > 1 ? "overflow-hidden" : "overflow-y-auto overscroll-contain"
+                        }`}
+                      >
                         {slide.type === "image" && slide.url && (
-                          <img
-                            src={slide.url}
-                            alt={slide.name}
-                            className="h-auto max-w-full rounded-lg object-contain"
-                            style={{
-                              maxHeight: "calc(100dvh - 106px)",
-                              maxWidth: "100%",
-                            }}
-                          />
+                          <div data-zoom-content className={ZOOM_CONTENT}>
+                            <img
+                              src={slide.url}
+                              alt={slide.name}
+                              draggable={false}
+                              className="h-auto max-w-full rounded-lg object-contain"
+                              style={{
+                                maxHeight: `calc(var(--viewer-height, 100dvh) - ${CHART_BOTTOM_INSET}px)`,
+                                maxWidth: "100%",
+                              }}
+                            />
+                            {renderInkLayer(slide)}
+                          </div>
                         )}
                         {slide.type === "pdf" && slide.url && (
-                          <Document
-                            file={slide.url}
-                            onLoadSuccess={(pdf) =>
-                              onDocumentLoadSuccess(pdf, slide.path)
-                            }
-                            loading={
-                              <div className="flex h-[400px] items-center justify-center">
-                                <div className="text-center">
-                                  <div className="mb-2 animate-spin">
-                                    <Music2Icon className="h-8 w-8" />
+                          <div data-zoom-content className={ZOOM_CONTENT}>
+                            <Document
+                              file={slide.url}
+                              onLoadSuccess={(pdf) => onDocumentLoadSuccess(pdf, slide.path)}
+                              loading={
+                                <div className="flex h-[400px] items-center justify-center">
+                                  <div className="text-center">
+                                    <div className="mb-2 animate-spin">
+                                      <Music2Icon className="h-8 w-8" />
+                                    </div>
+                                    <p>Loading PDF...</p>
                                   </div>
-                                  <p>Loading PDF...</p>
                                 </div>
-                              </div>
-                            }
-                          >
-                            <Page
-                              pageNumber={slide.pageNumber}
-                              width={Math.min(800, containerDimensions.width)}
-                              renderTextLayer={false}
-                              renderAnnotationLayer={false}
-                            />
-                          </Document>
+                              }
+                            >
+                              <Page
+                                pageNumber={slide.pageNumber}
+                                width={Math.min(800, containerDimensions.width)}
+                                renderTextLayer={false}
+                                renderAnnotationLayer={false}
+                              />
+                            </Document>
+                            {renderInkLayer(slide)}
+                          </div>
                         )}
                       </div>
                     </div>
+                    {renderSetInkHint(slide)}
                   </div>
                 ))}
               </div>
             </div>
 
+            {isHomeScreenHintHidden ? null : (
+              <div className="absolute left-2 top-2.5 z-[60] max-w-[calc(100%-4rem)]" {...penTap}>
+                <HomeScreenHint />
+              </div>
+            )}
+
+            {zoom.scale > 1 ? (
+              <button
+                type="button"
+                aria-label="Reset zoom"
+                style={penTap.style}
+                onPointerUp={penTap.onPointerUp}
+                onClickCapture={penTap.onClickCapture}
+                onClick={zoom.reset}
+                className="absolute left-1/2 top-2.5 z-[60] inline-flex h-9 -translate-x-1/2 items-center rounded-full border border-hairline bg-surface-overlay px-3 font-mono text-label tabular-nums text-fg-muted shadow-ambient-low transition-transform duration-fast ease-out-quart active:scale-[0.96]"
+              >
+                {Math.round(zoom.scale * 100)}%
+              </button>
+            ) : null}
+
+            {ink.status === "unsaved" ? (
+              <p
+                role="status"
+                className={`pointer-events-none absolute right-2 rounded-full border border-hairline bg-surface-overlay px-2.5 py-1 text-label text-coral shadow-ambient-low ${
+                  isToolbarOpen
+                    ? "bottom-[79px] z-40 max-[559px]:bottom-[118px]"
+                    : "bottom-[72px] z-[60]"
+                }`}
+              >
+                Not saved yet
+              </p>
+            ) : null}
+
+            {currentPage ? (
+              <button
+                type="button"
+                aria-label={isToolbarOpen ? "Close markup tools" : "Mark up"}
+                style={penTap.style}
+                onPointerUp={penTap.onPointerUp}
+                onClickCapture={penTap.onClickCapture}
+                onClick={() => setIsToolbarOpen(!isToolbarOpen)}
+                className={`absolute right-2 inline-flex items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-transform duration-fast ease-out-quart active:scale-[0.96] ${
+                  isToolbarOpen
+                    ? "bottom-3 z-40 h-[52px] w-[52px] max-[559px]:bottom-[68px] max-[559px]:h-11 max-[559px]:w-11"
+                    : "bottom-3 z-[60] h-[52px] w-[52px]"
+                }`}
+              >
+                {isToolbarOpen ? (
+                  <XIcon className="h-5 w-5" strokeWidth={1.75} />
+                ) : (
+                  <PenLineIcon className="h-5 w-5" strokeWidth={1.75} />
+                )}
+              </button>
+            ) : null}
+
+            {isToolbarOpen && currentPage ? (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-2 pb-3">
+                <div className="pointer-events-auto" {...penTap}>
+                  <InkToolbar
+                    settings={inkSettings}
+                    onSettingsChange={handleInkSettingsChange}
+                    isHidden={isInkHidden}
+                    onToggleHidden={() => setIsInkHidden((hidden) => !hidden)}
+                    canUndo={ink.canUndo(currentPage)}
+                    canRedo={ink.canRedo(currentPage)}
+                    onUndo={() => ink.undo(currentPage)}
+                    onRedo={() => ink.redo(currentPage)}
+                    onClear={() => ink.clearPage(currentPage, activeSetlistId)}
+                    onKeepOnChart={hasSetInk ? () => ink.keepOnChart(currentPage) : undefined}
+                    scope={
+                      setlistId
+                        ? {
+                            isLasting: isLastingInk,
+                            onChange: setIsLastingInk,
+                          }
+                        : undefined
+                    }
+                    fingerDrawing={
+                      hasSeenPen
+                        ? {
+                            isOn: isFingerDrawingOn,
+                            onToggle: () => {
+                              saveFingerDraws(!isFingerDrawingOn);
+                              setIsFingerDrawingOn(!isFingerDrawingOn);
+                            },
+                          }
+                        : undefined
+                    }
+                    collapseKey={strokeCount}
+                    pager={
+                      fingerDraws
+                        ? {
+                            label: `${currentSlideIndex + 1} / ${slides.length}`,
+                            onPrevious: scrollPrev,
+                            onNext: scrollNext,
+                          }
+                        : undefined
+                    }
+                  />
+                </div>
+              </div>
+            ) : null}
+
             {currentSlide &&
-              (currentSlide.notes || currentSlide.sectionOrder?.length) && (
+              !(isToolbarOpen && currentPage) &&
+              Boolean(currentSlide.notes || currentSlide.sectionOrder?.length) && (
                 <NotesBar
+                  className={
+                    ink.status === "unsaved" ? "max-[1023px]:pr-[118px]" : "max-[791px]:pr-14"
+                  }
                   notes={currentSlide.notes}
                   songTitle={currentSlide.songTitle || ""}
                   sectionOrder={currentSlide.sectionOrder}

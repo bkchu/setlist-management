@@ -1,11 +1,13 @@
 import { relations, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
+  boolean,
   check,
   index,
   integer,
   jsonb,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -36,6 +38,8 @@ type StoredSection = {
 };
 
 type StoredOneTouchSongs = { songIds: string[] };
+
+type StoredInkPoint = [x: number, y: number, pressure: number];
 
 const songs = pgTable(
   "songs",
@@ -183,6 +187,35 @@ const invites = pgTable(
   ],
 );
 
+const chartInkStrokes = pgTable(
+  "chart_ink_strokes",
+  {
+    // The client picks the id, so sending the same stroke again changes nothing.
+    id: uuid("id").primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    songFileId: uuid("song_file_id")
+      .notNull()
+      .references(() => songFiles.id, { onDelete: "cascade" }),
+    page: integer("page").notNull(),
+    // null means the ink shows every time the chart is opened
+    setlistId: uuid("setlist_id").references(() => setlists.id, { onDelete: "cascade" }),
+    tool: text("tool").$type<"pen" | "highlighter">().notNull(),
+    color: text("color").notNull(),
+    size: real("size").notNull(),
+    opacity: real("opacity").notNull(),
+    hasPressure: boolean("has_pressure").notNull(),
+    points: jsonb("points").$type<StoredInkPoint[]>().notNull(),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("chart_ink_strokes_song_file_id_idx").on(table.songFileId),
+    index("chart_ink_strokes_setlist_id_idx").on(table.setlistId),
+  ],
+);
+
 const songsRelations = relations(songs, ({ one, many }) => ({
   organization: one(organization, {
     fields: [songs.organizationId],
@@ -224,6 +257,7 @@ const joinCodesRelations = relations(joinCodes, ({ one }) => ({
 export {
   account,
   accountRelations,
+  chartInkStrokes,
   invitation,
   invitationRelations,
   invites,
@@ -248,4 +282,4 @@ export {
   userSettings,
   verification,
 };
-export type { StoredOneTouchSongs, StoredSection };
+export type { StoredInkPoint, StoredOneTouchSongs, StoredSection };

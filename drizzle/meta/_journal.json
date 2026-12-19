@@ -15,6 +15,13 @@
       "when": 1797534711491,
       "tag": "0001_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797563642202,
+      "tag": "0002_chart_ink",
+      "breakpoints": true
     }
   ]
 }

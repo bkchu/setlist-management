@@ -1,17 +1,10 @@
-import { Suspense, lazy } from "react";
+import { useEffect } from "react";
 import { Navigate, Outlet, createFileRoute } from "@tanstack/react-router";
+import { startChartInkSync } from "@/components/charts/ink/use-chart-ink";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Sidebar } from "@/components/layout/sidebar";
 import { useAuth } from "@/hooks/use-auth";
-
-const DevDataToggle = import.meta.env.DEV
-  ? lazy(() =>
-      import("@/dev/break-ui/data-toggle").then((module) => ({
-        default: module.DataToggle,
-      }))
-    )
-  : null;
 
 export const Route = createFileRoute("/_app")({
   component: AppShell,
@@ -19,6 +12,13 @@ export const Route = createFileRoute("/_app")({
 
 function AppShell() {
   const { user } = useAuth();
+  const isSignedIn = Boolean(user);
+
+  useEffect(() => {
+    if (isSignedIn) {
+      return startChartInkSync();
+    }
+  }, [isSignedIn]);
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -38,11 +38,6 @@ function AppShell() {
         <MobileNav />
       </div>
       <CommandPalette />
-      {DevDataToggle ? (
-        <Suspense fallback={null}>
-          <DevDataToggle />
-        </Suspense>
-      ) : null}
     </div>
   );
 }

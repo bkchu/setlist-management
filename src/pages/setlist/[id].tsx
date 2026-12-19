@@ -559,6 +559,7 @@ export function SetlistPage() {
           onOpenChange={handleShowCarousel}
           slides={flattenedSlides}
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
+          setlistId={setlist.id}
         />
       ) : null}
 
