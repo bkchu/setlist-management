@@ -1,5 +1,5 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Music2Icon, PenLineIcon, XIcon } from "lucide-react";
+import { Music2Icon, PenLineIcon } from "lucide-react";
 import { Document, Page } from "react-pdf";
 import useEmblaCarousel from "embla-carousel-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -435,27 +435,19 @@ export function FileViewer({
               </p>
             ) : null}
 
-            {currentPage ? (
+            {isToolbarOpen || !currentPage ? null : (
               <button
                 type="button"
-                aria-label={isToolbarOpen ? "Close markup tools" : "Mark up"}
+                aria-label="Mark up"
                 style={penTap.style}
                 onPointerUp={penTap.onPointerUp}
                 onClickCapture={penTap.onClickCapture}
-                onClick={() => setIsToolbarOpen(!isToolbarOpen)}
-                className={`absolute right-2 inline-flex items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-transform duration-fast ease-out-quart active:scale-[0.96] ${
-                  isToolbarOpen
-                    ? "bottom-3 z-40 h-[52px] w-[52px] max-[559px]:bottom-[68px] max-[559px]:h-11 max-[559px]:w-11"
-                    : "bottom-3 z-[60] h-[52px] w-[52px]"
-                }`}
+                onClick={() => setIsToolbarOpen(true)}
+                className="absolute bottom-3 right-2 z-[60] inline-flex h-[52px] w-[52px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-transform duration-fast ease-out-quart active:scale-[0.96]"
               >
-                {isToolbarOpen ? (
-                  <XIcon className="h-5 w-5" strokeWidth={1.75} />
-                ) : (
-                  <PenLineIcon className="h-5 w-5" strokeWidth={1.75} />
-                )}
+                <PenLineIcon className="h-5 w-5" strokeWidth={1.75} />
               </button>
-            ) : null}
+            )}
 
             {isToolbarOpen && currentPage ? (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-2 pb-3">
@@ -491,6 +483,7 @@ export function FileViewer({
                         : undefined
                     }
                     collapseKey={strokeCount}
+                    onClose={() => setIsToolbarOpen(false)}
                     pager={
                       fingerDraws
                         ? {

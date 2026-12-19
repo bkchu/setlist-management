@@ -13,6 +13,7 @@ import {
   Redo2Icon,
   Trash2Icon,
   Undo2Icon,
+  XIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { INK_COLORS, PEN_SIZES } from "./ink-types";
@@ -36,6 +37,7 @@ interface InkToolbarProps {
   fingerDrawing?: { isOn: boolean; onToggle: () => void };
   /** Changes whenever a stroke lands, so an open tray gets out of the way of the drawing. */
   collapseKey: number;
+  onClose: () => void;
   /** Present when a finger is drawing, since swiping between pages is off then. */
   pager?: { label: string; onPrevious: () => void; onNext: () => void };
 }
@@ -73,6 +75,7 @@ function InkToolbar({
   scope,
   fingerDrawing,
   collapseKey,
+  onClose,
   pager,
 }: InkToolbarProps) {
   const [tray, setTray] = useState<Tray>(null);
@@ -225,7 +228,7 @@ function InkToolbar({
       ) : null}
 
       {tray ? null : (
-        <div className="absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 items-center gap-1.5 max-[559px]:left-0 max-[559px]:translate-x-0">
+        <div className="absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 items-center gap-1.5">
           {scope ? (
             <div
               role="group"
@@ -276,6 +279,17 @@ function InkToolbar({
             </div>
           ) : null}
         </div>
+      )}
+
+      {tray ? null : (
+        <button
+          type="button"
+          aria-label="Close markup tools"
+          onClick={onClose}
+          className="absolute -right-2.5 -top-2.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-hairline bg-surface-elevated text-fg-muted shadow-ambient-low transition-transform duration-fast ease-out-quart before:absolute before:-inset-2 before:content-[''] active:scale-[0.96]"
+        >
+          <XIcon className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
       )}
 
       <div className={cn(PANEL, "flex items-center gap-0.5 p-1")}>
