@@ -327,7 +327,7 @@ An S drawn in parallel honey lines (`#E8AA4E`) on a superellipse tile. It replac
 
 - **Size picks the drawing.** The mark has four drawings. Below 24px it uses two heavy lines, 24 to 29px and 30 to 39px each get a four-line drawing tuned for that size, and 40px and up use the master. `SundaySetlistLogo` takes a `size` in pixels and picks the drawing; never scale one drawing with CSS.
 - **Where it sits:** 28px next to the product name (sidebar, login), 40px above a centered page title (onboarding, reset password).
-- **Files:** `public/favicon.svg` is the 32px drawing on the charcoal tile; `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png` (full-bleed, iOS rounds it), `icon-192.png` and `icon-512.png` (pre-shaped tile, for `site.webmanifest`), and `og-image.png` (1200x630 link preview).
+- **Files:** `public/favicon-v2.svg` is the 32px drawing on the charcoal tile; `favicon-16x16-v2.png`, `favicon-32x32-v2.png`, `apple-touch-icon-v2.png` (full-bleed, iOS rounds it), `icon-192-v2.png` and `icon-512-v2.png` (pre-shaped tile, for `site.webmanifest`), and `og-image.png` (1200x630 link preview). Safari can hold on to an icon by its address, so a changed icon gets a new file name. `apple-touch-icon.png` stays as a copy because iOS also looks there on its own.
 - Keep a quarter of the tile's width clear around it. Never stretch it on one axis.
 
 ## 6. Do's and Don'ts
