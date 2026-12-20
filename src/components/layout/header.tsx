@@ -73,7 +73,7 @@ const Header = ({
             brand ? "hidden md:flex" : "flex"
           )}
         >
-          <h1 className="line-clamp-2 break-words text-headline text-fg">{title}</h1>
+          <h1 className="line-clamp-2 wrap-break-word text-headline text-fg">{title}</h1>
           {subtitle ? (
             <p className="truncate text-label text-fg-muted">{subtitle}</p>
           ) : null}

@@ -252,7 +252,7 @@ export function SongForm({
   const formBody = (
     <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
       {/* Title field */}
-      <div className="space-y-1.5 sm:space-y-2">
+      <div className="flex flex-col gap-1.5 sm:gap-2">
         <Label
           htmlFor="title"
           className="text-xs sm:text-sm font-medium text-foreground/90"
@@ -272,7 +272,7 @@ export function SongForm({
       </div>
 
       {/* Artist field */}
-      <div className="space-y-1.5 sm:space-y-2">
+      <div className="flex flex-col gap-1.5 sm:gap-2">
         <Label
           htmlFor="artist"
           className="text-xs sm:text-sm font-medium text-foreground/90"
@@ -291,7 +291,7 @@ export function SongForm({
       </div>
 
       {/* Notes field */}
-      <div className="space-y-1.5 sm:space-y-2">
+      <div className="flex flex-col gap-1.5 sm:gap-2">
         <Label
           htmlFor="notes"
           className="text-xs sm:text-sm font-medium text-foreground/90"
@@ -311,7 +311,7 @@ export function SongForm({
       </div>
 
       <div className="flex flex-col gap-3">
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
           <Label className="text-xs sm:text-sm font-medium text-foreground/90">
             {variant === "inline" ? "Key and chart" : "Charts by key"}
           </Label>

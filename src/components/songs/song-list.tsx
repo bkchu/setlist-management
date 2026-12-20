@@ -263,7 +263,7 @@ export function SongList({
                             Edit song
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            className="text-coral focus:text-coral data-[highlighted]:text-coral"
+                            className="text-coral focus:text-coral data-highlighted:text-coral"
                             onSelect={() => setDeletingSong(song)}
                           >
                             Delete song

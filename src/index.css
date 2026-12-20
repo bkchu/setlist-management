@@ -1,6 +1,219 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@plugin 'tailwindcss-animate';
+
+@custom-variant dark (&:is(.dark *));
+/* Screen width says nothing about the input: an iPad is wider than `md` and has no mouse. */
+@custom-variant touch (@media (pointer: coarse));
+@custom-variant mouse (@media (hover: hover) and (pointer: fine));
+
+@theme {
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-surface-sunken: var(--bg-sunken);
+  --color-surface-base: var(--bg-base);
+  --color-surface-elevated: var(--bg-elevated);
+  --color-surface-overlay: var(--bg-overlay);
+
+  --color-fg: var(--fg-default);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-dim: var(--fg-dim);
+  --color-fg-on-accent: var(--fg-on-accent);
+
+  --color-hairline: var(--border-hairline);
+  --color-hairline-strong: var(--border-strong);
+
+  --color-honey: var(--accent-honey);
+  --color-honey-muted: var(--accent-honey-muted);
+  --color-honey-soft: var(--accent-honey-soft);
+
+  --color-coral: var(--semantic-destructive);
+  --color-coral-soft: var(--semantic-destructive-soft);
+
+  --radius-none: 0px;
+  --radius-sm: var(--radius-sm);
+  --radius: var(--radius-md);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-lg);
+  --radius-2xl: var(--radius-lg);
+  --radius-full: 9999px;
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-serif: var(--font-sans);
+
+  --text-display: 1.625rem;
+  --text-display--line-height: 1.15;
+  --text-display--letter-spacing: -0.015em;
+  --text-display--font-weight: 600;
+  --text-headline: 1.25rem;
+  --text-headline--line-height: 1.25;
+  --text-headline--letter-spacing: -0.01em;
+  --text-headline--font-weight: 600;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.35;
+  --text-title--letter-spacing: -0.005em;
+  --text-title--font-weight: 600;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.55;
+  --text-body--letter-spacing: 0;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1.3;
+  --text-label--letter-spacing: 0.005em;
+  --text-label--font-weight: 500;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.3;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.4;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 0.9375rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.25rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 1.625rem;
+  --text-3xl--line-height: 1.15;
+  --text-4xl: 2rem;
+  --text-4xl--line-height: 1.1;
+
+  --shadow-none: none;
+  --shadow-ambient-low: var(--shadow-ambient-low);
+  --shadow-ambient-modal: var(--shadow-ambient-modal);
+  --shadow-xs: var(--shadow-ambient-low);
+  --shadow-sm: var(--shadow-ambient-low);
+  --shadow: var(--shadow-ambient-low);
+  --shadow-md: var(--shadow-ambient-low);
+  --shadow-lg: var(--shadow-ambient-modal);
+  --shadow-xl: var(--shadow-ambient-modal);
+  --shadow-2xl: var(--shadow-ambient-modal);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
+  --transition-duration-fast: 150ms;
+  --transition-duration-medium: 200ms;
+
+  --animate-fade-in: fade-in 200ms cubic-bezier(0.25, 1, 0.5, 1);
+  --animate-slide-up: slide-up 200ms cubic-bezier(0.25, 1, 0.5, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Tailwind 4 draws a bare `border` in currentcolor; this keeps v3's gray for any border without a color class. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  /* Tailwind 4 gives buttons the default cursor; v3 showed the pointer, and the mouse users here expect it. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility text-mono {
+  /* Mono data text shortcut */
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+@utility accent-edge {
+  /* 1px accent left edge for active rows (the only sanctioned stripe) */
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--accent-honey);
+  }
+}
+
+@utility surface-sunken {
+  /* Surface helpers */
+  background: var(--bg-sunken);
+}
+
+@utility surface-base {
+  background: var(--bg-base);
+}
+
+@utility surface-elevated {
+  background: var(--bg-elevated);
+}
+
+@utility surface-overlay {
+  background: var(--bg-overlay);
+}
 
 /*
  * The Sunday Setlist design tokens. See DESIGN.md for the system.
@@ -138,48 +351,6 @@
   ::selection {
     background: var(--accent-honey-soft);
     color: var(--fg-default);
-  }
-}
-
-@layer utilities {
-  /* Mono data text shortcut */
-  .text-mono {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    letter-spacing: 0;
-  }
-
-  /* 1px accent left edge for active rows (the only sanctioned stripe) */
-  .accent-edge {
-    position: relative;
-  }
-
-  .accent-edge::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: var(--accent-honey);
-  }
-
-  /* Surface helpers */
-  .surface-sunken {
-    background: var(--bg-sunken);
-  }
-
-  .surface-base {
-    background: var(--bg-base);
-  }
-
-  .surface-elevated {
-    background: var(--bg-elevated);
-  }
-
-  .surface-overlay {
-    background: var(--bg-overlay);
   }
 }
 

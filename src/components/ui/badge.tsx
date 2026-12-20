@@ -13,7 +13,7 @@ const badgeVariants = cva(
     "rounded-sm border px-1.5 py-0.5",
     "text-label leading-none whitespace-nowrap",
     "transition-colors duration-fast ease-out-quart",
-    "focus:outline-none focus-visible:ring-1 focus-visible:ring-honey",
+    "focus:outline-hidden focus-visible:ring-1 focus-visible:ring-honey",
   ].join(" "),
   {
     variants: {

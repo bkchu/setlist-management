@@ -16,7 +16,7 @@ interface SidebarNavProps {
 }
 
 const SIDEBAR_ROW =
-  "group relative flex h-11 w-full items-center rounded-md text-title transition-colors duration-fast ease-out-quart focus-visible:outline-none lg:h-8 lg:touch:h-11";
+  "group relative flex h-11 w-full items-center rounded-md text-title transition-colors duration-fast ease-out-quart focus-visible:outline-hidden lg:h-8 lg:touch:h-11";
 const SIDEBAR_ICON_CELL =
   "relative flex h-full w-14 shrink-0 items-center justify-center lg:w-9 lg:touch:w-11";
 const SIDEBAR_ICON =

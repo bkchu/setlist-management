@@ -37,7 +37,7 @@ function DrawerOverlay({
     <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-[oklch(0%_0_0_/_0.55)]",
+        "fixed inset-0 z-50 bg-[oklch(0%_0_0/0.55)]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         className
@@ -70,11 +70,11 @@ function DrawerContent({
           "data-[vaul-drawer-direction=bottom]:border-t data-[vaul-drawer-direction=bottom]:border-hairline",
           // Right (the create-flow default)
           "data-[vaul-drawer-direction=right]:inset-y-0 data-[vaul-drawer-direction=right]:right-0",
-          "data-[vaul-drawer-direction=right]:w-full data-[vaul-drawer-direction=right]:sm:max-w-md",
+          "data-[vaul-drawer-direction=right]:w-full sm:data-[vaul-drawer-direction=right]:max-w-md",
           "data-[vaul-drawer-direction=right]:border-l data-[vaul-drawer-direction=right]:border-hairline",
           // Left
           "data-[vaul-drawer-direction=left]:inset-y-0 data-[vaul-drawer-direction=left]:left-0",
-          "data-[vaul-drawer-direction=left]:w-full data-[vaul-drawer-direction=left]:sm:max-w-md",
+          "data-[vaul-drawer-direction=left]:w-full sm:data-[vaul-drawer-direction=left]:max-w-md",
           "data-[vaul-drawer-direction=left]:border-r data-[vaul-drawer-direction=left]:border-hairline",
           className
         )}

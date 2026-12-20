@@ -248,7 +248,7 @@ export function OneTouchSongs({
                 "text-title text-fg shadow-ambient-low",
                 "transition-colors duration-fast ease-out-quart",
                 "hover:bg-surface-elevated hover:border-hairline-strong",
-                "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
+                "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
                 className
               )}
               aria-label="Quick access songs"

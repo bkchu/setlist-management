@@ -53,7 +53,7 @@ const CommandInput = React.forwardRef<
       ref={ref}
       className={cn(
         "flex h-full w-full bg-transparent text-body text-fg touch:text-base",
-        "outline-none placeholder:text-fg-dim",
+        "outline-hidden placeholder:text-fg-dim",
         "disabled:cursor-not-allowed disabled:opacity-40",
         className
       )}
@@ -101,9 +101,9 @@ const CommandGroup = React.forwardRef<
     ref={ref}
     className={cn(
       "overflow-hidden p-1.5 text-fg",
-      "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5",
-      "[&_[cmdk-group-heading]]:text-label [&_[cmdk-group-heading]]:text-fg-dim",
-      "[&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide",
+      "**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1.5",
+      "**:[[cmdk-group-heading]]:text-label **:[[cmdk-group-heading]]:text-fg-dim",
+      "**:[[cmdk-group-heading]]:uppercase **:[[cmdk-group-heading]]:tracking-wide",
       className
     )}
     {...props}
@@ -132,7 +132,7 @@ const CommandItem = React.forwardRef<
     ref={ref}
     className={cn(
       "relative flex cursor-default select-none items-center gap-2",
-      "rounded-sm px-2.5 py-2 text-body text-fg outline-none touch:min-h-11",
+      "rounded-sm px-2.5 py-2 text-body text-fg outline-hidden touch:min-h-11",
       "data-[selected=true]:bg-surface-elevated data-[selected=true]:text-fg",
       "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40",
       "[&_svg]:pointer-events-none [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0 [&_svg]:text-fg-muted",

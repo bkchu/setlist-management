@@ -38,7 +38,7 @@ interface FileViewerProps {
 }
 
 const ZOOM_CONTENT =
-  "relative h-fit w-fit max-w-full origin-top-left data-[zoom-eased]:transition-transform data-[zoom-eased]:duration-fast data-[zoom-eased]:ease-out-quart motion-reduce:data-[zoom-eased]:transition-none";
+  "relative h-fit w-fit max-w-full origin-top-left data-zoom-eased:transition-transform data-zoom-eased:duration-fast data-zoom-eased:ease-out-quart motion-reduce:data-zoom-eased:transition-none";
 
 /** Names the chart page a slide shows; an image chart is page 1. */
 function toInkPage(slide: SlideItem): InkPageRef {
@@ -439,7 +439,7 @@ export function FileViewer({
             </div>
 
             {isHomeScreenHintHidden ? null : (
-              <div className="absolute left-2 top-2.5 z-[60] max-w-[calc(100%-4rem)]" {...penTap}>
+              <div className="absolute left-2 top-2.5 z-60 max-w-[calc(100%-4rem)]" {...penTap}>
                 <HomeScreenHint />
               </div>
             )}
@@ -452,7 +452,7 @@ export function FileViewer({
                 onPointerUp={penTap.onPointerUp}
                 onClickCapture={penTap.onClickCapture}
                 onClick={zoom.reset}
-                className="absolute left-1/2 top-2.5 z-[60] inline-flex h-9 -translate-x-1/2 items-center rounded-full border border-hairline bg-surface-overlay px-3 font-mono text-label tabular-nums text-fg-muted shadow-ambient-low transition-transform duration-fast ease-out-quart active:scale-[0.96]"
+                className="absolute left-1/2 top-2.5 z-60 inline-flex h-9 -translate-x-1/2 items-center rounded-full border border-hairline bg-surface-overlay px-3 font-mono text-label tabular-nums text-fg-muted shadow-ambient-low transition-transform duration-fast ease-out-quart active:scale-[0.96]"
               >
                 {Math.round(zoom.scale * 100)}%
               </button>
@@ -464,7 +464,7 @@ export function FileViewer({
                 className={`pointer-events-none absolute right-2 rounded-full border border-hairline bg-surface-overlay px-2.5 py-1 text-label text-coral shadow-ambient-low ${
                   isToolbarOpen
                     ? "bottom-[79px] z-40 max-[559px]:bottom-[118px]"
-                    : "bottom-[72px] z-[60]"
+                    : "bottom-[72px] z-60"
                 }`}
               >
                 Not saved yet
@@ -479,7 +479,7 @@ export function FileViewer({
                 onPointerUp={penTap.onPointerUp}
                 onClickCapture={penTap.onClickCapture}
                 onClick={() => setIsToolbarOpen(true)}
-                className="absolute bottom-3 right-2 z-[60] inline-flex h-[52px] w-[52px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-transform duration-fast ease-out-quart active:scale-[0.96]"
+                className="absolute bottom-3 right-2 z-60 inline-flex h-[52px] w-[52px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-transform duration-fast ease-out-quart active:scale-[0.96]"
               >
                 <PenLineIcon className="h-5 w-5" strokeWidth={1.75} />
               </button>

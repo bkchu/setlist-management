@@ -252,7 +252,7 @@ export function SetlistList({
                             Edit details
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            className="text-coral focus:text-coral data-[highlighted]:text-coral"
+                            className="text-coral focus:text-coral data-highlighted:text-coral"
                             onSelect={() => setDeletingSetlist(setlist)}
                           >
                             Delete setlist

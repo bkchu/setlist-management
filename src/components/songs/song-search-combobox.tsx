@@ -33,7 +33,7 @@ const triggerClasses = cn(
   "text-body text-fg",
   "transition-colors duration-fast ease-out-quart",
   "hover:border-hairline-strong",
-  "focus-visible:outline-none focus-visible:border-hairline-strong",
+  "focus-visible:outline-hidden focus-visible:border-hairline-strong",
   "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base"
 );
 
@@ -166,7 +166,7 @@ export function SongSearchCombobox({
                         inputRef.current?.blur();
                         handleSelect(song.id);
                       }}
-                      className="w-full text-left rounded-md px-3 py-2 outline-none transition hover:bg-accent focus:bg-accent"
+                      className="w-full text-left rounded-md px-3 py-2 outline-hidden transition hover:bg-accent focus:bg-accent"
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">{song.title}</span>
@@ -211,7 +211,7 @@ export function SongSearchCombobox({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] p-0 z-[100] pointer-events-auto"
+        className="w-(--radix-popover-trigger-width) p-0 z-100 pointer-events-auto"
         align="start"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.stopPropagation()}

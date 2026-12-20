@@ -54,7 +54,7 @@ export function OneTouchSongItem({
             className={cn(
               "flex h-8 w-8 cursor-grab items-center justify-center rounded-lg text-muted-foreground transition-colors",
               "hover:bg-surface-elevated hover:text-fg",
-              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
               isDragging && "cursor-grabbing"
             )}
           >
@@ -67,7 +67,7 @@ export function OneTouchSongItem({
       </Tooltip>
 
       {/* Slot Number */}
-      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 ring-2 ring-primary/30">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 ring-2 ring-primary/30">
         <span className="font-mono text-label text-fg-dim">{index + 1}</span>
       </div>
 

@@ -37,7 +37,7 @@ function KeyChips({
             className={cn(
               "relative inline-flex h-8 items-center justify-center rounded-sm border touch:h-11",
               "font-mono text-label touch:text-body transition-colors duration-fast ease-out-quart",
-              "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey",
+              "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey",
               "disabled:pointer-events-none disabled:opacity-40",
               isSelected
                 ? "border-honey bg-honey-soft text-honey"

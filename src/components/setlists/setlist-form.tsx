@@ -193,7 +193,7 @@ export function SetlistForm({
                     "border border-hairline bg-surface-sunken px-3",
                     "text-body text-fg transition-colors duration-fast ease-out-quart",
                     "hover:border-hairline-strong",
-                    "focus-visible:outline-none focus-visible:border-hairline-strong",
+                    "focus-visible:outline-hidden focus-visible:border-hairline-strong",
                     "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-overlay",
                     !date && "text-fg-dim"
                   )}

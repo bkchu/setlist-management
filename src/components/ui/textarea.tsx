@@ -15,7 +15,7 @@ const Textarea = React.forwardRef<
         "transition-colors duration-fast ease-out-quart",
         "placeholder:text-fg-dim",
         "hover:border-hairline-strong",
-        "focus-visible:outline-none focus-visible:border-hairline-strong",
+        "focus-visible:outline-hidden focus-visible:border-hairline-strong",
         "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base",
         "disabled:cursor-not-allowed disabled:opacity-40",
         className

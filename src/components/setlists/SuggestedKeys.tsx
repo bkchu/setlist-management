@@ -79,7 +79,7 @@ export function SuggestedKeys({
               <Button
                 variant={selectedKey === item.key ? "default" : "outline"}
                 size="sm"
-                className="h-7 w-10 px-0 font-mono text-xs font-medium flex-shrink-0"
+                className="h-7 w-10 px-0 font-mono text-xs font-medium shrink-0"
               >
                 {item.key}
               </Button>

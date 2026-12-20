@@ -14,7 +14,7 @@ const READY_BASE =
 const BLOCKER_BASE =
   'inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-label ' +
   'border-coral text-coral hover:bg-coral-soft ' +
-  'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base ' +
+  'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base ' +
   'transition-colors duration-fast ease-out-quart';
 
 function SetlistRowChip({

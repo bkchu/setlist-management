@@ -1,4 +1,5 @@
 import netlify from "@netlify/vite-plugin-tanstack-start";
+import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -16,10 +17,6 @@ export default defineConfig(({ command }) => ({
       build: { rolldownOptions: { external: ["canvas"] } },
     },
   },
-  build: {
-    // Vite 8's default list drops Safari older than 16.4; this is the Vite 5 default the live site was built with, so older iPads keep working.
-    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
-  },
   // The react plugin must come after the Start plugin.
   plugins: [
     tanstackStart({ spa: { enabled: true } }),
@@ -32,5 +29,6 @@ export default defineConfig(({ command }) => ({
       },
     }),
     viteReact(),
+    tailwindcss(),
   ],
 }));

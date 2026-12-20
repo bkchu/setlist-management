@@ -218,7 +218,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
                 className="h-3 w-3 text-fg-dim shrink-0 mt-0.5"
                 strokeWidth={1.75}
               />
-              <p className="text-label text-fg-muted line-clamp-2 whitespace-pre-line [overflow-wrap:anywhere]">
+              <p className="text-label text-fg-muted line-clamp-2 whitespace-pre-line wrap-anywhere">
                 {song.notes}
               </p>
             </div>
@@ -264,7 +264,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                className="text-coral focus:text-coral data-[highlighted]:text-coral"
+                className="text-coral focus:text-coral data-highlighted:text-coral"
                 onSelect={handleMenuRemove}
               >
                 <Trash2Icon className="h-3.5 w-3.5" strokeWidth={1.75} />

@@ -19,7 +19,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             "file:border-0 file:bg-transparent file:text-body file:font-medium file:text-fg",
             "placeholder:text-fg-dim",
             "hover:border-hairline-strong",
-            "focus-visible:outline-none focus-visible:border-hairline-strong",
+            "focus-visible:outline-hidden focus-visible:border-hairline-strong",
             "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base",
             "disabled:cursor-not-allowed disabled:opacity-40",
             // Defeat autofill yellow flash

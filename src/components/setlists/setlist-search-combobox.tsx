@@ -31,7 +31,7 @@ const triggerClasses = cn(
   "text-body text-fg",
   "transition-colors duration-fast ease-out-quart",
   "hover:border-hairline-strong",
-  "focus-visible:outline-none focus-visible:border-hairline-strong",
+  "focus-visible:outline-hidden focus-visible:border-hairline-strong",
   "focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base"
 );
 import { Setlist } from "@/types";
@@ -152,7 +152,7 @@ export function SetlistSearchCombobox({
                         setQuery("");
                         navigate({ to: "/setlist/$id", params: { id: setlist.id } });
                       }}
-                      className="w-full text-left rounded-md px-3 py-2 outline-none transition hover:bg-accent focus:bg-accent"
+                      className="w-full text-left rounded-md px-3 py-2 outline-hidden transition hover:bg-accent focus:bg-accent"
                     >
                       <div className="flex flex-col">
                         <span className="font-medium">{setlist.name}</span>
@@ -198,7 +198,7 @@ export function SetlistSearchCombobox({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-60 p-0 z-[100] pointer-events-auto"
+        className="w-60 p-0 z-100 pointer-events-auto"
         align="end"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.stopPropagation()}

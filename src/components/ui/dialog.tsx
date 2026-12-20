@@ -18,7 +18,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-[oklch(0%_0_0_/_0.55)]",
+      "fixed inset-0 z-50 bg-[oklch(0%_0_0/0.55)]",
       "data-[state=open]:animate-in data-[state=closed]:animate-out",
       "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
@@ -59,7 +59,7 @@ const DialogContent = React.forwardRef<
           "rounded-md text-fg-muted",
           "transition-colors duration-fast ease-out-quart",
           "hover:bg-surface-elevated hover:text-fg",
-          "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-overlay",
+          "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-overlay",
           "disabled:pointer-events-none"
         )}
       >

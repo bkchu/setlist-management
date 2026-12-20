@@ -35,11 +35,11 @@ const TabsTrigger = React.forwardRef<
       "text-title text-fg-muted",
       "transition-colors duration-fast ease-out-quart",
       "hover:text-fg",
-      "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
+      "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base",
       "disabled:pointer-events-none disabled:opacity-40",
       "data-[state=active]:text-fg",
       "data-[state=active]:after:content-[''] data-[state=active]:after:absolute",
-      "data-[state=active]:after:bottom-[-1px] data-[state=active]:after:left-0 data-[state=active]:after:right-0",
+      "data-[state=active]:after:-bottom-px data-[state=active]:after:left-0 data-[state=active]:after:right-0",
       "data-[state=active]:after:h-px data-[state=active]:after:bg-honey",
       className
     )}
@@ -55,7 +55,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      "mt-4 focus-visible:outline-none",
+      "mt-4 focus-visible:outline-hidden",
       className
     )}
     {...props}

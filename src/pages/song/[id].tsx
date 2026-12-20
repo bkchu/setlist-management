@@ -185,7 +185,7 @@ export default function SongPage() {
               Edit
             </DropdownMenuItem>
             <DropdownMenuItem
-              className="text-coral focus:text-coral data-[highlighted]:text-coral"
+              className="text-coral focus:text-coral data-highlighted:text-coral"
               onSelect={() => setIsDeleteDialogOpen(true)}
             >
               <Trash2Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -208,7 +208,7 @@ export default function SongPage() {
               <div className="text-label text-fg-dim uppercase tracking-wide mb-2">
                 Notes
               </div>
-              <p className="text-body text-fg max-w-prose whitespace-pre-line [overflow-wrap:anywhere]">{song.notes}</p>
+              <p className="text-body text-fg max-w-prose whitespace-pre-line wrap-anywhere">{song.notes}</p>
             </section>
           ) : null}
 
