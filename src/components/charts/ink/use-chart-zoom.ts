@@ -138,8 +138,8 @@ function useChartZoom({ root, slideIndex, fingerDrawsRef }: UseChartZoomOptions)
   const [scale, setScale] = useState(1);
   const live = useRef<ZoomState>(ZOOM_REST);
   const grip = useRef<Grip | null>(null);
-  const tapStart = useRef<ZoomTap>();
-  const lastTap = useRef<ZoomTap>();
+  const tapStart = useRef<ZoomTap | undefined>(undefined);
+  const lastTap = useRef<ZoomTap | undefined>(undefined);
   const slideIndexRef = useRef(slideIndex);
 
   slideIndexRef.current = slideIndex;

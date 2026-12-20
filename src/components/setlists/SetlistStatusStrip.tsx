@@ -17,7 +17,7 @@ function SetlistStatusStrip({
   chartsDisabled,
   onAddSong,
   addSongDisabled,
-}: SetlistStatusStripProps): JSX.Element {
+}: SetlistStatusStripProps) {
   const songCountLabel = `${summary.songCount} ${summary.songCount === 1 ? 'song' : 'songs'}`;
   const attentionLabel =
     summary.needsAttention > 0 ? `${summary.needsAttention} need attention` : null;

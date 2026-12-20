@@ -17,7 +17,7 @@ function KeyChips({
   chartCounts,
   disabled,
   className,
-}: KeyChipsProps): JSX.Element {
+}: KeyChipsProps) {
   return (
     <div className={cn("grid max-w-md grid-cols-7 gap-1.5", className)}>
       {AVAILABLE_KEYS.map((key) => {

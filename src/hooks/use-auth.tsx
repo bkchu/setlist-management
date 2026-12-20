@@ -84,7 +84,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<{ userId: string; organizationId: string }>();
   const [pendingActions, setPendingActions] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const previousUserIdRef = useRef<string>();
+  const previousUserIdRef = useRef<string | undefined>(undefined);
 
   // Declared above the organizations query so the new user's query is built after the cache is emptied, not removed with it.
   useEffect(() => {

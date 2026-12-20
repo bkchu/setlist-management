@@ -20,7 +20,7 @@ const BLOCKER_BASE =
 function SetlistRowChip({
   state,
   onResolveBlocker,
-}: SetlistRowChipProps): JSX.Element {
+}: SetlistRowChipProps) {
   if (state.kind === 'ready') {
     return (
       <span className={cn(READY_BASE, 'border-hairline text-fg')}>

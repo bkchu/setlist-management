@@ -5,7 +5,7 @@ interface SetlistRowMemoProps {
   memo: RowMemo;
 }
 
-function SetlistRowMemo({ memo }: SetlistRowMemoProps): JSX.Element | null {
+function SetlistRowMemo({ memo }: SetlistRowMemoProps) {
   if (memo.kind === 'none') {
     return null;
   }

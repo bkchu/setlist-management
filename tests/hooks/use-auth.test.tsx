@@ -357,7 +357,9 @@ describe("useAuth", () => {
       await result.current.showOrganization({ userId: "user-1", organizationId: "org-2" });
     });
 
-    expect(result.current.user).toMatchObject({ id: "user-1", organizationId: "org-2" });
+    await waitFor(() =>
+      expect(result.current.user).toMatchObject({ id: "user-1", organizationId: "org-2" }),
+    );
     expect(result.current.user?.organizations).toHaveLength(2);
   });
 
@@ -385,7 +387,7 @@ describe("useAuth", () => {
       await result.current.showOrganization({ userId: "user-1", organizationId: "org-2" });
     });
 
-    expect(result.current.user?.organizationId).toBe("org-2");
+    await waitFor(() => expect(result.current.user?.organizationId).toBe("org-2"));
   });
 
   it("should sign in with an emailed link and report a spent link without touching the session", async () => {

@@ -21,7 +21,7 @@ function FileSection({
   previewFileUrl,
   isPreviewLoading,
   onFileAdded,
-}: FileSectionProps): JSX.Element {
+}: FileSectionProps) {
   const [showUploader, setShowUploader] = useState(false);
 
   useEffect(() => {
