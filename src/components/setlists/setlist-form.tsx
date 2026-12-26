@@ -12,7 +12,7 @@ import {
 import { format } from "date-fns";
 import { CalendarIcon, Loader2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Drawer,
@@ -52,6 +52,7 @@ export function SetlistForm({
     };
   }, [setlist]);
 
+  const [openedWith, setOpenedWith] = useState(initialize);
   const [name, setName] = useState(initialize().name);
   const [date, setDate] = useState<Date | undefined>(initialize().date);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -59,7 +60,13 @@ export function SetlistForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
+    const isOpening = open && !wasOpenRef.current;
+
+    wasOpenRef.current = open;
+
     if (!open) {
       setIsCalendarOpen(false);
       setNameError(null);
@@ -67,7 +74,13 @@ export function SetlistForm({
       return;
     }
 
+    // The setlist can refresh while the form is open, and that must not replace what was typed.
+    if (!isOpening) {
+      return;
+    }
+
     const init = initialize();
+    setOpenedWith(init);
     setName(init.name);
     setDate(init.date);
   }, [open, initialize]);
@@ -92,9 +105,11 @@ export function SetlistForm({
     try {
       await Promise.resolve(
         onSubmit({
-          name,
-          date: date.toISOString(),
-          songs: setlist?.songs || [],
+          name: setlist && name === openedWith.name ? undefined : name,
+          date:
+            setlist && date.getTime() === openedWith.date.getTime()
+              ? undefined
+              : date.toISOString(),
         })
       );
       onOpenChange(false);

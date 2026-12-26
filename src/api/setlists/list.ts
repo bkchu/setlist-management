@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { refreshOnReturn } from "@/api/refresh-on-return";
 import { listSetlistsFn } from "@/server/functions/setlists";
 import type { Setlist } from "@/types";
 import { setlistKeys } from "./keys";
@@ -14,11 +15,8 @@ function useGetSetlistsByOrganization(orgId?: string) {
     queryKey: orgId ? setlistKeys.list({ orgId }) : setlistKeys.lists(),
     queryFn: () => fetchSetlistsByOrganization(orgId as string),
     enabled: Boolean(orgId),
-    staleTime: 5 * 60 * 1000,
+    ...refreshOnReturn,
     gcTime: 30 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
     retry: 2,
   });
 }

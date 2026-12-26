@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { refreshOnReturn } from "@/api/refresh-on-return";
 import { getSetlistFn } from "@/server/functions/setlists";
 import type { Setlist } from "@/types";
 import { setlistKeys } from "./keys";
@@ -24,11 +25,8 @@ function useGetSetlist({ setlistId }: UseGetSetlistProps) {
     queryKey: setlistId ? setlistKeys.detail(setlistId) : setlistKeys.all,
     queryFn: () => fetchSetlistById(setlistId as string),
     enabled: Boolean(setlistId),
-    staleTime: 5 * 60 * 1000,
+    ...refreshOnReturn,
     gcTime: 30 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
   });
 }
 

@@ -3,13 +3,19 @@ import {
   useParams,
 } from "@tanstack/react-router";
 import { useGetSetlist } from "@/api/setlists/get";
-import { useUpdateSetlist } from "@/api/setlists/put";
+import {
+  useUpdateSetlist,
+  useUpdateSetlistSong,
+  useUpdateSetlistSongs,
+} from "@/api/setlists/put";
+import type { SetlistSongChanges } from "@/api/setlists/put";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
+import { isConflictError } from "@/lib/server-fn-error";
 import { SetlistSong, Setlist, Song } from "@/types";
 import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
@@ -54,6 +60,51 @@ import {
 } from "@dnd-kit/sortable";
 
 const MAX_COUNTDOWN_DAYS = 60;
+
+/** Says why a save failed: the server's reason when someone else changed the setlist, else the given message. */
+function showSaveError(error: unknown, fallback: string) {
+  toast.error(isConflictError(error) ? error.message : fallback);
+}
+
+/** Moves one song a step up or down, or leaves the list alone at either end. */
+function moveSong(
+  setlistSongs: SetlistSong[],
+  setlistSongId: string,
+  direction: "up" | "down"
+): SetlistSong[] {
+  const from = setlistSongs.findIndex((setlistSong) => setlistSong.id === setlistSongId);
+  const to = direction === "up" ? from - 1 : from + 1;
+
+  if (from === -1 || to < 0 || to >= setlistSongs.length) {
+    return setlistSongs;
+  }
+
+  return withListOrder(arrayMove(setlistSongs, from, to));
+}
+
+/** Moves a dragged song to where it was dropped: onto another song, or past the last one. */
+function dropSong(
+  setlistSongs: SetlistSong[],
+  setlistSongId: string,
+  overId: string
+): SetlistSong[] {
+  const from = setlistSongs.findIndex((setlistSong) => setlistSong.id === setlistSongId);
+  const to =
+    overId === "end-drop-zone"
+      ? setlistSongs.length - 1
+      : setlistSongs.findIndex((setlistSong) => setlistSong.id === overId);
+
+  if (from === -1 || to === -1) {
+    return setlistSongs;
+  }
+
+  return withListOrder(arrayMove(setlistSongs, from, to));
+}
+
+/** Numbers the songs from 1 in the order they are listed. */
+function withListOrder(setlistSongs: SetlistSong[]): SetlistSong[] {
+  return setlistSongs.map((setlistSong, index) => ({ ...setlistSong, order: index + 1 }));
+}
 
 function renderCountdown(label: CountdownLabel): string {
   switch (label.kind) {
@@ -115,7 +166,9 @@ const DragPreview = React.memo(function DragPreview({
 export function SetlistPage() {
   const { id } = useParams({ strict: false });
   const { data: setlist, isLoading } = useGetSetlist({ setlistId: id });
-  const updateSetlistMutation = useUpdateSetlist();
+  const { mutateAsync: updateSetlist } = useUpdateSetlist();
+  const { mutateAsync: updateSetlistSong } = useUpdateSetlistSong();
+  const { mutateAsync: updateSetlistSongs } = useUpdateSetlistSongs();
   const { songs } = useSongs();
   const navigate = useNavigate();
 
@@ -259,15 +312,11 @@ export function SetlistPage() {
   }, []);
 
   const handleEditSetlist = async (updatedSetlist: Partial<Setlist>) => {
-    if (!setlist || !updateSetlistMutation) return;
+    if (!setlist) return;
     try {
-      await updateSetlistMutation.mutateAsync({
+      await updateSetlist({
         id: setlist.id,
-        payload: {
-          name: updatedSetlist.name,
-          date: updatedSetlist.date,
-          songs: setlist.songs,
-        },
+        payload: { name: updatedSetlist.name, date: updatedSetlist.date },
       });
       setIsEditingMetadata(false);
       toast.success("Setlist updated");
@@ -276,84 +325,76 @@ export function SetlistPage() {
     }
   };
 
+  // Rethrows so the dialog stays open with what was typed.
   const handleSaveSong = useCallback(
-    async (songId: string, updates: Partial<SetlistSong>) => {
-      if (!setlist || !updateSetlistMutation) return;
+    async (setlistSongId: string, changes: SetlistSongChanges) => {
+      if (!setlist) return;
       try {
-        const updatedSongs = setlist.songs.map((s) =>
-          s.id === songId ? { ...s, ...updates } : s
-        );
-        await updateSetlistMutation.mutateAsync({
-          id: setlist.id,
-          payload: { songs: updatedSongs },
-        });
-        setEditingSong(null);
+        await updateSetlistSong({ id: setlist.id, setlistSongId, changes });
         toast.success("Song updated");
-      } catch {
-        toast.error("Error updating song");
+      } catch (error) {
+        showSaveError(error, "Error updating song");
+        throw error;
       }
     },
-    [setlist, updateSetlistMutation]
+    [setlist, updateSetlistSong]
   );
 
+  // Rethrows so the dialog stays open and does not report the song as added.
   const handleAddNewSong = useCallback(
     async (newSong: SetlistSong) => {
-      if (!setlist || !updateSetlistMutation) return;
+      if (!setlist) return;
       try {
-        const updatedSongs = [...setlist.songs, newSong];
-        await updateSetlistMutation.mutateAsync({
+        await updateSetlistSongs({
           id: setlist.id,
-          payload: { songs: updatedSongs },
+          change: (setlistSongs) => [
+            ...setlistSongs,
+            { ...newSong, order: setlistSongs.length + 1 },
+          ],
         });
-      } catch {
-        toast.error("Error adding song");
+      } catch (error) {
+        showSaveError(error, "Error adding song");
+        throw error;
       }
     },
-    [setlist, updateSetlistMutation]
+    [setlist, updateSetlistSongs]
   );
 
   const handleRemoveSong = useCallback(
     async (songId: string) => {
-      if (!setlist || !updateSetlistMutation) return;
+      if (!setlist) return;
       try {
-        const updatedSongs = setlist.songs
-          .filter((s) => s.id !== songId)
-          .map((s, idx) => ({ ...s, order: idx + 1 }));
-        await updateSetlistMutation.mutateAsync({
+        await updateSetlistSongs({
           id: setlist.id,
-          payload: { songs: updatedSongs },
+          change: (setlistSongs) =>
+            withListOrder(setlistSongs.filter((s) => s.id !== songId)),
         });
         toast.success("Song removed");
-      } catch {
-        toast.error("Error removing song");
+      } catch (error) {
+        showSaveError(error, "Error removing song");
       }
     },
-    [setlist, updateSetlistMutation]
+    [setlist, updateSetlistSongs]
   );
 
   const handleReorderSong = useCallback(
     async (songId: string, direction: "up" | "down") => {
-      if (!setlist || !updateSetlistMutation) return;
+      if (!setlist) return;
       const songIndex = setlist.songs.findIndex((s) => s.id === songId);
       if (songIndex === -1) return;
       const newIndex = direction === "up" ? songIndex - 1 : songIndex + 1;
       if (newIndex < 0 || newIndex >= setlist.songs.length) return;
 
       try {
-        const updatedSongs = arrayMove(setlist.songs, songIndex, newIndex);
-        const reorderedSongs = updatedSongs.map((s, idx) => ({
-          ...s,
-          order: idx + 1,
-        }));
-        await updateSetlistMutation.mutateAsync({
+        await updateSetlistSongs({
           id: setlist.id,
-          payload: { songs: reorderedSongs },
+          change: (setlistSongs) => moveSong(setlistSongs, songId, direction),
         });
-      } catch {
-        toast.error("Error updating song order");
+      } catch (error) {
+        showSaveError(error, "Error updating song order");
       }
     },
-    [setlist, updateSetlistMutation]
+    [setlist, updateSetlistSongs]
   );
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
@@ -367,33 +408,21 @@ export function SetlistPage() {
       const { active, over } = event;
 
       if (over && active.id !== over.id && setlist) {
-        const oldIndex = setlist.songs.findIndex(
+        const songIndex = setlist.songs.findIndex(
           (song) => song.id === active.id
         );
-        let newIndex: number;
+        const isAlreadyThere =
+          over.id === "end-drop-zone" && songIndex === setlist.songs.length - 1;
 
-        if (over.id === "end-drop-zone") {
-          // Drop at the end of the list
-          newIndex = setlist.songs.length - 1;
-        } else {
-          // Drop on another song
-          newIndex = setlist.songs.findIndex((song) => song.id === over.id);
-        }
-
-        // Only proceed if we're actually moving to a different position
-        if (oldIndex !== newIndex) {
+        if (!isAlreadyThere) {
           try {
-            const updatedSongs = arrayMove(setlist.songs, oldIndex, newIndex);
-            const reorderedSongs = updatedSongs.map((s, idx) => ({
-              ...s,
-              order: idx + 1,
-            }));
-            await updateSetlistMutation.mutateAsync({
+            await updateSetlistSongs({
               id: setlist.id,
-              payload: { songs: reorderedSongs },
+              change: (setlistSongs) =>
+                dropSong(setlistSongs, String(active.id), String(over.id)),
             });
-          } catch {
-            toast.error("Error reordering songs");
+          } catch (error) {
+            showSaveError(error, "Error reordering songs");
           }
         }
       }
@@ -401,7 +430,7 @@ export function SetlistPage() {
       // Re-enable body scrolling after drag
       document.body.style.overflow = "";
     },
-    [setlist, updateSetlistMutation]
+    [setlist, updateSetlistSongs]
   );
 
   const handleDragCancel = useCallback(() => {
@@ -412,24 +441,20 @@ export function SetlistPage() {
 
   const handleSaveNotesInViewer = useCallback(
     async (songId: string, notes: string) => {
-      if (!setlist || !updateSetlistMutation) return;
-      const updatedSongs = setlist.songs.map((song) => {
-        if (song.songId === songId) {
-          return { ...song, notes };
-        }
-        return song;
-      });
+      const setlistSong = setlist?.songs.find((song) => song.songId === songId);
+      if (!setlist || !setlistSong) return;
       try {
-        await updateSetlistMutation.mutateAsync({
+        await updateSetlistSong({
           id: setlist.id,
-          payload: { songs: updatedSongs },
+          setlistSongId: setlistSong.id,
+          changes: { notes },
         });
         toast.success("Notes saved");
-      } catch {
-        toast.error("Failed to save notes");
+      } catch (error) {
+        showSaveError(error, "Failed to save notes");
       }
     },
-    [setlist, updateSetlistMutation]
+    [setlist, updateSetlistSong]
   );
 
   // Memoize callbacks passed to child components

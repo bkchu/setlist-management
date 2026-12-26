@@ -45,6 +45,7 @@ describe("setlists", () => {
     return updateSetlist(context.database, member, {
       setlistId: created.id,
       payload: {
+        expectedUpdatedAt: created.updatedAt,
         songs: [
           { songId: firstSong.id, order: 0, key: "G", notes: "Open quietly" },
           { songId: secondSong.id, order: 1, key: "D" },
@@ -189,6 +190,7 @@ describe("setlists", () => {
     const saved = await updateSetlist(context.database, member, {
       setlistId: created.id,
       payload: {
+        expectedUpdatedAt: created.updatedAt,
         songs: [
           { songId: firstSong.id, order: 0, key: "G" },
           { songId: secondSong.id, order: 1 },
@@ -198,7 +200,7 @@ describe("setlists", () => {
     });
     const savedAgain = await updateSetlist(context.database, member, {
       setlistId: created.id,
-      payload: { songs: saved.songs },
+      payload: { expectedUpdatedAt: saved.updatedAt, songs: saved.songs },
     });
 
     expect(saved.songs.map((song) => [song.songId, song.key])).toEqual([
@@ -216,6 +218,7 @@ describe("setlists", () => {
     const reordered = await updateSetlist(context.database, member, {
       setlistId: setlist.id,
       payload: {
+        expectedUpdatedAt: setlist.updatedAt,
         songs: [
           { ...third, order: 0 },
           { ...first, order: 1 },
@@ -234,6 +237,7 @@ describe("setlists", () => {
     const [first, , third] = setlist.songs;
     const clientId = randomUUID();
     const payload = {
+      expectedUpdatedAt: setlist.updatedAt,
       songs: [
         { ...first, order: 0 },
         { ...third, order: 1 },
@@ -265,7 +269,10 @@ describe("setlists", () => {
     });
     const saved = await updateSetlist(context.database, member, {
       setlistId: target.id,
-      payload: { songs: [{ id: source.songs[0].id, songId: thirdSong.id, order: 0 }] },
+      payload: {
+        expectedUpdatedAt: target.updatedAt,
+        songs: [{ id: source.songs[0].id, songId: thirdSong.id, order: 0 }],
+      },
     });
 
     expect(saved.songs).toHaveLength(1);
@@ -285,6 +292,7 @@ describe("setlists", () => {
         payload: {
           name: "Renamed",
           date: "2027-01-01T00:00:00.000Z",
+          expectedUpdatedAt: setlist.updatedAt,
           songs: [
             { ...second, order: 0, key: "F" },
             { ...first, order: 1 },
@@ -323,6 +331,7 @@ describe("setlists", () => {
         setlistId: setlist.id,
         payload: {
           name: "Renamed",
+          expectedUpdatedAt: setlist.updatedAt,
           songs: [
             { ...second, order: 0, key: "F" },
             { ...first, order: 1 },

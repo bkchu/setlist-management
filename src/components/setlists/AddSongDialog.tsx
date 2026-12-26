@@ -57,7 +57,8 @@ interface AddSongDialogProps {
   onOpenChange: (isOpen: boolean) => void;
   setlist: Setlist;
   songsNotInSetlist: Song[];
-  onSongAdded: (newSong: SetlistSong) => void;
+  /** Rejects, after telling the person why, when the song was not added. */
+  onSongAdded: (newSong: SetlistSong) => Promise<void>;
   setlists: Setlist[];
 }
 
@@ -148,7 +149,12 @@ export function AddSongDialog({
         song,
       };
 
-      onSongAdded(newSong);
+      try {
+        await onSongAdded(newSong);
+      } catch {
+        // The page has said why; staying open keeps the picked song, key and notes.
+        return;
+      }
 
       // Close and reset form before showing toast to reduce perceived complexity
       setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [] });
@@ -274,7 +280,21 @@ export function AddSongDialog({
                       },
                     };
 
-                    onSongAdded(newSetlistSong);
+                    try {
+                      await onSongAdded(newSetlistSong);
+                    } catch {
+                      // The song itself was created, so a second try must add that one rather than create it again.
+                      setSelectedSongInModal(created);
+                      setAddSongForm({
+                        songId: created.id,
+                        key,
+                        notes: "",
+                        sectionOrder: [],
+                      });
+                      setActiveTab("existing");
+                      return;
+                    }
+
                     onOpenChange(false);
                     toast.success("Song created and added", {
                       description: `${created.title} in key ${key}`,

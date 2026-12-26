@@ -26,9 +26,14 @@ type SetlistSongInput = {
 };
 type UpdateSetlistPayload = Partial<Pick<Setlist, "name" | "date">> & {
   songs?: SetlistSongInput[];
+  /** The `updatedAt` of the copy the song list was built from; required with `songs`. */
+  expectedUpdatedAt?: string;
 };
+type SetlistSongChanges = Partial<Pick<SetlistSongInput, "key" | "notes" | "sectionOrder">>;
 
 const SETLIST_NOT_FOUND = "Setlist not found";
+const SETLIST_CHANGED = "This setlist changed. Try again.";
+const SETLIST_SONG_REMOVED = "This song is no longer in the setlist.";
 
 function toSetlistSong(
   row: SetlistSongRow,
@@ -277,7 +282,30 @@ async function createSetlist(
   return setlist;
 }
 
-/** Saves a setlist's name, date and full song list in one transaction; any member of its organization may and everyone else gets `not_found`. */
+/** Locks a setlist until the transaction ends, so two saves of one setlist run one after the other. */
+async function lockSetlistRow(transaction: Transaction, setlistId: string): Promise<SetlistRow> {
+  const [row] = await transaction
+    .select()
+    .from(setlists)
+    .where(eq(setlists.id, setlistId))
+    .for("update");
+
+  if (!row) {
+    throw new ServiceError("not_found", SETLIST_NOT_FOUND);
+  }
+
+  return row;
+}
+
+/** Picks a save time later than the last one, because clients compare save times to spot an old copy. */
+function nextUpdatedAt(row: SetlistRow): Date {
+  return new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1));
+}
+
+/**
+ * Saves a setlist's name, date and full song list in one transaction; any member of its organization may and everyone else gets `not_found`.
+ * A song list built from an old copy gets `conflict`, because saving it would undo what others changed since.
+ */
 async function updateSetlist(
   database: Database,
   actor: Actor,
@@ -293,20 +321,66 @@ async function updateSetlist(
   }
 
   const updated = await database.transaction(async (transaction) => {
-    // Writing the setlist row first also locks it, so two saves of one setlist reconcile songs one after the other.
+    const current = await lockSetlistRow(transaction, existing.id);
+
+    if (payload.songs && payload.expectedUpdatedAt !== current.updatedAt.toISOString()) {
+      throw new ServiceError("conflict", SETLIST_CHANGED);
+    }
+
     const [row] = await transaction
       .update(setlists)
-      .set({ name, date, updatedAt: new Date() })
-      .where(eq(setlists.id, existing.id))
+      .set({ name, date, updatedAt: nextUpdatedAt(current) })
+      .where(eq(setlists.id, current.id))
       .returning();
-
-    if (!row) {
-      throw new ServiceError("not_found", SETLIST_NOT_FOUND);
-    }
 
     if (payload.songs) {
       await reconcileSetlistSongs(transaction, row, payload.songs);
     }
+
+    return row;
+  });
+  const [setlist] = await toSetlists(database, [updated]);
+
+  return setlist;
+}
+
+/** Changes the sent fields of one song in a setlist and nothing else, so it is safe from an old copy; any member of its organization may and everyone else gets `not_found`. */
+async function updateSetlistSong(
+  database: Database,
+  actor: Actor,
+  input: { setlistId: string; setlistSongId: string; changes: SetlistSongChanges },
+): Promise<Setlist> {
+  const { changes, setlistSongId } = input;
+  const existing = await requireSetlistRow(database, actor, input.setlistId);
+
+  const updated = await database.transaction(async (transaction) => {
+    const current = await lockSetlistRow(transaction, existing.id);
+    const [entry] = isUuid(setlistSongId)
+      ? await transaction
+          .select()
+          .from(setlistSongs)
+          .where(and(eq(setlistSongs.id, setlistSongId), eq(setlistSongs.setlistId, current.id)))
+      : [];
+
+    if (!entry) {
+      throw new ServiceError("conflict", SETLIST_SONG_REMOVED);
+    }
+
+    await transaction
+      .update(setlistSongs)
+      .set({
+        musicalKey: changes.key === undefined ? entry.musicalKey : changes.key || null,
+        notes: changes.notes === undefined ? entry.notes : changes.notes || null,
+        sectionOrder:
+          changes.sectionOrder === undefined ? entry.sectionOrder : changes.sectionOrder || null,
+      })
+      .where(eq(setlistSongs.id, entry.id));
+
+    const [row] = await transaction
+      .update(setlists)
+      .set({ updatedAt: nextUpdatedAt(current) })
+      .where(eq(setlists.id, current.id))
+      .returning();
 
     return row;
   });
@@ -326,5 +400,12 @@ async function deleteSetlist(
   await database.delete(setlists).where(eq(setlists.id, existing.id));
 }
 
-export { createSetlist, deleteSetlist, getSetlist, listSetlists, updateSetlist };
-export type { CreateSetlistInput, SetlistSongInput, UpdateSetlistPayload };
+export {
+  createSetlist,
+  deleteSetlist,
+  getSetlist,
+  listSetlists,
+  updateSetlist,
+  updateSetlistSong,
+};
+export type { CreateSetlistInput, SetlistSongChanges, SetlistSongInput, UpdateSetlistPayload };

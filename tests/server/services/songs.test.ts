@@ -185,6 +185,7 @@ describe("songs", () => {
         await updateSetlist(context.database, member, {
           setlistId: setlist.id,
           payload: {
+            expectedUpdatedAt: setlist.updatedAt,
             songs: [
               ...plan.songs.map((entry, index) => ({
                 songId: song.id,

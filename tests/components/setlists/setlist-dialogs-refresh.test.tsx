@@ -1,0 +1,85 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { EditSongDialog } from "@/components/setlists/EditSongDialog";
+import { SetlistForm } from "@/components/setlists/setlist-form";
+import type { Setlist, SetlistSong } from "@/types";
+
+vi.mock("react-pdf", () => ({
+  Document: () => null,
+  Page: () => null,
+  pdfjs: { GlobalWorkerOptions: {} },
+}));
+vi.mock("@/lib/pdf-worker", () => ({}));
+vi.mock("@/components/songs/song-file-uploader", () => ({ SongFileUploader: () => null }));
+vi.mock("@/hooks/use-songs", () => ({ useSongs: () => ({ songs: [] }) }));
+
+const setlistSong: SetlistSong = {
+  id: "entry-1",
+  songId: "song-1",
+  order: 1,
+  key: "D",
+  notes: "Open quietly",
+  title: "First Song",
+  artist: "",
+  song: { id: "song-1", title: "First Song", artist: "" },
+};
+
+const setlist: Setlist = {
+  id: "setlist-1",
+  name: "Sunday",
+  date: "2026-03-01T10:00:00.000Z",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  songs: [setlistSong],
+};
+
+describe("EditSongDialog", () => {
+  function renderDialog(onSave: () => Promise<void>) {
+    const onOpenChange = vi.fn();
+
+    render(<EditSongDialog editingSong={setlistSong} onOpenChange={onOpenChange} onSave={onSave} />);
+    fireEvent.change(screen.getByPlaceholderText(/skip verse 2/i), {
+      target: { value: "Skip the bridge" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    return { onOpenChange };
+  }
+
+  it("should save only the notes when only the notes were edited", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const { onOpenChange } = renderDialog(onSave);
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(onSave).toHaveBeenCalledWith("entry-1", { notes: "Skip the bridge" });
+  });
+
+  it("should stay open with the typed notes when the save is refused", async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error("refused"));
+    const { onOpenChange } = renderDialog(onSave);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled(),
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByPlaceholderText(/skip verse 2/i)).toHaveValue("Skip the bridge");
+  });
+});
+
+describe("SetlistForm", () => {
+  it("should keep the typed name when the setlist refreshes, and send only the name", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const view = (current: Setlist) => (
+      <SetlistForm open onOpenChange={vi.fn()} setlist={current} onSubmit={onSubmit} />
+    );
+    const { rerender } = render(view(setlist));
+    const nameField = screen.getByDisplayValue("Sunday");
+
+    fireEvent.change(nameField, { target: { value: "Easter" } });
+    rerender(view({ ...setlist, date: "2026-03-08T10:00:00.000Z", updatedAt: "later" }));
+    expect(nameField).toHaveValue("Easter");
+
+    fireEvent.submit(nameField.closest("form") as HTMLFormElement);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: "Easter", date: undefined }));
+  });
+});

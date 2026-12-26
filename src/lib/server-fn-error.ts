@@ -27,5 +27,10 @@ function isUnauthorizedError(error: unknown): boolean {
   return error instanceof ServerFnError && error.code === "unauthorized";
 }
 
-export { ServerFnError, isUnauthorizedError, serverFnErrorAdapter };
+/** Tells whether a server function refused the call because the data changed since the caller read it. */
+function isConflictError(error: unknown): error is ServerFnError {
+  return error instanceof ServerFnError && error.code === "conflict";
+}
+
+export { ServerFnError, isConflictError, isUnauthorizedError, serverFnErrorAdapter };
 export type { ServerFnErrorCode };

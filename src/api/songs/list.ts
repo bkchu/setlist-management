@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { refreshOnReturn } from "@/api/refresh-on-return";
 import { listSongsFn } from "@/server/functions/songs";
 import type { Song } from "@/types";
 import { songKeys } from "./keys";
@@ -14,11 +15,8 @@ function useGetSongsByOrganization(orgId?: string) {
     queryKey: orgId ? songKeys.list({ orgId }) : songKeys.lists(),
     queryFn: () => fetchSongsByOrganization(orgId as string),
     enabled: Boolean(orgId),
-    staleTime: 5 * 60 * 1000,
+    ...refreshOnReturn,
     gcTime: 30 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
     retry: 2,
   });
 }

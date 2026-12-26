@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { setlistKeys } from "./keys";
 
 function invalidateSetlistSongJoins(queryClient: QueryClient) {
-  // Setlist queries set refetchOnMount: false, so an active-only refetch leaves unmounted ones stale.
+  // Setlists off screen are fetched too, so the next one opened does not first show the song as it was.
   return queryClient.invalidateQueries({
     queryKey: setlistKeys.all,
     refetchType: "all",

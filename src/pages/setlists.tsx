@@ -48,9 +48,9 @@ export default function Setlists() {
     setlistData: Partial<Setlist>
   ) => {
     try {
-      await updateSetlist.mutateAsync({ id, payload: setlistData });
+      const updated = await updateSetlist.mutateAsync({ id, payload: setlistData });
       toast.success("Setlist updated", {
-        description: `"${setlistData.name}" has been updated`,
+        description: `"${updated.name}" has been updated`,
       });
     } catch (error) {
       toast.error("Error", {

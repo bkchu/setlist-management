@@ -45,6 +45,23 @@ function toInkPage(slide: SlideItem): InkPageRef {
   return { songFileId: slide.id, page: slide.pageNumber ?? 1 };
 }
 
+/** Finds where the page someone was reading went after the slides changed: the same page, else the same song, else the nearest slide. */
+function findSlideIndex(
+  slides: SlideItem[],
+  reading: Pick<SlideItem, "key" | "song_id"> | undefined,
+  fallbackIndex: number,
+): number {
+  const samePage = slides.findIndex((slide) => slide.key === reading?.key);
+
+  if (samePage !== -1) {
+    return samePage;
+  }
+
+  const sameSong = slides.findIndex((slide) => slide.song_id === reading?.song_id);
+
+  return sameSong !== -1 ? sameSong : Math.max(0, Math.min(fallbackIndex, slides.length - 1));
+}
+
 export function FileViewer({
   isOpen,
   onOpenChange,
@@ -127,10 +144,22 @@ export function FileViewer({
     if (emblaApi) emblaApi.scrollNext();
   }, [emblaApi]);
 
+  const slidesRef = useRef(slides);
+  const readingRef = useRef<SlideItem | undefined>(slides[initialSlide]);
+  const isRestoringRef = useRef(false);
+
+  slidesRef.current = slides;
+
   useEffect(() => {
     if (emblaApi) {
       const onSelect = () => {
         const newIndex = emblaApi.selectedScrollSnap();
+
+        // A chart in a new key is missing for a moment while it loads. The viewer sits on a neighbor until then, which is not the page the person chose.
+        if (!isRestoringRef.current) {
+          readingRef.current = slidesRef.current[newIndex];
+        }
+
         setCurrentSlideIndex(newIndex);
       };
       emblaApi.on("select", onSelect);
@@ -151,21 +180,28 @@ export function FileViewer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, scrollPrev, scrollNext]);
 
-  // Re-init embla when slides change (e.g., PDF pages expand)
-  const prevSlidesLengthRef = useRef(slides.length);
+  // Slides change when a PDF's pages are counted, and when a refresh brings someone else's edit.
+  const slideKeys = slides.map((slide) => slide.key).join("\n");
+  const prevSlideKeysRef = useRef(slideKeys);
   useEffect(() => {
-    if (!emblaApi || slides.length === 0) return;
-
-    // Only reinit if slides actually changed
-    if (prevSlidesLengthRef.current !== slides.length) {
-      prevSlidesLengthRef.current = slides.length;
-      emblaApi.reInit();
-      // Maintain position after reinit (clamp to valid range)
-      const safeIndex = Math.min(currentSlideIndex, slides.length - 1);
-      emblaApi.scrollTo(safeIndex, true); // instant scroll to maintain position
-      setCurrentSlideIndex(safeIndex);
+    if (!emblaApi || slidesRef.current.length === 0 || prevSlideKeysRef.current === slideKeys) {
+      return;
     }
-  }, [emblaApi, slides.length, currentSlideIndex]);
+
+    prevSlideKeysRef.current = slideKeys;
+    isRestoringRef.current = true;
+
+    const index = findSlideIndex(
+      slidesRef.current,
+      readingRef.current,
+      emblaApi.selectedScrollSnap(),
+    );
+
+    emblaApi.reInit();
+    emblaApi.scrollTo(index, true);
+    setCurrentSlideIndex(index);
+    isRestoringRef.current = false;
+  }, [emblaApi, slideKeys]);
 
   useEffect(() => {
     const onFullscreenChange = () => {

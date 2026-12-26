@@ -4,14 +4,13 @@ import { useDeleteSetlist } from "@/api/setlists/delete";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useCreateSetlist } from "@/api/setlists/post";
 import { useUpdateSetlist } from "@/api/setlists/put";
-import type { Setlist, SetlistSong } from "@/types";
+import type { Setlist } from "@/types";
 import { useAuth } from "./use-auth";
 
 interface SetlistContextProps {
   setlists: Setlist[];
   addSetlist: (setlist: Partial<Setlist>) => Promise<Setlist>;
   updateSetlist: (id: string, setlist: Partial<Setlist>) => Promise<Setlist>;
-  updateSetlistSongs: (setlistId: string, songs: SetlistSong[]) => Promise<Setlist>;
   deleteSetlist: (id: string) => Promise<void>;
   isLoading: boolean;
   error: string | null;
@@ -52,11 +51,6 @@ function SetlistProvider({ children }: { children: ReactNode }) {
     [saveSetlist],
   );
 
-  const updateSetlistSongs = useCallback(
-    (setlistId: string, songs: SetlistSong[]) => saveSetlist({ id: setlistId, payload: { songs } }),
-    [saveSetlist],
-  );
-
   const deleteSetlist = useCallback((id: string) => removeSetlist(id), [removeSetlist]);
 
   const contextValue = useMemo<SetlistContextProps>(
@@ -64,7 +58,6 @@ function SetlistProvider({ children }: { children: ReactNode }) {
       setlists: setlistsQuery.data ?? [],
       addSetlist,
       updateSetlist,
-      updateSetlistSongs,
       deleteSetlist,
       isLoading: setlistsQuery.isLoading,
       error: setlistsQuery.error?.message ?? null,
@@ -75,7 +68,6 @@ function SetlistProvider({ children }: { children: ReactNode }) {
       setlistsQuery.error,
       addSetlist,
       updateSetlist,
-      updateSetlistSongs,
       deleteSetlist,
     ],
   );

@@ -7,6 +7,7 @@ import {
   getSetlist,
   listSetlists,
   updateSetlist,
+  updateSetlistSong,
 } from "@/server/services/setlists";
 import { idSchema, parseInput } from "./input";
 import { authMiddleware } from "./middleware";
@@ -54,11 +55,26 @@ const updateSetlistFn = createServerFn({ method: "POST" })
           name: z.string().max(MAX_TITLE_LENGTH).optional(),
           date: z.string().optional(),
           songs: z.array(setlistSongSchema).optional(),
+          expectedUpdatedAt: z.string().optional(),
         }),
       }),
     ),
   )
   .handler(({ context, data }) => updateSetlist(context.database, context.actor, data));
+
+/** Changes the key, notes or section order of one song in a setlist. */
+const updateSetlistSongFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    parseInput(
+      z.object({
+        setlistId: idSchema,
+        setlistSongId: idSchema,
+        changes: setlistSongSchema.pick({ key: true, notes: true, sectionOrder: true }),
+      }),
+    ),
+  )
+  .handler(({ context, data }) => updateSetlistSong(context.database, context.actor, data));
 
 /** Deletes a setlist and its song entries. */
 const deleteSetlistFn = createServerFn({ method: "POST" })
@@ -66,4 +82,11 @@ const deleteSetlistFn = createServerFn({ method: "POST" })
   .validator(setlistInput)
   .handler(({ context, data }) => deleteSetlist(context.database, context.actor, data));
 
-export { createSetlistFn, deleteSetlistFn, getSetlistFn, listSetlistsFn, updateSetlistFn };
+export {
+  createSetlistFn,
+  deleteSetlistFn,
+  getSetlistFn,
+  listSetlistsFn,
+  updateSetlistFn,
+  updateSetlistSongFn,
+};

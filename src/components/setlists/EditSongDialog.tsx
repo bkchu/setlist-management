@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { SetlistSongChanges } from "@/api/setlists/put";
 import { SongFileUploader } from "@/components/songs/song-file-uploader";
 import { useSongs } from "@/hooks/use-songs";
 import { signSongFilePath } from "@/lib/storage";
@@ -38,7 +39,30 @@ import "@/lib/pdf-worker";
 interface EditSongDialogProps {
   editingSong: SetlistSong | null;
   onOpenChange: (isOpen: boolean) => void;
-  onSave: (songId: string, updates: Partial<SetlistSong>) => void;
+  /** Gets only the fields that were edited; the dialog stays open when it rejects. */
+  onSave: (setlistSongId: string, changes: SetlistSongChanges) => Promise<void>;
+}
+
+/** Keeps only the fields that differ from what the dialog opened with, so an old copy cannot undo the others. */
+function getChanges(
+  opened: Partial<SetlistSong>,
+  edited: Partial<SetlistSong>
+): SetlistSongChanges {
+  const changes: SetlistSongChanges = {};
+
+  if (edited.key !== opened.key) {
+    changes.key = edited.key;
+  }
+
+  if (edited.notes !== opened.notes) {
+    changes.notes = edited.notes;
+  }
+
+  if (JSON.stringify(edited.sectionOrder) !== JSON.stringify(opened.sectionOrder)) {
+    changes.sectionOrder = edited.sectionOrder;
+  }
+
+  return changes;
 }
 
 export function EditSongDialog({
@@ -50,6 +74,7 @@ export function EditSongDialog({
   const [editableSong, setEditableSong] = useState<Partial<SetlistSong> | null>(
     null
   );
+  const [openedSong, setOpenedSong] = useState<Partial<SetlistSong> | null>(null);
   const [editPreviewFileUrl, setEditPreviewFileUrl] = useState<string | null>(
     null
   );
@@ -59,12 +84,16 @@ export function EditSongDialog({
 
   useEffect(() => {
     if (editingSong) {
-      setEditableSong({
+      const opened = {
         ...editingSong,
         sectionOrder: normalizeSectionOrder(editingSong.sectionOrder),
-      });
+      };
+
+      setOpenedSong(opened);
+      setEditableSong(opened);
       setIsPreviewExpanded(false);
     } else {
+      setOpenedSong(null);
       setEditableSong(null);
     }
   }, [editingSong]);
@@ -101,17 +130,20 @@ export function EditSongDialog({
   }, [songId, selectedKey, songs]);
 
   const handleSave = async () => {
-    if (editableSong && editableSong.id) {
+    if (openedSong && editableSong?.id) {
+      const changes = getChanges(openedSong, editableSong);
+
+      if (Object.keys(changes).length === 0) {
+        onOpenChange(false);
+        return;
+      }
+
       setIsSaving(true);
       try {
-        await Promise.resolve(
-          onSave(editableSong.id, {
-            key: editableSong.key,
-            notes: editableSong.notes,
-            sectionOrder: editableSong.sectionOrder,
-          })
-        );
+        await onSave(editableSong.id, changes);
         onOpenChange(false);
+      } catch {
+        // The page has said why; staying open keeps what was typed.
       } finally {
         setIsSaving(false);
       }
