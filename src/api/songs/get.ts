@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { refreshOnReturn } from "@/api/refresh-on-return";
 import { signSongFilePath } from "@/lib/storage";
 import { getSongFn } from "@/server/functions/songs";
 import type { Song } from "@/types";
@@ -25,9 +26,8 @@ function useGetSong({ songId }: UseGetSongProps) {
     queryKey: songId ? songKeys.detail(songId) : songKeys.all,
     queryFn: () => fetchSongById(songId as string),
     enabled: Boolean(songId),
-    staleTime: 5 * 60 * 1000,
+    ...refreshOnReturn,
     gcTime: 30 * 60 * 1000,
-    refetchOnWindowFocus: false,
     retry: 2,
   });
 }

@@ -4,8 +4,9 @@ import {
 } from "@tanstack/react-router";
 import { useGetSong } from "@/api/songs/get";
 import { useUpdateSong } from "@/api/songs/put";
+import type { SongChanges, SongFileChanges } from "@/api/songs/put";
 import { useDeleteSong } from "@/api/songs/delete";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,12 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import {
-  KeyedSongFiles,
-  SectionOrder,
-  Song,
-  normalizeSectionOrder,
-} from "@/types";
+import { SectionOrder, normalizeSectionOrder } from "@/types";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 import { SongFileManager } from "@/components/songs/SongFileManager";
 import {
@@ -51,7 +47,19 @@ export default function SongPage() {
   const updateSongMutation = useUpdateSong();
   const deleteSongMutation = useDeleteSong();
   const [isEditing, setIsEditing] = useState(false);
-  const [sectionOrder, setSectionOrder] = useState<SectionOrder>([]);
+  const savedSectionOrder = useMemo(
+    () => normalizeSectionOrder(song?.defaultSectionOrder),
+    [song?.defaultSectionOrder]
+  );
+  // Kept apart from the saved order, so a refresh of the song does not drop an order that is not saved yet.
+  const [editedOrder, setEditedOrder] = useState<{
+    songId: string;
+    order: SectionOrder;
+  } | null>(null);
+  const sectionOrder =
+    editedOrder && editedOrder.songId === song?.id
+      ? editedOrder.order
+      : savedSectionOrder;
   const [isSavingOrder, setIsSavingOrder] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
@@ -68,26 +76,14 @@ export default function SongPage() {
     }
   }, [song, isSongLoading, navigate]);
 
-  useEffect(() => {
-    setSectionOrder(normalizeSectionOrder(song?.defaultSectionOrder));
-  }, [song]);
-
-  const handleEditSong = async (songData: Partial<Song>) => {
+  // Rejections reach the form, which says what failed and stays open.
+  const handleEditSong = async (changes: SongChanges) => {
     if (!song) {
       return;
     }
 
-    try {
-      await updateSongMutation.mutateAsync({ id: song.id, payload: songData });
-      setIsEditing(false);
-      toast.success("Song updated", {
-        description: "Your changes have been saved.",
-      });
-    } catch {
-      toast.error("Couldn't save changes", {
-        description: "Try again in a moment.",
-      });
-    }
+    await updateSongMutation.mutateAsync({ id: song.id, payload: changes });
+    setIsEditing(false);
   };
 
   const handleSaveSectionOrder = async () => {
@@ -102,6 +98,7 @@ export default function SongPage() {
         id: song.id,
         payload: { defaultSectionOrder: sectionOrder },
       });
+      setEditedOrder(null);
       toast.success("Section order saved", {
         description: "Defaults will prefill when you add this song to a setlist.",
       });
@@ -112,20 +109,13 @@ export default function SongPage() {
     }
   };
 
-  const handleFilesChange = async (keyedFiles: KeyedSongFiles) => {
+  // Rejections reach the file manager, which says what failed.
+  const handleFilesChange = async (changes: SongFileChanges) => {
     if (!song) {
       return;
     }
 
-    try {
-      await updateSongMutation.mutateAsync({
-        id: song.id,
-        payload: { keyedFiles },
-      });
-      toast.success("Files updated");
-    } catch {
-      toast.error("Couldn't update files");
-    }
+    await updateSongMutation.mutateAsync({ id: song.id, payload: changes });
   };
 
   const handleDeleteSong = async () => {
@@ -244,7 +234,7 @@ export default function SongPage() {
             </div>
             <SectionOrderEditor
               value={sectionOrder}
-              onChange={setSectionOrder}
+              onChange={(order) => setEditedOrder({ songId: song.id, order })}
             />
             <div className="mt-4 flex justify-end">
               <Button

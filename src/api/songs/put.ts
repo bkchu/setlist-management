@@ -1,13 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
 import { updateSongFn } from "@/server/functions/songs";
-import type { Song } from "@/types";
+import type { Song, SongFile } from "@/types";
 import { songKeys } from "./keys";
 
-type UpdateSongVariables = { id: string; payload: Partial<Song> };
+type SongFileChanges = {
+  addFiles?: Array<{ musicalKey: string; file: SongFile }>;
+  removeFilePaths?: string[];
+};
+type SongChanges = Partial<Pick<Song, "title" | "artist" | "notes" | "defaultSectionOrder">> &
+  SongFileChanges;
+type UpdateSongVariables = { id: string; payload: SongChanges };
 
-/** Updates a song; the server makes its stored chart files match the ones in the payload. */
-function updateSongServer(id: string, payload: Partial<Song>): Promise<Song> {
+/** Saves the given fields of a song and adds or removes the named chart files, leaving everything else alone. */
+function updateSongServer(id: string, payload: SongChanges): Promise<Song> {
   return updateSongFn({
     data: {
       songId: id,
@@ -15,9 +21,9 @@ function updateSongServer(id: string, payload: Partial<Song>): Promise<Song> {
         title: payload.title,
         artist: payload.artist,
         notes: payload.notes,
-        files: payload.files,
-        keyedFiles: payload.keyedFiles,
         defaultSectionOrder: payload.defaultSectionOrder,
+        addFiles: payload.addFiles,
+        removeFilePaths: payload.removeFilePaths,
       },
     },
   });
@@ -29,7 +35,9 @@ function useUpdateSong() {
 
   return useMutation({
     mutationFn: ({ id, payload }: UpdateSongVariables) => updateSongServer(id, payload),
-    onSuccess: (updated) => {
+    onSuccess: async (updated) => {
+      // A refresh already on its way may have read the song before this save.
+      await queryClient.cancelQueries({ queryKey: songKeys.detail(updated.id) });
       queryClient.setQueryData(songKeys.detail(updated.id), updated);
       queryClient.invalidateQueries({ queryKey: songKeys.lists() });
       invalidateSetlistSongJoins(queryClient);
@@ -37,5 +45,5 @@ function useUpdateSong() {
   });
 }
 
-export { updateSongServer, useUpdateSong };
-export type { UpdateSongVariables };
+export { useUpdateSong };
+export type { SongChanges, SongFileChanges };

@@ -13,23 +13,40 @@ import {
 } from "@/components/ui/drawer";
 import { toast } from "sonner";
 import { Song, SongFile, MusicalKey, KeyedSongFiles } from "@/types";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FileIcon,
   Loader2Icon,
   TrashIcon,
   UploadIcon,
 } from "lucide-react";
+import type { SongFileChanges } from "@/api/songs/put";
 import { uploadSongFile } from "@/lib/storage";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsMobile } from "@/hooks/use-is-mobile";
+
+type SongTextFields = Pick<Song, "title" | "artist" | "notes">;
+/** A new song comes whole; an edited one brings only the fields and files that changed. */
+type SongFormData = Partial<Song> & SongFileChanges;
+
+/** Keeps only the text that differs from what the form opened with, so an old copy cannot undo the rest. */
+function getTextChanges(
+  opened: Partial<SongTextFields>,
+  edited: Partial<SongTextFields>
+): Partial<SongTextFields> {
+  return {
+    title: edited.title === opened.title ? undefined : edited.title,
+    artist: edited.artist === opened.artist ? undefined : edited.artist,
+    notes: edited.notes === opened.notes ? undefined : edited.notes,
+  };
+}
 
 interface SongFormProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   song?: Song;
   onSubmit: (
-    song: Partial<Song>,
+    song: SongFormData,
     meta?: { selectedKey: string }
   ) => Promise<unknown> | void;
   variant?: "dialog" | "inline";
@@ -70,15 +87,27 @@ export function SongForm({
   }, [song]);
 
   const [formData, setFormData] = useState<Partial<Song>>(initializeFormData());
+  const [openedWith, setOpenedWith] = useState<Partial<Song>>(formData);
+  const wasOpenRef = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string>("");
 
-  // Reset form when dialog opens or when the song changes
+  // Reset form when it opens
   useEffect(() => {
     // For inline variant, initialize on mount; for dialog variant, initialize when opened
-    if (variant === "dialog" && !open) return;
+    const isShown = variant === "inline" || Boolean(open);
+    const isOpening = isShown && !wasOpenRef.current;
+
+    wasOpenRef.current = isShown;
+
+    // The song can refresh while the form is open, and that must not replace what was typed.
+    if (!isOpening) {
+      return;
+    }
+
     const nextData = initializeFormData();
+    setOpenedWith(nextData);
     setFormData(nextData);
 
     // A new song starts with no key so a chart is never filed under a key nobody chose.
@@ -109,17 +138,10 @@ export function SongForm({
 
   // Helper to update files for current selected key
   const updateFilesForKey = (files: SongFile[]) => {
-    const updated: KeyedSongFiles = {
-      ...formData.keyedFiles,
-    } as KeyedSongFiles;
-    updated[selectedKey as MusicalKey] = files;
-
     setFormData((prev) => ({
       ...prev,
-      keyedFiles: updated,
+      keyedFiles: { ...prev.keyedFiles, [selectedKey]: files },
     }));
-
-    return updated;
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -155,19 +177,15 @@ export function SongForm({
         });
       }
 
-      const currentFiles = getCurrentFiles();
-      const updatedFiles = [...currentFiles, ...newFiles];
-      const updatedKeyedFiles = updateFilesForKey(updatedFiles);
-
       // If editing an existing song, submit immediately to persist changes
       if (song) {
-        await Promise.resolve(
-          onSubmit({
-            ...formData,
-            keyedFiles: updatedKeyedFiles,
-          })
-        );
+        await onSubmit({
+          ...getTextChanges(openedWith, formData),
+          addFiles: newFiles.map((file) => ({ musicalKey: selectedKey, file })),
+        });
       }
+
+      updateFilesForKey([...getCurrentFiles(), ...newFiles]);
 
       toast.success("Files uploaded", {
         description: `Successfully uploaded ${files.length} file(s) for key ${selectedKey}`,
@@ -184,21 +202,17 @@ export function SongForm({
 
   const handleRemoveFile = async (fileToRemove: SongFile) => {
     try {
-      const currentFiles = getCurrentFiles();
-      const updatedFiles = currentFiles.filter(
-        (file) => file.path !== fileToRemove.path
-      );
-      const updatedKeyedFiles = updateFilesForKey(updatedFiles);
-
       // If editing an existing song, submit immediately to persist changes
       if (song) {
-        await Promise.resolve(
-          onSubmit({
-            ...formData,
-            keyedFiles: updatedKeyedFiles,
-          })
-        );
+        await onSubmit({
+          ...getTextChanges(openedWith, formData),
+          removeFilePaths: [fileToRemove.path],
+        });
       }
+
+      updateFilesForKey(
+        getCurrentFiles().filter((file) => file.path !== fileToRemove.path)
+      );
 
       toast.success("File removed", {
         description: "The file has been removed",
@@ -231,7 +245,9 @@ export function SongForm({
     setIsSubmitting(true);
 
     try {
-      await Promise.resolve(onSubmit(formData, { selectedKey }));
+      await onSubmit(song ? getTextChanges(openedWith, formData) : formData, {
+        selectedKey,
+      });
       if (variant === "dialog") {
         onOpenChange?.(false);
         toast.success(song ? "Song updated" : "Song saved");

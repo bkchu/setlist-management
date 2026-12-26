@@ -27,4 +27,4 @@ const songFilePartsSchema = {
   keyedFiles: z.record(z.string(), z.array(songFileSchema).optional()).optional(),
 };
 
-export { sectionOrderSchema, songFilePartsSchema };
+export { sectionOrderSchema, songFilePartsSchema, songFileSchema };

@@ -6,13 +6,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { songKeys } from "@/api/songs/keys";
 import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
 import { createSongServer } from "@/api/songs/post";
-import { updateSongServer } from "@/api/songs/put";
+import { useUpdateSong } from "@/api/songs/put";
+import type { SongChanges } from "@/api/songs/put";
 import { deleteSongServer } from "@/api/songs/delete";
 
 interface SongContextProps {
   songs: Song[];
   addSong: (song: Partial<Song>) => Promise<Song>;
-  updateSong: (id: string, song: Partial<Song>) => Promise<Song>;
+  updateSong: (id: string, changes: SongChanges) => Promise<Song>;
   deleteSong: (id: string) => Promise<void>;
   isLoading: boolean;
   error: string | null;
@@ -28,6 +29,7 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
     error: songsError,
   } = useGetSongsByOrganization(user?.organizationId);
   const queryClient = useQueryClient();
+  const { mutateAsync: saveSong } = useUpdateSong();
   const songs = useMemo(() => songsData ?? [], [songsData]);
   const error = songsError
     ? (songsError as unknown as Error)?.message ?? "Failed to load songs"
@@ -59,20 +61,16 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateSong = useCallback(
-    async (id: string, songData: Partial<Song>): Promise<Song> => {
+    async (id: string, changes: SongChanges): Promise<Song> => {
       if (!user?.organizationId)
         throw new Error("User not authenticated or no organization");
-      if (songData.title === "") {
+      if (changes.title === "") {
         throw new Error("Song title is required");
       }
 
-      const updated = await updateSongServer(id, songData);
-      queryClient.setQueryData(songKeys.detail(updated.id), updated);
-      queryClient.invalidateQueries({ queryKey: songKeys.lists() });
-      invalidateSetlistSongJoins(queryClient);
-      return updated;
+      return saveSong({ id, payload: changes });
     },
-    [user?.organizationId, queryClient]
+    [user?.organizationId, saveSong]
   );
 
   const deleteSong = useCallback(

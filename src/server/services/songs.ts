@@ -27,7 +27,12 @@ type CreateSongInput = SongFileParts & {
   notes?: string;
   defaultSectionOrder?: SectionOrder;
 };
-type DesiredFile = {
+type AddedSongFile = { musicalKey: string; file: SongFile };
+type SongPatch = Partial<Pick<Song, "title" | "artist" | "notes" | "defaultSectionOrder">> & {
+  addFiles?: AddedSongFile[];
+  removeFilePaths?: string[];
+};
+type NewSongFile = {
   id?: string;
   path: string;
   name: string;
@@ -185,7 +190,7 @@ async function requireSongRow(database: Database, actor: Actor, songId: string):
   return row as SongRow;
 }
 
-function toDesiredFile(file: SongFile, musicalKey: string | null, position: number): DesiredFile {
+function toNewSongFile(file: SongFile, musicalKey: string | null, position: number): NewSongFile {
   if (!file || typeof file.path !== "string" || file.path === "") {
     throw new ServiceError("invalid", "Every file needs a path");
   }
@@ -211,28 +216,23 @@ function toFileList(files: unknown): SongFile[] {
   return files ?? [];
 }
 
-function listDesiredFiles(parts: SongFileParts): DesiredFile[] {
-  const unkeyed = toFileList(parts.files).map((file, index) => toDesiredFile(file, null, index));
+function listNewSongFiles(parts: SongFileParts): NewSongFile[] {
+  const unkeyed = toFileList(parts.files).map((file, index) => toNewSongFile(file, null, index));
   const keyed = Object.entries(parts.keyedFiles ?? {}).flatMap(([musicalKey, files]) => {
     if (musicalKey === "") {
       throw new ServiceError("invalid", "A keyed file group needs a key");
     }
 
-    return toFileList(files).map((file, index) => toDesiredFile(file, musicalKey, index));
+    return toFileList(files).map((file, index) => toNewSongFile(file, musicalKey, index));
   });
-  const desired = [...unkeyed, ...keyed];
 
-  if (new Set(desired.map((file) => file.path)).size !== desired.length) {
-    throw new ServiceError("invalid", "The same file is listed more than once");
-  }
-
-  return desired;
+  return [...unkeyed, ...keyed];
 }
 
 async function insertSongFiles(
   transaction: Transaction,
   song: Pick<SongRow, "id" | "organizationId">,
-  files: DesiredFile[],
+  files: NewSongFile[],
 ): Promise<void> {
   if (files.length === 0) {
     return;
@@ -243,6 +243,11 @@ async function insertSongFiles(
   }
 
   const paths = files.map((file) => file.path);
+
+  if (new Set(paths).size !== paths.length) {
+    throw new ServiceError("invalid", "The same file is listed more than once");
+  }
+
   const ids = files.flatMap((file) => (file.id ? [file.id] : []));
   const taken = await transaction
     .select({ id: songFiles.id, path: songFiles.path })
@@ -250,7 +255,7 @@ async function insertSongFiles(
     .where(or(inArray(songFiles.path, paths), ids.length ? inArray(songFiles.id, ids) : undefined));
 
   if (taken.some((row) => paths.includes(row.path))) {
-    throw new ServiceError("invalid", "A file is already attached to another song");
+    throw new ServiceError("invalid", "A file is already attached to a song");
   }
 
   const unavailableIds = new Set(taken.map((row) => row.id));
@@ -278,62 +283,40 @@ async function insertSongFiles(
 }
 
 /**
- * Makes the song's file rows match the provided parts and returns the storage paths of the rows it deleted.
- * A part left undefined keeps its rows, unless a provided part now lists one of its paths (a move).
+ * Adds and removes the named files of a song, leaves the rest alone, and returns the storage paths of the rows it deleted.
+ * A file someone else already removed is skipped, and new files go after the ones their key already has.
  */
-async function reconcileSongFiles(
+async function changeSongFiles(
   transaction: Transaction,
   song: Pick<SongRow, "id" | "organizationId">,
-  parts: SongFileParts,
+  { addFiles = [], removeFilePaths = [] }: Pick<SongPatch, "addFiles" | "removeFilePaths">,
 ): Promise<string[]> {
-  if (parts.files === undefined && parts.keyedFiles === undefined) {
-    return [];
-  }
+  const removed =
+    removeFilePaths.length === 0
+      ? []
+      : await transaction
+          .delete(songFiles)
+          .where(and(eq(songFiles.songId, song.id), inArray(songFiles.path, removeFilePaths)))
+          .returning({ path: songFiles.path });
 
-  const desired = listDesiredFiles(parts);
-  const desiredPaths = new Set(desired.map((file) => file.path));
-  const existing = await transaction.select().from(songFiles).where(eq(songFiles.songId, song.id));
-  const existingByPath = new Map(existing.map((row) => [row.path, row]));
-  const removed = existing.filter((row) => {
-    const partProvided = row.musicalKey === null ? parts.files : parts.keyedFiles;
+  if (addFiles.length > 0) {
+    const existing = await transaction
+      .select({ position: songFiles.position })
+      .from(songFiles)
+      .where(eq(songFiles.songId, song.id));
+    const lastPosition = Math.max(-1, ...existing.map((row) => row.position));
 
-    return partProvided !== undefined && !desiredPaths.has(row.path);
-  });
+    await insertSongFiles(
+      transaction,
+      song,
+      addFiles.map(({ musicalKey, file }, index) => {
+        if (!musicalKey) {
+          throw new ServiceError("invalid", "An added file needs a key");
+        }
 
-  if (removed.length > 0) {
-    await transaction.delete(songFiles).where(
-      inArray(
-        songFiles.id,
-        removed.map((row) => row.id),
-      ),
+        return toNewSongFile(file, musicalKey, lastPosition + 1 + index);
+      }),
     );
-  }
-
-  await insertSongFiles(
-    transaction,
-    song,
-    desired.filter((file) => !existingByPath.has(file.path)),
-  );
-
-  for (const file of desired) {
-    const row = existingByPath.get(file.path);
-    const moved =
-      row &&
-      (row.name !== file.name ||
-        row.position !== file.position ||
-        row.musicalKey !== file.musicalKey);
-
-    if (moved) {
-      await transaction
-        .update(songFiles)
-        .set({
-          name: file.name,
-          position: file.position,
-          musicalKey: file.musicalKey,
-          updatedAt: new Date(),
-        })
-        .where(eq(songFiles.id, row.id));
-    }
   }
 
   return removed.map((row) => row.path);
@@ -400,7 +383,7 @@ async function createSong(database: Database, actor: Actor, input: CreateSongInp
       })
       .returning();
 
-    await reconcileSongFiles(transaction, row, input);
+    await insertSongFiles(transaction, row, listNewSongFiles(input));
 
     return row;
   });
@@ -409,11 +392,11 @@ async function createSong(database: Database, actor: Actor, input: CreateSongInp
   return song;
 }
 
-/** Updates a song's fields and reconciles its chart files; any member of its organization may and everyone else gets `not_found`. */
+/** Changes the sent fields of a song and adds or removes the named chart files, so it is safe from an old copy; any member of its organization may and everyone else gets `not_found`. */
 async function updateSong(
   database: Database,
   actor: Actor,
-  input: { songId: string; patch: Partial<Song> },
+  input: { songId: string; patch: SongPatch },
 ): Promise<Song> {
   const { patch } = input;
   const existing = await requireSongRow(database, actor, input.songId);
@@ -423,7 +406,7 @@ async function updateSong(
   }
 
   const { updated, removedPaths } = await database.transaction(async (transaction) => {
-    // Writing the song row first also locks it, so two saves of one song reconcile files one after the other.
+    // Writing the song row first also locks it, so two saves of one song change its files one after the other.
     const [row] = await transaction
       .update(songs)
       .set({
@@ -440,7 +423,7 @@ async function updateSong(
       throw new ServiceError("not_found", SONG_NOT_FOUND);
     }
 
-    return { updated: row, removedPaths: await reconcileSongFiles(transaction, row, patch) };
+    return { updated: row, removedPaths: await changeSongFiles(transaction, row, patch) };
   });
 
   await removeFromStorage(removedPaths);
@@ -472,4 +455,4 @@ async function deleteSong(
 }
 
 export { createSong, deleteSong, getSong, listSongs, loadSongFileRows, toSong, updateSong };
-export type { CreateSongInput, SongFileRow, SongRow };
+export type { AddedSongFile, CreateSongInput, SongFileRow, SongPatch, SongRow };

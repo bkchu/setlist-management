@@ -274,93 +274,110 @@ describe("songs", () => {
     ).rejects.toMatchObject({ code: "invalid" });
   });
 
-  it("should insert, delete and move keyed files and remove the deleted objects from storage", async () => {
+  it("should add and remove only the named files and delete the removed objects from storage", async () => {
     const stays = createUploadedFile(home.organizationId, "stays.pdf");
-    const moves = createUploadedFile(home.organizationId, "moves.pdf");
     const goes = createUploadedFile(home.organizationId, "goes.pdf");
-    const arrives = createUploadedFile(home.organizationId, "arrives.pdf");
     const plain = createUploadedFile(home.organizationId, "plain.pdf");
+    const arrivals = ["page-1.pdf", "page-2.pdf"].map((name) =>
+      createUploadedFile(home.organizationId, name),
+    );
     const created = await createSong(context.database, member, {
       organizationId: home.organizationId,
-      title: "Reconcile",
+      title: "Changed Files",
       files: [plain],
-      keyedFiles: { G: [stays, moves, goes] },
+      keyedFiles: { G: [goes, stays] },
     });
     const updated = await updateSong(context.database, member, {
       songId: created.id,
-      patch: { keyedFiles: { G: [stays], A: [arrives, { ...moves, name: "moved.pdf" }] } },
+      patch: {
+        addFiles: arrivals.map((file) => ({ musicalKey: "G", file })),
+        removeFilePaths: [goes.path],
+      },
     });
 
-    expect(listPaths(updated.keyedFiles?.G)).toEqual([stays.path]);
-    expect(listPaths(updated.keyedFiles?.A)).toEqual([arrives.path, moves.path]);
-    expect(updated.keyedFiles?.A?.[1]).toMatchObject({ id: moves.id, name: "moved.pdf" });
-    expect(listPaths(updated.files)).toEqual([plain.path]);
+    expect(listPaths(updated.keyedFiles?.G)).toEqual([
+      stays.path,
+      arrivals[0].path,
+      arrivals[1].path,
+    ]);
+    expect(updated.keyedFiles?.G?.[0]).toEqual(created.keyedFiles?.G?.[1]);
+    expect(updated.files).toEqual(created.files);
     expect(storageCalls.removed).toEqual([[goes.path]]);
     await expect(getSong(context.database, member, { songId: created.id })).resolves.toEqual(
       updated,
     );
   });
 
-  it("should keep every unchanged, renamed, moved and reordered file's id when a song is saved again", async () => {
-    const plain = createUploadedFile(home.organizationId, "plain.pdf");
-    const first = createUploadedFile(home.organizationId, "first.pdf");
-    const second = createUploadedFile(home.organizationId, "second.pdf");
-    const created = await createSong(context.database, member, {
+  it("should keep a chart added since an old copy was loaded, whatever that copy saves", async () => {
+    const chartInD = createUploadedFile(home.organizationId, "d.pdf");
+    const chartInE = createUploadedFile(home.organizationId, "e.pdf");
+    const chartInG = createUploadedFile(home.organizationId, "g.pdf");
+    const oldCopy = await createSong(context.database, member, {
       organizationId: home.organizationId,
-      title: "Stable Ids",
-      files: [plain],
-      keyedFiles: { G: [first, second] },
-    });
-    const untouched = await updateSong(context.database, member, {
-      songId: created.id,
-      patch: { title: "Stable Ids Again", files: created.files, keyedFiles: created.keyedFiles },
-    });
-    const rearranged = await updateSong(context.database, member, {
-      songId: created.id,
-      patch: {
-        files: [],
-        keyedFiles: { G: [second, { ...first, id: randomUUID(), name: "renamed.pdf" }], A: [plain] },
-      },
+      title: "Amazng Grace",
+      keyedFiles: { D: [chartInD] },
     });
 
-    expect(untouched.files?.map((file) => file.id)).toEqual([plain.id]);
-    expect(untouched.keyedFiles?.G?.map((file) => file.id)).toEqual([first.id, second.id]);
-    expect(rearranged.keyedFiles?.G?.map((file) => file.id)).toEqual([second.id, first.id]);
-    expect(rearranged.keyedFiles?.A?.map((file) => file.id)).toEqual([plain.id]);
-    expect(storageCalls.removed).toEqual([]);
+    await updateSong(context.database, home.owner, {
+      songId: oldCopy.id,
+      patch: { addFiles: [{ musicalKey: "E", file: chartInE }] },
+    });
+    await updateSong(context.database, member, {
+      songId: oldCopy.id,
+      patch: { title: "Amazing Grace" },
+    });
+    await updateSong(context.database, member, {
+      songId: oldCopy.id,
+      patch: { addFiles: [{ musicalKey: "G", file: chartInG }] },
+    });
+
+    const saved = await updateSong(context.database, member, {
+      songId: oldCopy.id,
+      patch: { removeFilePaths: [chartInD.path] },
+    });
+
+    expect(saved.title).toBe("Amazing Grace");
+    expect(Object.keys(saved.keyedFiles ?? {}).sort()).toEqual(["E", "G"]);
+    expect(storageCalls.removed).toEqual([[chartInD.path]]);
   });
 
-  it("should move a plain file under a key without deleting it", async () => {
-    const file = createUploadedFile(home.organizationId, "legacy.pdf");
+  it("should accept removing a file that someone else already removed", async () => {
+    const file = createUploadedFile(home.organizationId, "gone.pdf");
     const created = await createSong(context.database, member, {
       organizationId: home.organizationId,
-      title: "Plain To Keyed",
-      files: [file],
+      title: "Removed Twice",
+      keyedFiles: { G: [file] },
     });
-    const updated = await updateSong(context.database, member, {
-      songId: created.id,
-      patch: { files: [], keyedFiles: { D: [file] } },
-    });
+    const remove = () =>
+      updateSong(context.database, member, {
+        songId: created.id,
+        patch: { removeFilePaths: [file.path] },
+      });
 
-    expect(updated.files).toEqual([]);
-    expect(updated.keyedFiles?.D).toMatchObject([{ id: file.id, path: file.path }]);
-    expect(storageCalls.removed).toEqual([]);
+    await remove();
+    await expect(remove()).resolves.toMatchObject({ keyedFiles: {} });
+    expect(storageCalls.removed).toEqual([[file.path]]);
   });
 
-  it("should reorder files inside a key", async () => {
-    const first = createUploadedFile(home.organizationId, "page-1.pdf");
-    const second = createUploadedFile(home.organizationId, "page-2.pdf");
-    const created = await createSong(context.database, member, {
-      organizationId: home.organizationId,
-      title: "Reorder Files",
-      keyedFiles: { E: [first, second] },
-    });
-    const updated = await updateSong(context.database, member, {
-      songId: created.id,
-      patch: { keyedFiles: { E: [second, first] } },
+  it("should not remove another song's file", async () => {
+    const file = createUploadedFile(home.organizationId, "neighbor.pdf");
+    const [holder, neighbor] = await Promise.all(
+      [{ G: [file] }, {}].map((keyedFiles, index) =>
+        createSong(context.database, member, {
+          organizationId: home.organizationId,
+          title: `Neighbor ${index}`,
+          keyedFiles,
+        }),
+      ),
+    );
+
+    await updateSong(context.database, member, {
+      songId: neighbor.id,
+      patch: { removeFilePaths: [file.path] },
     });
 
-    expect(listPaths(updated.keyedFiles?.E)).toEqual([second.path, first.path]);
+    await expect(getSong(context.database, member, { songId: holder.id })).resolves.toEqual(holder);
+    expect(storageCalls.removed).toEqual([]);
   });
 
   it("should reject a new path outside the organization's upload folder and change nothing", async () => {
@@ -383,7 +400,7 @@ describe("songs", () => {
           songId: created.id,
           patch: {
             title: "Should Not Stick",
-            keyedFiles: { G: [{ ...existing, id: randomUUID(), path }] },
+            addFiles: [{ musicalKey: "G", file: { ...existing, id: randomUUID(), path } }],
           },
         }),
       ).rejects.toMatchObject({ code: "invalid" });
@@ -436,7 +453,7 @@ describe("songs", () => {
     ).rejects.toMatchObject({ code: "invalid" });
   });
 
-  it("should keep a stored path that predates the upload folder layout", async () => {
+  it("should remove a stored path that predates the upload folder layout", async () => {
     const created = await createSong(context.database, member, {
       organizationId: home.organizationId,
       title: "Migrated",
@@ -454,10 +471,11 @@ describe("songs", () => {
     const loaded = await getSong(context.database, member, { songId: created.id });
     const updated = await updateSong(context.database, member, {
       songId: created.id,
-      patch: { keyedFiles: { A: loaded.keyedFiles?.G } },
+      patch: { removeFilePaths: listPaths(loaded.keyedFiles?.G) },
     });
 
-    expect(listPaths(updated.keyedFiles?.A)).toEqual([legacyPath]);
+    expect(updated.keyedFiles).toEqual({});
+    expect(storageCalls.removed).toEqual([[legacyPath]]);
   });
 
   it("should delete a song with its file rows and remove every file object from storage", async () => {
@@ -511,7 +529,7 @@ describe("songs", () => {
     await expect(
       updateSong(context.database, member, {
         songId: theirs.id,
-        patch: { title: "Hijacked", keyedFiles: {} },
+        patch: { title: "Hijacked", removeFilePaths: [file.path] },
       }),
     ).rejects.toMatchObject({ code: "not_found" });
     await expect(deleteSong(context.database, member, { songId: theirs.id })).rejects.toMatchObject(

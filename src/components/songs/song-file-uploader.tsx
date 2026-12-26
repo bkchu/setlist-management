@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Loader2, UploadCloudIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSongs } from "@/hooks/use-songs";
-import { SongFile, MusicalKey } from "@/types";
+import { SongFile } from "@/types";
 import { useAuth } from "@/hooks/use-auth";
 
 interface SongFileUploaderProps {
@@ -58,54 +58,20 @@ export function SongFileUploader({
         file,
       });
 
-      // Update the song's keyedFiles property in the database
-      const newFileEntry: Omit<SongFile, "id" | "createdAt" | "updatedAt"> = {
+      const now = new Date().toISOString();
+      const uploadedFile: SongFile = {
+        id: crypto.randomUUID(),
         name: file.name,
         path: filePath,
         size: file.size,
         type: file.type,
+        createdAt: now,
+        updatedAt: now,
       };
 
-      const newKeyedFiles = { ...(song.keyedFiles || {}) };
-      const key = songKey as MusicalKey;
-
-      if (!newKeyedFiles[key]) {
-        newKeyedFiles[key] = [];
-      }
-      // Check if file already exists and replace it, otherwise add it.
-      const existingFileIndex = newKeyedFiles[key].findIndex(
-        (f: SongFile) => f.name === newFileEntry.name
-      );
-
-      const fileWithIds: SongFile = {
-        ...newFileEntry,
-        id:
-          existingFileIndex > -1
-            ? newKeyedFiles[key][existingFileIndex].id
-            : crypto.randomUUID(),
-        createdAt:
-          existingFileIndex > -1
-            ? newKeyedFiles[key][existingFileIndex].createdAt
-            : new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      if (existingFileIndex > -1) {
-        newKeyedFiles[key][existingFileIndex] = fileWithIds;
-      } else {
-        newKeyedFiles[key].push(fileWithIds);
-      }
-
-      await updateSong(songId, { keyedFiles: newKeyedFiles });
-
-      // Find the created file to pass back (this is a bit tricky without a direct db response)
-      // For now, we construct a partial object. The parent component will refetch.
-      const uploadedFile: SongFile = {
-        ...newFileEntry,
-        id: crypto.randomUUID(), // This is temporary
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
+      await updateSong(songId, {
+        addFiles: [{ musicalKey: songKey, file: uploadedFile }],
+      });
 
       toast.success("Upload successful", {
         description: `${file.name} has been uploaded.`,

@@ -35,11 +35,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { uploadSongFile } from "@/lib/storage";
 import { toast } from "sonner";
 import { useGetSignedSongFileUrls } from "@/api/songs/files";
+import type { SongFileChanges } from "@/api/songs/put";
 import {
   AVAILABLE_KEYS,
   getAllKeyedFiles,
-  KeyedSongFiles,
-  MusicalKey,
   Song,
   SongFile,
 } from "@/types";
@@ -52,7 +51,8 @@ const FILE_NAME_TAIL = 14;
 
 interface SongFileManagerProps {
   song: Song;
-  onFilesChange: (keyedFiles: KeyedSongFiles) => Promise<unknown> | void;
+  /** Rejects when the change was not saved. */
+  onFilesChange: (changes: SongFileChanges) => Promise<unknown>;
 }
 
 // Renders one file's chart and reports when its asset has actually painted
@@ -336,13 +336,9 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
         });
       }
 
-      const updatedKeyedFiles: KeyedSongFiles = {
-        ...(song.keyedFiles || {}),
-      };
-      const key = selectedKey as MusicalKey;
-      updatedKeyedFiles[key] = [...(updatedKeyedFiles[key] || []), ...newFiles];
-
-      await Promise.resolve(onFilesChange(updatedKeyedFiles));
+      await onFilesChange({
+        addFiles: newFiles.map((file) => ({ musicalKey: selectedKey, file })),
+      });
       toast.success(`Uploaded ${files.length} file(s) for ${selectedKey}`);
     } catch (error) {
       console.error(error);
@@ -363,15 +359,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     setIsDeleting(true);
 
     try {
-      const updatedKeyedFiles: KeyedSongFiles = {
-        ...(song.keyedFiles || {}),
-      };
-      const key = selectedKey as MusicalKey;
-      updatedKeyedFiles[key] = (updatedKeyedFiles[key] || []).filter(
-        (file) => file.path !== fileToDelete.path
-      );
-
-      await Promise.resolve(onFilesChange(updatedKeyedFiles));
+      await onFilesChange({ removeFilePaths: [fileToDelete.path] });
       setOpenIntent(undefined);
       toast.success("File removed");
     } catch (error) {

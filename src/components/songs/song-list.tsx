@@ -1,3 +1,4 @@
+import type { SongChanges } from "@/api/songs/put";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,7 +38,8 @@ interface SongListProps {
   songs: Song[];
   isLoading?: boolean;
   onAddSong: (song: Partial<Song>) => void;
-  onEditSong: (id: string, song: Partial<Song>) => void;
+  /** Rejects when the changes were not saved. */
+  onEditSong: (id: string, changes: SongChanges) => Promise<void>;
   onDeleteSong: (id: string) => void;
 }
 
@@ -73,9 +75,9 @@ export function SongList({
     setShowAddForm(false);
   };
 
-  const handleEditSubmit = async (songData: Partial<Song>) => {
+  const handleEditSubmit = async (changes: SongChanges) => {
     if (editingSong) {
-      await Promise.resolve(onEditSong(editingSong.id, songData));
+      await onEditSong(editingSong.id, changes);
       setEditingSong(null);
     }
   };

@@ -290,7 +290,7 @@ describe("chart ink", () => {
     });
     await updateSong(context.database, member, {
       songId: song.id,
-      patch: { keyedFiles: { D: [stays] } },
+      patch: { removeFilePaths: [gone.path] },
     });
 
     await expect(
