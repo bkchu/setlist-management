@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { KeyChips, countChartsByKey } from "@/components/songs/key-chips";
+import { listCharts } from "@/lib/chords/chart-key";
+import { KeyChips } from "@/components/songs/key-chips";
 import {
   Drawer,
   DrawerContent,
@@ -12,7 +13,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { toast } from "sonner";
-import { Song, SongFile, MusicalKey, KeyedSongFiles } from "@/types";
+import { Song, SongFile, KeyedSongFiles } from "@/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FileIcon,
@@ -50,6 +51,22 @@ interface SongFormProps {
     meta?: { selectedKey: string }
   ) => Promise<unknown> | void;
   variant?: "dialog" | "inline";
+}
+
+/** Takes one chart out of the form, whichever key it is under. */
+function withoutFile(formData: Partial<Song>, path: string): Partial<Song> {
+  const keyedFiles = Object.fromEntries(
+    Object.entries(formData.keyedFiles ?? {}).map(([key, files]) => [
+      key,
+      (files ?? []).filter((file) => file.path !== path),
+    ])
+  );
+
+  return {
+    ...formData,
+    files: (formData.files ?? []).filter((file) => file.path !== path),
+    keyedFiles,
+  };
 }
 
 export function SongForm({
@@ -110,17 +127,8 @@ export function SongForm({
     setOpenedWith(nextData);
     setFormData(nextData);
 
-    // A new song starts with no key so a chart is never filed under a key nobody chose.
-    let initialKey = "";
-    if (nextData.keyedFiles) {
-      const keysWithFiles = Object.entries(nextData.keyedFiles).filter(
-        ([, files]) => files && files.length > 0
-      );
-      if (keysWithFiles.length > 0) {
-        initialKey = keysWithFiles[0][0];
-      }
-    }
-    setSelectedKey(initialKey);
+    // The key is for the setlist the song goes into, so nobody's choice is assumed.
+    setSelectedKey("");
   }, [open, initializeFormData, variant]);
 
   const handleChange = (
@@ -128,20 +136,6 @@ export function SongForm({
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  // Helper to get files for current selected key
-  const getCurrentFiles = (): SongFile[] => {
-    if (!formData.keyedFiles || !selectedKey) return [];
-    return formData.keyedFiles[selectedKey as MusicalKey] || [];
-  };
-
-  // Helper to update files for current selected key
-  const updateFilesForKey = (files: SongFile[]) => {
-    setFormData((prev) => ({
-      ...prev,
-      keyedFiles: { ...prev.keyedFiles, [selectedKey]: files },
-    }));
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -181,15 +175,13 @@ export function SongForm({
       if (song) {
         await onSubmit({
           ...getTextChanges(openedWith, formData),
-          addFiles: newFiles.map((file) => ({ musicalKey: selectedKey, file })),
+          addFiles: newFiles.map((file) => ({ file })),
         });
       }
 
-      updateFilesForKey([...getCurrentFiles(), ...newFiles]);
+      setFormData((prev) => ({ ...prev, files: [...(prev.files ?? []), ...newFiles] }));
 
-      toast.success("Files uploaded", {
-        description: `Successfully uploaded ${files.length} file(s) for key ${selectedKey}`,
-      });
+      toast.success(newFiles.length === 1 ? "Chart uploaded" : "Charts uploaded");
     } catch (error) {
       console.error(error);
       toast.error("Upload failed", {
@@ -210,9 +202,7 @@ export function SongForm({
         });
       }
 
-      updateFilesForKey(
-        getCurrentFiles().filter((file) => file.path !== fileToRemove.path)
-      );
+      setFormData((prev) => withoutFile(prev, fileToRemove.path));
 
       toast.success("File removed", {
         description: "The file has been removed",
@@ -263,6 +253,7 @@ export function SongForm({
   };
 
   const isEditing = Boolean(song);
+  const charts = listCharts(formData);
   const isMobile = useIsMobile();
 
   const formBody = (
@@ -326,23 +317,23 @@ export function SongForm({
         />
       </div>
 
+      {variant === "inline" ? (
+        <div className="flex flex-col gap-2">
+          <Label className="text-xs sm:text-sm font-medium text-foreground/90">
+            Key for this setlist
+          </Label>
+          <KeyChips selectedKey={selectedKey} onSelect={setSelectedKey} chartCounts={{}} />
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <Label className="text-xs sm:text-sm font-medium text-foreground/90">
-            {variant === "inline" ? "Key and chart" : "Charts by key"}
-          </Label>
+          <Label className="text-xs sm:text-sm font-medium text-foreground/90">Charts</Label>
           <p className="text-xs text-muted-foreground">
-            {variant === "inline"
-              ? "Pick the key for this setlist. The chart you upload is filed under it."
-              : "Pick a key, then upload its chart. A dot marks the keys that have one."}
+            Upload a chart in any key. Its chords are read after you save, so it can be shown in
+            every other key.
           </p>
         </div>
-
-        <KeyChips
-          selectedKey={selectedKey}
-          onSelect={setSelectedKey}
-          chartCounts={countChartsByKey(formData.keyedFiles)}
-        />
 
         <div>
           <input
@@ -352,11 +343,11 @@ export function SongForm({
             multiple
             accept=".pdf,.jpg,.jpeg,.png"
             onChange={handleFileUpload}
-            disabled={isUploading || !selectedKey}
+            disabled={isUploading}
           />
           <label
             htmlFor="files"
-            aria-disabled={isUploading || !selectedKey}
+            aria-disabled={isUploading}
             className="inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md border border-hairline px-3.5 text-title text-fg transition-colors duration-fast ease-out-quart hover:bg-surface-elevated hover:border-hairline-strong active:bg-surface-elevated touch:h-11 touch:px-4 aria-disabled:pointer-events-none aria-disabled:opacity-40"
           >
             {isUploading ? (
@@ -365,24 +356,25 @@ export function SongForm({
               <UploadIcon className="h-4 w-4" />
             )}
             <span className="truncate">
-              {isUploading
-                ? "Uploading"
-                : selectedKey
-                ? `Upload chart for ${selectedKey}`
-                : "Pick a key to upload"}
+              {isUploading ? "Uploading" : "Upload chart"}
             </span>
           </label>
         </div>
 
-        {getCurrentFiles().length > 0 && (
+        {charts.length > 0 && (
           <div className="space-y-1.5">
-            {getCurrentFiles().map((file) => (
+            {charts.map((file) => (
               <div
                 key={file.path}
                 className="flex items-center justify-between rounded-md border border-hairline bg-surface-sunken px-3 py-1.5 text-body"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <FileIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  {file.musicalKey ? (
+                    <span className="shrink-0 font-mono text-label text-fg-muted">
+                      {file.musicalKey}
+                    </span>
+                  ) : null}
                   <span className="truncate text-foreground/90">
                     {file.name}
                   </span>

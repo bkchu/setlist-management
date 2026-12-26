@@ -10,13 +10,11 @@ import { useAuth } from "@/hooks/use-auth";
 
 interface SongFileUploaderProps {
   songId: string;
-  songKey: string;
   onUploadComplete: (newFile: SongFile) => void;
 }
 
 export function SongFileUploader({
   songId,
-  songKey,
   onUploadComplete,
 }: SongFileUploaderProps) {
   const [isUploading, setIsUploading] = useState(false);
@@ -70,7 +68,7 @@ export function SongFileUploader({
       };
 
       await updateSong(songId, {
-        addFiles: [{ musicalKey: songKey, file: uploadedFile }],
+        addFiles: [{ file: uploadedFile }],
       });
 
       toast.success("Upload successful", {

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
@@ -37,7 +38,11 @@ describe("EditSongDialog", () => {
   function renderDialog(onSave: () => Promise<void>) {
     const onOpenChange = vi.fn();
 
-    render(<EditSongDialog editingSong={setlistSong} onOpenChange={onOpenChange} onSave={onSave} />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EditSongDialog editingSong={setlistSong} onOpenChange={onOpenChange} onSave={onSave} />
+      </QueryClientProvider>,
+    );
     fireEvent.change(screen.getByPlaceholderText(/skip verse 2/i), {
       target: { value: "Skip the bridge" },
     });

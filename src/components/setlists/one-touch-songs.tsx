@@ -7,9 +7,10 @@ import { useSettings } from "@/hooks/use-settings";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
 import { cn } from "@/lib/utils";
-import { Song, getAllKeyedFiles } from "@/types";
+import { groupChartsByKey, listCharts } from "@/lib/chords/chart-key";
+import type { Song } from "@/types";
 import { StarIcon } from "lucide-react";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { FileViewer } from "@/components/setlists/FileViewer";
 import {
@@ -19,7 +20,7 @@ import {
   CommandList,
   CommandEmpty,
 } from "@/components/ui/command";
-import { KeyPickerContent, KeyOption } from "@/components/songs/key-picker";
+import { KeyPickerContent } from "@/components/songs/key-picker";
 
 interface QuickAccessSongsProps {
   onSongSelect?: (songId: string) => void;
@@ -27,6 +28,9 @@ interface QuickAccessSongsProps {
   className?: string;
   asFloatingButton?: boolean;
 }
+
+const NO_CHANGES: ReadonlyMap<string, string> = new Map();
+const showEveryChart = () => true;
 
 export function OneTouchSongs({
   onSongSelect,
@@ -55,13 +59,7 @@ export function OneTouchSongs({
     [selectedSongId]
   );
 
-  const keyResolver = useCallback(
-    (song: Song) => {
-      void song;
-      return selectedKey && selectedKey !== "__legacy__" ? selectedKey : "";
-    },
-    [selectedKey]
-  );
+  const keyResolver = useCallback(() => selectedKey ?? "", [selectedKey]);
 
   const sectionOrderResolver = useCallback(
     (song: Song) => song.defaultSectionOrder,
@@ -74,7 +72,23 @@ export function OneTouchSongs({
     songFilter: selectedSongId ? songFilter : undefined,
     keyResolver,
     sectionOrderResolver,
+    // A chart whose key nobody knows yet can only be shown as it was uploaded.
+    fileFilter: selectedKey ? undefined : showEveryChart,
   });
+
+  const viewerKeys = useMemo(
+    () => ({
+      teamKeys: {},
+      changeNotices: NO_CHANGES,
+      onSongShown: () => undefined,
+      onPickKey: (_songId: string, key: string | undefined) => {
+        if (key) {
+          setSelectedKey(key);
+        }
+      },
+    }),
+    []
+  );
 
   // Callback to update PDF page counts when FileViewer discovers them
   const handlePdfPageCountDiscovered = useCallback(
@@ -111,59 +125,32 @@ export function OneTouchSongs({
     return null;
   }
 
-  function getKeysWithFiles(song: Song): {
-    keys: KeyOption[];
-    legacyCount: number;
-  } {
-    const keyed = getAllKeyedFiles(song) as Record<
-      string,
-      unknown[] | undefined
-    >;
-    const entries = Object.entries(keyed ?? {});
-    const keys: KeyOption[] = entries.reduce(
-      (acc: KeyOption[], [name, files]) => {
-        const count = Array.isArray(files) ? files.length : 0;
-        if (count > 0) acc.push({ name, count });
-        return acc;
-      },
-      []
-    );
-    const legacyCount = song.files?.length ?? 0;
-    return { keys, legacyCount };
-  }
+  const openSong = (songId: string, key: string | null) => {
+    setSelectedKey(key);
+    setSelectedSongId(songId);
+    setShowFileViewer(true);
+  };
 
-  const handleSongClick = (songId: string) => {
+  const handleSongClick = (song: Song) => {
     if (onSongSelect) {
-      onSongSelect(songId);
-    } else {
-      const song = songs.find((s) => s.id === songId);
-      if (!song) return;
-
-      const { keys, legacyCount } = getKeysWithFiles(song);
-
-      if (legacyCount > 0 && keys.length === 0) {
-        setSelectedKey("__legacy__");
-        setSelectedSongId(songId);
-        setShowFileViewer(true);
-        return;
-      }
-
-      if (keys.length === 1) {
-        setSelectedKey(keys[0].name);
-        setSelectedSongId(songId);
-        setShowFileViewer(true);
-        return;
-      }
-
-      if (keys.length > 1) {
-        setAnchorSongId(songId);
-        setIsKeyPickerOpen(true);
-      } else {
-        // no files at all fallback
-        setSelectedSongId(songId);
-        setShowFileViewer(true);
-      }
+      onSongSelect(song.id);
+      return;
     }
+
+    if (listCharts(song).length === 0) {
+      navigate({ to: "/song/$id", params: { id: song.id } });
+      return;
+    }
+
+    const groups = groupChartsByKey(song);
+
+    if (groups.length > 1) {
+      setAnchorSongId(song.id);
+      setIsKeyPickerOpen(true);
+      return;
+    }
+
+    openSong(song.id, groups[0]?.key ?? null);
   };
 
   const handleFileViewerClose = () => {
@@ -188,13 +175,16 @@ export function OneTouchSongs({
           <CommandEmpty>No favorites yet.</CommandEmpty>
           <CommandGroup heading="Quick Access Songs">
             {quickAccessSongs.map((song) => {
-              const { keys } = getKeysWithFiles(song);
+              const keys = groupChartsByKey(song).map(({ key, files }) => ({
+                name: key,
+                count: files.length,
+              }));
               const hasMultipleKeys = keys.length > 1;
               return (
                 <CommandItem
                   key={song.id}
                   value={`${song.title} ${song.artist || ""}`}
-                  onSelect={() => handleSongClick(song.id)}
+                  onSelect={() => handleSongClick(song)}
                 >
                   <div className="flex flex-col items-start min-w-0">
                     <span className="text-sm font-medium truncate">
@@ -212,10 +202,8 @@ export function OneTouchSongs({
                           <KeyPickerContent
                             songTitle={song.title}
                             keys={keys}
-                            onSelect={(k) => {
-                              setSelectedKey(k);
-                              setSelectedSongId(song.id);
-                              setShowFileViewer(true);
+                            onSelect={(key) => {
+                              openSong(song.id, key);
                               setIsKeyPickerOpen(false);
                               setAnchorSongId(null);
                               setIsPopoverOpen(false);
@@ -271,6 +259,7 @@ export function OneTouchSongs({
             isOpen={showFileViewer}
             onOpenChange={handleFileViewerClose}
             slides={flattenedSlides}
+            keys={viewerKeys}
             onSaveNotes={handleSaveNotesInViewer}
             onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
           />
@@ -300,6 +289,7 @@ export function OneTouchSongs({
           isOpen={showFileViewer}
           onOpenChange={handleFileViewerClose}
           slides={flattenedSlides}
+          keys={viewerKeys}
           onSaveNotes={handleSaveNotesInViewer}
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
         />

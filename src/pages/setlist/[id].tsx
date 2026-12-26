@@ -11,6 +11,7 @@ import {
 import type { SetlistSongChanges } from "@/api/setlists/put";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
+import { useSetlistKeys } from "@/hooks/use-setlist-keys";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { pluralize } from "@/lib/pluralize";
@@ -179,6 +180,13 @@ export function SetlistPage() {
   const [editingSong, setEditingSong] = useState<SetlistSong | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
 
+  const { teamKeys, getViewedKey, pickOwnKey, markKeySeen, changeNotices } =
+    useSetlistKeys(setlist);
+  const viewerKeys = useMemo(
+    () => ({ teamKeys, onPickKey: pickOwnKey, changeNotices, onSongShown: markKeySeen }),
+    [teamKeys, pickOwnKey, changeNotices, markKeySeen]
+  );
+
   const songsNotInSetlist = useMemo(
     () =>
       songs.filter((song) => !setlist?.songs.some((s) => s.songId === song.id)),
@@ -199,12 +207,8 @@ export function SetlistPage() {
   );
 
   const keyResolver = useCallback(
-    (song: Song) => {
-      const setlistSong = setlist?.songs.find((s) => s.songId === song.id);
-      return setlistSong?.key || song.default_key || "";
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [setlistSongsJson]
+    (song: Song) => getViewedKey(song.id) || song.default_key || "",
+    [getViewedKey]
   );
 
   const songOrderer = useCallback(
@@ -331,13 +335,21 @@ export function SetlistPage() {
       if (!setlist) return;
       try {
         await updateSetlistSong({ id: setlist.id, setlistSongId, changes });
+
+        const songId = setlist.songs.find((song) => song.id === setlistSongId)?.songId;
+
+        // The person who changes a key does not need to be told that it changed.
+        if (songId && changes.key) {
+          markKeySeen(songId, changes.key);
+        }
+
         toast.success("Song updated");
       } catch (error) {
         showSaveError(error, "Error updating song");
         throw error;
       }
     },
-    [setlist, updateSetlistSong]
+    [setlist, updateSetlistSong, markKeySeen]
   );
 
   // Rethrows so the dialog stays open and does not report the song as added.
@@ -488,11 +500,11 @@ export function SetlistPage() {
   );
   const readiness = useSetlistReadiness(setlist ?? emptySetlist);
 
-  const hasNoReadyRow = Array.from(readiness.rowsBySetlistSongId.values()).every(
-    (row) => row.readiness.kind !== 'ready'
+  const hasNoChart = Array.from(readiness.rowsBySetlistSongId.values()).every(
+    (row) => row.readiness.kind === 'no-key' || row.readiness.kind === 'no-chart'
   );
   const chartsDisabled =
-    hasNoReadyRow || isFileSlidesLoading || flattenedSlides.length === 0;
+    hasNoChart || isFileSlidesLoading || flattenedSlides.length === 0;
 
   const handleOpenCharts = useCallback(() => {
     setShowCarousel(true);
@@ -585,6 +597,7 @@ export function SetlistPage() {
           slides={flattenedSlides}
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
           setlistId={setlist.id}
+          keys={viewerKeys}
         />
       ) : null}
 
@@ -638,6 +651,7 @@ export function SetlistPage() {
                 onRemove={handleRemoveSong}
                 onAdd={handleShowAddModal}
                 rowsBySetlistSongId={readiness.rowsBySetlistSongId}
+                keyChangeNotices={changeNotices}
                 onResolveBlocker={handleResolveBlocker}
               />
             </SortableContext>

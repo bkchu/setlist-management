@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { readUploadedCharts } from "@/api/chart-readings/read";
 import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
 import { updateSongFn } from "@/server/functions/songs";
 import type { Song, SongFile } from "@/types";
 import { songKeys } from "./keys";
 
 type SongFileChanges = {
-  addFiles?: Array<{ musicalKey: string; file: SongFile }>;
+  /** The key is left out for a new chart; reading its chords finds it. */
+  addFiles?: Array<{ musicalKey?: string; file: SongFile }>;
   removeFilePaths?: string[];
 };
 type SongChanges = Partial<Pick<Song, "title" | "artist" | "notes" | "defaultSectionOrder">> &
@@ -35,12 +37,17 @@ function useUpdateSong() {
 
   return useMutation({
     mutationFn: ({ id, payload }: UpdateSongVariables) => updateSongServer(id, payload),
-    onSuccess: async (updated) => {
+    onSuccess: async (updated, { payload }) => {
       // A refresh already on its way may have read the song before this save.
       await queryClient.cancelQueries({ queryKey: songKeys.detail(updated.id) });
       queryClient.setQueryData(songKeys.detail(updated.id), updated);
       queryClient.invalidateQueries({ queryKey: songKeys.lists() });
       invalidateSetlistSongJoins(queryClient);
+      readUploadedCharts(
+        queryClient,
+        updated,
+        (payload.addFiles ?? []).map(({ file }) => file.path),
+      );
     },
   });
 }

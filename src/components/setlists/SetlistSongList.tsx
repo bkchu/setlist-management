@@ -369,7 +369,18 @@ interface SetlistSongListProps {
   onRemove: (songId: string) => void;
   onAdd?: () => void;
   rowsBySetlistSongId?: ReadonlyMap<string, RowState>;
+  /** Says, by song id, which keys changed since this person last looked. */
+  keyChangeNotices?: ReadonlyMap<string, string>;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
+}
+
+const NO_NOTICES: ReadonlyMap<string, string> = new Map();
+
+/** Puts a key change someone has not seen yet in place of the line about the last time the song was played. */
+function withKeyChange(rowState: RowState, notice: string | undefined): RowState {
+  return notice
+    ? { ...rowState, memo: { kind: "headsup", variant: "key-changed", text: notice } }
+    : rowState;
 }
 
 export const SetlistSongList = React.memo(function SetlistSongList({
@@ -379,6 +390,7 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onRemove,
   onAdd,
   rowsBySetlistSongId = new Map(),
+  keyChangeNotices = NO_NOTICES,
   onResolveBlocker = () => {},
 }: SetlistSongListProps) {
   if (songs.length === 0) {
@@ -417,7 +429,7 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onEdit={onEdit}
               onRemove={onRemove}
               onResolveBlocker={onResolveBlocker}
-              rowState={rowState}
+              rowState={withKeyChange(rowState, keyChangeNotices.get(song.songId))}
             />
           );
         })}

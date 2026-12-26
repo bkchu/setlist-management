@@ -1,0 +1,83 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  describeChange,
+  getOwnKey,
+  markSeen,
+  noteFirstKeys,
+  readSetlistKeys,
+  saveSetlistKeys,
+  setOwnKey,
+} from "@/lib/setlist-keys";
+import type { SetlistKeyMemory, TeamKeys } from "@/lib/setlist-keys";
+import type { Setlist } from "@/types";
+
+/** Tracks, on this device only, the own key a person views each song of a setlist in and which team key changes they have not seen yet. */
+function useSetlistKeys(setlist: Setlist | undefined) {
+  const setlistId = setlist?.id;
+  const [stored, setStored] = useState<{ setlistId?: string; memory: SetlistKeyMemory }>(() => ({
+    setlistId,
+    memory: readSetlistKeys(setlistId ?? ""),
+  }));
+  const memory = stored.memory;
+  const teamKeys = useMemo<TeamKeys>(
+    () => Object.fromEntries((setlist?.songs ?? []).map(({ songId, key }) => [songId, key ?? ""])),
+    [setlist?.songs],
+  );
+
+  if (stored.setlistId !== setlistId) {
+    setStored({ setlistId, memory: readSetlistKeys(setlistId ?? "") });
+  }
+
+  const change = useCallback(
+    (update: (memory: SetlistKeyMemory) => SetlistKeyMemory) => {
+      if (!setlistId) {
+        return;
+      }
+
+      const saved = readSetlistKeys(setlistId);
+      const next = update(saved);
+
+      if (next !== saved) {
+        saveSetlistKeys(setlistId, next);
+        setStored({ setlistId, memory: next });
+      }
+    },
+    [setlistId],
+  );
+
+  useEffect(() => {
+    change((saved) => noteFirstKeys(saved, teamKeys));
+  }, [change, teamKeys]);
+
+  const getViewedKey = useCallback(
+    (songId: string) => getOwnKey(memory, songId, teamKeys[songId]) ?? teamKeys[songId] ?? "",
+    [memory, teamKeys],
+  );
+
+  const pickOwnKey = useCallback(
+    (songId: string, key: string | undefined) =>
+      change((saved) => setOwnKey(saved, songId, { key, teamKey: teamKeys[songId] ?? "" })),
+    [change, teamKeys],
+  );
+
+  const markKeySeen = useCallback(
+    (songId: string, key = teamKeys[songId]) => change((saved) => markSeen(saved, songId, key)),
+    [change, teamKeys],
+  );
+
+  const changeNotices = useMemo(
+    () =>
+      new Map(
+        Object.entries(teamKeys).flatMap(([songId, key]) => {
+          const notice = describeChange(memory, songId, key);
+
+          return notice ? [[songId, notice] as const] : [];
+        }),
+      ),
+    [memory, teamKeys],
+  );
+
+  return { teamKeys, getViewedKey, pickOwnKey, markKeySeen, changeNotices };
+}
+
+export { useSetlistKeys };

@@ -16,7 +16,9 @@ import {
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { AVAILABLE_KEYS, Song, hasFilesForSpecificKey } from "@/types";
+import { groupChartsByKey, listCharts } from "@/lib/chords/chart-key";
+import { AVAILABLE_KEYS } from "@/types";
+import type { Song } from "@/types";
 import { SongForm } from "./song-form";
 import { useSettings } from "@/hooks/use-settings";
 import { toast } from "sonner";
@@ -172,8 +174,12 @@ export function SongList({
                 song.id
               );
               const lastKey = song.keyHistory?.[0]?.key;
+              const writtenKeys = groupChartsByKey(song).map(({ key }) => key);
               const chartKeys = AVAILABLE_KEYS.filter((key) =>
-                hasFilesForSpecificKey(song, key)
+                writtenKeys.includes(key)
+              );
+              const isReading = listCharts(song).some(
+                (chart) => chart.reading?.status === "reading"
               );
 
               return (
@@ -213,6 +219,10 @@ export function SongList({
                           <span className="text-fg-muted">
                             {chartKeys.length === 1 ? "Chart" : "Charts"} in{" "}
                             {chartKeys.join(", ")}
+                          </span>
+                        ) : listCharts(song).length > 0 ? (
+                          <span className="text-fg-muted">
+                            {isReading ? "Reading chords" : "Chart without a key"}
                           </span>
                         ) : (
                           <span className="text-coral">No chart</span>

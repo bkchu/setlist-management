@@ -4,6 +4,7 @@ import { Document, Page } from "react-pdf";
 import useEmblaCarousel from "embla-carousel-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SlideItem } from "@/types";
+import { cn } from "@/lib/utils";
 import { NotesBar } from "./notes-bar";
 import { useGetSetInkOnOtherCharts } from "@/api/chart-ink/get";
 import { describeSetInkElsewhere } from "@/components/charts/ink/ink-copy";
@@ -17,6 +18,13 @@ import {
 } from "@/components/charts/ink/ink-device";
 import { canHoldInk } from "@/components/charts/ink/ink-id";
 import { isStylusTouch } from "@/components/charts/ink/ink-input";
+import { ChordLayer } from "@/components/charts/chords/chord-layer";
+import {
+  getKeyMessage,
+  hasDrawnChords,
+} from "@/components/charts/chords/viewer-key-message";
+import { ViewerKeys } from "@/components/charts/chords/viewer-keys";
+import { describeFixedKey } from "@/lib/chords/chart-copy";
 import { InkLayer } from "@/components/charts/ink/ink-layer";
 import { InkToolbar } from "@/components/charts/ink/ink-toolbar";
 import type { InkPageRef, InkSettings } from "@/components/charts/ink/ink-types";
@@ -35,7 +43,20 @@ interface FileViewerProps {
   onSaveNotes?: (songId: string, notes: string) => void;
   /** Ink drawn in the viewer belongs to this setlist; without it, ink stays on the chart. */
   setlistId?: string;
+  /** Lets the person pick the key they see; without it the viewer has no key button. */
+  keys?: ViewerKeyControls;
 }
+
+type ViewerKeyControls = {
+  /** The key the team plays each song in, by song id. */
+  teamKeys: Record<string, string>;
+  /** Gets no key to go back to the team's. */
+  onPickKey: (songId: string, key: string | undefined) => void;
+  /** What to say, once, about team keys that changed since the person last looked. */
+  changeNotices: ReadonlyMap<string, string>;
+  /** Called when a song's chart is on screen. */
+  onSongShown: (songId: string) => void;
+};
 
 const ZOOM_CONTENT =
   "relative h-fit w-fit max-w-full origin-top-left data-zoom-eased:transition-transform data-zoom-eased:duration-fast data-zoom-eased:ease-out-quart motion-reduce:data-zoom-eased:transition-none";
@@ -69,6 +90,7 @@ export function FileViewer({
   initialSlide = 0,
   onPdfPageCountDiscovered,
   setlistId,
+  keys,
 }: FileViewerProps) {
   const inkFileIds = useMemo(
     () => [...new Set(slides.map((slide) => slide.id).filter(canHoldInk))].sort(),
@@ -135,6 +157,32 @@ export function FileViewer({
 
   // Use slides directly - expansion is handled by the hook
   const currentSlide = slides[currentSlideIndex];
+
+  const [isKeyPanelOpen, setIsKeyPanelOpen] = useState(false);
+  const [originalSongId, setOriginalSongId] = useState<string>();
+  const [shownNotice, setShownNotice] = useState<{ songId: string; text: string }>();
+  const currentSongId = currentSlide?.song_id;
+  const currentNotice = currentSongId ? keys?.changeNotices.get(currentSongId) : undefined;
+  const onSongShown = keys?.onSongShown;
+
+  // The page forgets a notice once its chart is on screen, so the viewer holds on to it while that chart stays up.
+  useEffect(() => {
+    if (!isOpen || !currentSongId || !onSongShown) {
+      return;
+    }
+
+    if (currentNotice) {
+      setShownNotice({ songId: currentSongId, text: currentNotice });
+    }
+
+    onSongShown(currentSongId);
+  }, [isOpen, currentSongId, currentNotice, onSongShown]);
+
+  useEffect(() => {
+    setIsKeyPanelOpen(false);
+    setOriginalSongId(undefined);
+    setShownNotice((notice) => (notice?.songId === currentSongId ? notice : undefined));
+  }, [currentSongId]);
 
   const scrollPrev = useCallback(() => {
     if (emblaApi) emblaApi.scrollPrev();
@@ -332,6 +380,38 @@ export function FileViewer({
     );
   };
 
+  /** Draws a slide's chords in the key it is shown in, or nothing while the page is shown as uploaded. */
+  const renderChordLayer = (slide: SlideItem) => {
+    const chords = slide.chordPages?.find(
+      ({ page }) => page === (slide.pageNumber ?? 1),
+    )?.chords;
+
+    return chords && hasDrawnChords(slide) && originalSongId !== slide.song_id ? (
+      <ChordLayer chords={chords} shift={slide.shift} />
+    ) : null;
+  };
+
+  const teamKey = currentSongId ? keys?.teamKeys[currentSongId] : undefined;
+  const isOriginalShown = Boolean(currentSongId) && originalSongId === currentSongId;
+  const keyMessage =
+    keys && currentSlide
+      ? getKeyMessage({
+          slide: currentSlide,
+          teamKey,
+          isOriginalShown,
+          changeNotice: shownNotice?.songId === currentSongId ? shownNotice?.text : undefined,
+        })
+      : undefined;
+
+  /** Goes back from the state the key message describes. */
+  const handleKeyMessageUndo = () => {
+    if (keyMessage?.undo === "original") {
+      setOriginalSongId(undefined);
+    } else if (currentSongId) {
+      keys?.onPickKey(currentSongId, undefined);
+    }
+  };
+
   // The zoom pill and the "These markings show every time" label use the same strip along the top, and both matter more in the moment.
   const isSetInkHintHidden = zoom.scale > 1 || (isToolbarOpen && isLastingInk);
 
@@ -390,7 +470,10 @@ export function FileViewer({
                         }`}
                       >
                         {slide.type === "image" && slide.url && (
-                          <div data-zoom-content className={ZOOM_CONTENT}>
+                          <div
+                            data-zoom-content
+                            className={cn(ZOOM_CONTENT, slide.isLoadingChords && "invisible")}
+                          >
                             <img
                               src={slide.url}
                               alt={slide.name}
@@ -401,11 +484,15 @@ export function FileViewer({
                                 maxWidth: "100%",
                               }}
                             />
+                            {renderChordLayer(slide)}
                             {renderInkLayer(slide)}
                           </div>
                         )}
                         {slide.type === "pdf" && slide.url && (
-                          <div data-zoom-content className={ZOOM_CONTENT}>
+                          <div
+                            data-zoom-content
+                            className={cn(ZOOM_CONTENT, slide.isLoadingChords && "invisible")}
+                          >
                             <Document
                               file={slide.url}
                               onLoadSuccess={(pdf) => onDocumentLoadSuccess(pdf, slide.path)}
@@ -427,11 +514,20 @@ export function FileViewer({
                                 renderAnnotationLayer={false}
                               />
                             </Document>
+                            {renderChordLayer(slide)}
                             {renderInkLayer(slide)}
                           </div>
                         )}
                       </div>
                     </div>
+                    {slide.isLoadingChords ? (
+                      <p
+                        role="status"
+                        className="absolute inset-x-0 top-1/3 text-center text-body text-fg-muted"
+                      >
+                        Loading chords
+                      </p>
+                    ) : null}
                     {renderSetInkHint(slide)}
                   </div>
                 ))}
@@ -485,6 +581,32 @@ export function FileViewer({
               </button>
             )}
 
+            {keys && currentSlide && !(isToolbarOpen && currentPage) ? (
+              <ViewerKeys
+                viewedKey={currentSlide.keyInfo ?? ""}
+                teamKey={teamKey}
+                fixedReason={
+                  currentSlide.canChangeKey ? undefined : describeFixedKey(currentSlide)
+                }
+                isOpen={isKeyPanelOpen}
+                onOpenChange={setIsKeyPanelOpen}
+                onPickKey={(key) => {
+                  setOriginalSongId(undefined);
+                  keys.onPickKey(currentSlide.song_id, key);
+                }}
+                original={
+                  hasDrawnChords(currentSlide)
+                    ? {
+                        isShown: isOriginalShown,
+                        onToggle: () =>
+                          setOriginalSongId(isOriginalShown ? undefined : currentSlide.song_id),
+                      }
+                    : undefined
+                }
+                penTap={penTap}
+              />
+            ) : null}
+
             {isToolbarOpen && currentPage ? (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-2 pb-3">
                 <div className="pointer-events-auto" {...penTap}>
@@ -536,10 +658,17 @@ export function FileViewer({
 
             {currentSlide &&
               !(isToolbarOpen && currentPage) &&
-              Boolean(currentSlide.notes || currentSlide.sectionOrder?.length) && (
+              Boolean(currentSlide.notes || currentSlide.sectionOrder?.length || keyMessage) && (
                 <NotesBar
-                  className={
-                    ink.status === "unsaved" ? "max-[1023px]:pr-[118px]" : "max-[791px]:pr-14"
+                  className={cn(
+                    ink.status === "unsaved" ? "max-[1023px]:pr-[118px]" : "max-[791px]:pr-14",
+                    keys && "max-[791px]:pl-14",
+                  )}
+                  keyMessage={keyMessage?.text}
+                  keyAction={
+                    keyMessage?.undoLabel
+                      ? { label: keyMessage.undoLabel, onSelect: handleKeyMessageUndo }
+                      : undefined
                   }
                   notes={currentSlide.notes}
                   songTitle={currentSlide.songTitle || ""}
@@ -552,3 +681,5 @@ export function FileViewer({
     </Dialog>
   );
 }
+
+export type { ViewerKeyControls };

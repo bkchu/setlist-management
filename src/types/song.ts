@@ -1,3 +1,5 @@
+import type { ChartReadingSummary } from "./chart-reading";
+
 export interface SongFile {
   id: string;
   name: string;
@@ -6,6 +8,10 @@ export interface SongFile {
   size: number;
   createdAt: string;
   updatedAt: string;
+  /** The key the chart is written in, filled in by `listCharts`; missing until it is read or someone says. */
+  musicalKey?: string;
+  /** What Claude made of the chart; missing when it was never read. */
+  reading?: ChartReadingSummary;
 }
 
 // A type alias, not an interface: only an alias is assignable to the keyed record the server functions accept.

@@ -1,32 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { usePageHeight } from "@/components/charts/use-page-height";
 import { StrokePath } from "./ink-layer";
 import { PAGE_UNITS } from "./ink-types";
 import type { InkStroke } from "./ink-types";
 
 /** Shows saved markings over one chart page without taking any input; its parent must be positioned and sized to the page. */
 function InkMarkings({ strokes }: { strokes: InkStroke[] }) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const [pageHeight, setPageHeight] = useState(PAGE_UNITS * 1.3);
-
-  useEffect(() => {
-    const svg = svgRef.current;
-
-    if (!svg || typeof ResizeObserver === "undefined") {
-      return undefined;
-    }
-
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-
-      if (width > 0 && height > 0) {
-        setPageHeight((PAGE_UNITS * height) / width);
-      }
-    });
-
-    observer.observe(svg);
-
-    return () => observer.disconnect();
-  }, []);
+  const { svgRef, pageHeight } = usePageHeight();
 
   return (
     <svg

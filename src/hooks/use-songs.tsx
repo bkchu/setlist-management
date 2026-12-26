@@ -5,7 +5,7 @@ import { useGetSongsByOrganization } from "@/api/songs/list";
 import { useQueryClient } from "@tanstack/react-query";
 import { songKeys } from "@/api/songs/keys";
 import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
-import { createSongServer } from "@/api/songs/post";
+import { useCreateSong } from "@/api/songs/post";
 import { useUpdateSong } from "@/api/songs/put";
 import type { SongChanges } from "@/api/songs/put";
 import { deleteSongServer } from "@/api/songs/delete";
@@ -30,6 +30,7 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
   } = useGetSongsByOrganization(user?.organizationId);
   const queryClient = useQueryClient();
   const { mutateAsync: saveSong } = useUpdateSong();
+  const { mutateAsync: createSong } = useCreateSong();
   const songs = useMemo(() => songsData ?? [], [songsData]);
   const error = songsError
     ? (songsError as unknown as Error)?.message ?? "Failed to load songs"
@@ -44,7 +45,7 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Song title is required");
       }
 
-      const created = await createSongServer({
+      return createSong({
         title: songData.title,
         artist: songData.artist,
         notes: songData.notes,
@@ -52,12 +53,8 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
         keyedFiles: songData.keyedFiles,
         organizationId: user.organizationId,
       });
-
-      queryClient.setQueryData(songKeys.detail(created.id), created);
-      queryClient.invalidateQueries({ queryKey: songKeys.lists() });
-      return created;
     },
-    [user?.organizationId, queryClient]
+    [user?.organizationId, createSong]
   );
 
   const updateSong = useCallback(

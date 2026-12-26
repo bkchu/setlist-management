@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeRowReadiness } from './setlist-readiness';
 import type { SetlistSong } from '@/types/song';
+import type { ChartReadingSummary } from '@/types/chart-reading';
 
 function makeSetlistSong(overrides: Partial<SetlistSong>): SetlistSong {
   return {
@@ -28,14 +29,48 @@ describe('computeRowReadiness', () => {
     expect(result).toEqual({ kind: 'no-key' });
   });
 
-  it('returns no-chart when key is set but no files exist for that key', () => {
+  describe('with a G chart in a set that plays it in E', () => {
+    const readG = (status?: ChartReadingSummary['status']) =>
+      computeRowReadiness(
+        makeSetlistSong({
+          key: 'E',
+          song: {
+            ...makeSetlistSong({}).song,
+            keyedFiles: {
+              G: [
+                {
+                  id: 'f',
+                  name: 'a.png',
+                  path: 'p',
+                  type: 'image/png',
+                  size: 1,
+                  createdAt: '',
+                  updatedAt: '',
+                  reading: status && { status, key: 'G', unsureCount: 0, needsKeyCheck: false },
+                },
+              ],
+            },
+          } as SetlistSong['song'],
+        })
+      );
+
+    it.each([
+      [undefined, 'wrong-key'],
+      ['ready', 'ready'],
+      ['reading', 'reading'],
+      ['review', 'wrong-key'],
+      ['sheet_music', 'wrong-key'],
+      ['failed', 'wrong-key'],
+    ] as const)('should turn a %s reading into %s', (status, kind) => {
+      expect(readG(status)).toEqual({ kind, key: 'E' });
+    });
+  });
+
+  it('should return no-chart when the song has no chart in any key', () => {
     const result = computeRowReadiness(
       makeSetlistSong({
         key: 'E',
-        song: {
-          ...makeSetlistSong({}).song,
-          keyedFiles: { G: [{ id: 'f', name: 'a.png', path: 'p', type: 'image/png', size: 1, createdAt: '', updatedAt: '' }] },
-        } as SetlistSong['song'],
+        song: { ...makeSetlistSong({}).song, keyedFiles: {}, files: [] } as SetlistSong['song'],
       })
     );
     expect(result).toEqual({ kind: 'no-chart', key: 'E' });

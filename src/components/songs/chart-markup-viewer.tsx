@@ -5,17 +5,14 @@ import type { Song, SongFile } from "@/types";
 
 interface ChartMarkupViewerProps {
   song: Song;
-  /** The key the chart is filed under on the song. */
-  musicalKey: string;
   file: SongFile;
   onClose: () => void;
 }
 
 /** Opens one chart of a song in the full viewer with no setlist, so anything drawn on it shows every time. */
-function ChartMarkupViewer({ song, musicalKey, file, onClose }: ChartMarkupViewerProps) {
+function ChartMarkupViewer({ song, file, onClose }: ChartMarkupViewerProps) {
   const songs = useMemo(() => [song], [song]);
   const songFilter = useCallback(() => true, []);
-  const keyResolver = useCallback(() => musicalKey, [musicalKey]);
   const fileFilter = useCallback(
     (candidate: SongFile) => candidate.path === file.path,
     [file.path]
@@ -23,7 +20,6 @@ function ChartMarkupViewer({ song, musicalKey, file, onClose }: ChartMarkupViewe
   const { flattenedSlides, setNumPages } = useFileSlides({
     songs,
     songFilter,
-    keyResolver,
     fileFilter,
   });
 

@@ -43,6 +43,28 @@ function SetlistRowChip({
     );
   }
 
+  if (state.kind === 'reading') {
+    return (
+      <span className={cn(READY_BASE, 'border-hairline text-fg-muted')}>
+        {state.key}
+        <span className="text-fg-dim">reading chords</span>
+      </span>
+    );
+  }
+
+  if (state.kind === 'wrong-key') {
+    return (
+      <button
+        type="button"
+        className={BLOCKER_BASE}
+        onClick={() => onResolveBlocker('add-chart')}
+        aria-label={`The chart can't be shown in ${state.key}`}
+      >
+        not in {state.key}
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"

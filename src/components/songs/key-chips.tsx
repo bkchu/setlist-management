@@ -7,15 +7,18 @@ interface KeyChipsProps {
   /** How many charts each key holds. A key missing from the map has none. */
   chartCounts: Partial<Record<string, number>>;
   disabled?: boolean;
+  /** Turns off single keys, such as those a chart can't be shown in. */
+  isKeyDisabled?: (key: string) => boolean;
   className?: string;
 }
 
-/** The 14 keys as two rows of seven, with a dot on every key that has a chart. */
+/** The 14 keys as two rows of seven, with a dot on every key a chart was uploaded in. */
 function KeyChips({
   selectedKey,
   onSelect,
   chartCounts,
   disabled,
+  isKeyDisabled,
   className,
 }: KeyChipsProps) {
   return (
@@ -30,7 +33,7 @@ function KeyChips({
           <button
             key={key}
             type="button"
-            disabled={disabled}
+            disabled={disabled || isKeyDisabled?.(key)}
             aria-pressed={isSelected}
             aria-label={hasChart ? `${key}, ${chartLabel}` : key}
             onClick={() => onSelect(key)}

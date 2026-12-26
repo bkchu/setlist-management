@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { ChartChord, ChartReadingStatus } from "@/types/chart-reading";
 import {
   account,
   accountRelations,
@@ -40,6 +41,13 @@ type StoredSection = {
 type StoredOneTouchSongs = { songIds: string[] };
 
 type StoredInkPoint = [x: number, y: number, pressure: number];
+
+type ChartPageReading = {
+  page: number;
+  kind: "chords" | "sheet_music" | "no_chords";
+  key: string;
+  chords: ChartChord[];
+};
 
 const songs = pgTable(
   "songs",
@@ -216,6 +224,40 @@ const chartInkStrokes = pgTable(
   ],
 );
 
+const chartReadings = pgTable("chart_readings", {
+  songFileId: uuid("song_file_id")
+    .primaryKey()
+    .references(() => songFiles.id, { onDelete: "cascade" }),
+  // Each try gets a new id, so a late answer from an earlier try is dropped.
+  runId: uuid("run_id").notNull(),
+  status: text("status").$type<ChartReadingStatus>().notNull(),
+  // The key the chords are in, which can be minor. The key the chart is filed under stays on song_files.
+  musicalKey: text("musical_key"),
+  unsureCount: integer("unsure_count").notNull().default(0),
+  needsKeyCheck: boolean("needs_key_check").notNull().default(false),
+  pageCount: integer("page_count").notNull(),
+  pages: jsonb("pages").$type<ChartPageReading[]>().notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// One row per page sent to Claude. It outlives the chart, so deleting a chart does not free up the daily limit.
+const chartReadingCalls = pgTable(
+  "chart_reading_calls",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("chart_reading_calls_created_at_idx").on(table.createdAt)],
+);
+
 const songsRelations = relations(songs, ({ one, many }) => ({
   organization: one(organization, {
     fields: [songs.organizationId],
@@ -257,6 +299,8 @@ const joinCodesRelations = relations(joinCodes, ({ one }) => ({
 export {
   account,
   accountRelations,
+  chartReadingCalls,
+  chartReadings,
   chartInkStrokes,
   invitation,
   invitationRelations,
@@ -282,4 +326,4 @@ export {
   userSettings,
   verification,
 };
-export type { StoredInkPoint, StoredOneTouchSongs, StoredSection };
+export type { ChartPageReading, StoredInkPoint, StoredOneTouchSongs, StoredSection };

@@ -76,7 +76,7 @@ vi.mock('@/hooks/use-settings', () => ({
 // song-great: key=E, keyedFiles has E → ready. Was played in G last time → heads-up "in G → now E"
 // song-holy: no key → no-key blocker
 // song-bethany: key=E, keyedFiles has E → ready. No past appearance → "New for the team"
-// song-with: key=E, but keyedFiles only has G → no-chart blocker "Add a chart for E"
+// song-with: key=E, but keyedFiles only has G → wrong-key blocker "not in E"
 
 vi.mock('@/api/setlists/get', () => ({
   useGetSetlist: () => ({
@@ -272,8 +272,8 @@ describe('SetlistPage Phase A', () => {
     await renderWithProviders();
     // song-holy has no key → "+ key" chip
     expect(await screen.findByRole('button', { name: /add a key/i })).toBeInTheDocument();
-    // song-with has key E but no chart for E → "no chart" chip
-    expect(screen.getByRole('button', { name: /add a chart for e/i })).toBeInTheDocument();
+    // song-with has key E but only a G chart nobody read → "not in E" chip
+    expect(screen.getByRole('button', { name: /chart can't be shown in e/i })).toBeInTheDocument();
   });
 
   it('renders heads-up memo for key change and for new-song', async () => {

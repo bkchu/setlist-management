@@ -2,6 +2,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { KeyedSongFiles, Song, SongFile } from '@/types';
+import type { ChartReading, ChartReadingSummary } from '@/types/chart-reading';
 
 vi.mock('react-pdf', () => ({
   Document: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -21,6 +22,24 @@ vi.mock('@/api/songs/files', () => ({
       paths.map((path) => [path, `https://example.test/${path}`])
     ),
   }),
+}));
+
+const readings = new Map<string, ChartReading>();
+
+vi.mock('@/api/chart-readings/get', () => ({
+  useGetChartReadings: () => ({ readingsByFileId: readings, isPending: false, isError: false }),
+}));
+
+const readChart = vi.hoisted(() => vi.fn());
+const setChartKey = vi.hoisted(() => vi.fn());
+
+vi.mock('@/api/chart-readings/read', () => ({
+  useReadChart: () => ({ mutate: readChart, isPending: false }),
+}));
+
+vi.mock('@/api/chart-readings/put', () => ({
+  useSetChartKey: () => ({ mutate: setChartKey, isPending: false }),
+  useEditChartChords: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 const inkSummaries = new Map<string, { strokeCount: number; setlistCount: number }>();
@@ -45,14 +64,12 @@ vi.mock('@/components/charts/ink/ink-markings', () => ({
 vi.mock('@/components/songs/chart-markup-viewer', () => ({
   ChartMarkupViewer: ({
     file,
-    musicalKey,
     onClose,
   }: {
     file: SongFile;
-    musicalKey: string;
     onClose: () => void;
   }) => (
-    <div role="dialog" aria-label={`Marking up ${file.name} in ${musicalKey}`}>
+    <div role="dialog" aria-label={`Marking up ${file.name}`}>
       <button type="button" onClick={onClose}>
         Close viewer
       </button>
@@ -95,6 +112,9 @@ function renderManager(song: Song) {
 
 describe('SongFileManager', () => {
   beforeEach(() => {
+    readings.clear();
+    readChart.mockReset();
+    setChartKey.mockReset();
     inkSummaries.clear();
     markedFileIds.clear();
     observedNodes.length = 0;
@@ -110,41 +130,133 @@ describe('SongFileManager', () => {
     );
   });
 
-  describe('selected key', () => {
-    it('should stay on the selected key after its last chart is removed', () => {
+  describe('list of charts', () => {
+    it('should list the charts of every key, and those without one', () => {
+      renderManager({
+        ...makeSong({ G: [makeFile('g.png')], E: [makeFile('e.png')] }),
+        files: [makeFile('new.png')],
+      });
+
+      expect(screen.getAllByTitle(/\.png$/).map((name) => name.textContent)).toEqual([
+        'g.png',
+        'e.png',
+        'new.png',
+      ]);
+      expect(screen.getByText('No key')).toBeInTheDocument();
+    });
+
+    it('should open the first chart left once the open one is removed', () => {
       const { rerender } = renderManager(
         makeSong({ G: [makeFile('g.png')], E: [makeFile('e.png')] })
       );
 
-      expect(screen.getByRole('button', { name: /add for g/i })).toBeInTheDocument();
-
       rerender(
-        <SongFileManager
-          song={makeSong({ G: [], E: [makeFile('e.png')] })}
-          onFilesChange={vi.fn()}
-        />
+        <SongFileManager song={makeSong({ E: [makeFile('e.png')] })} onFilesChange={vi.fn()} />
       );
 
-      expect(screen.getByRole('button', { name: /add for g/i })).toBeInTheDocument();
-      expect(screen.getByText(/no files for g/i)).toBeInTheDocument();
+      expect(screen.getByAltText('e.png')).toBeInTheDocument();
+      expect(screen.queryByAltText('g.png')).not.toBeInTheDocument();
     });
 
-    it('should reset to the first key with files when the song changes', () => {
-      const { rerender } = renderManager(makeSong({ G: [makeFile('g.png')] }));
+    it('should offer an upload when the song has no charts', () => {
+      renderManager(makeSong({}));
 
-      rerender(
-        <SongFileManager
-          song={makeSong({ E: [makeFile('e.png')] }, 'song-2')}
-          onFilesChange={vi.fn()}
-        />
+      expect(screen.getByText(/no charts yet/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Upload one' })).toBeInTheDocument();
+    });
+  });
+
+  describe('chords', () => {
+    function makeReadFile(reading?: Partial<ChartReadingSummary>): SongFile {
+      return {
+        ...makeFile('g.png'),
+        id: SAVED_FILE_ID,
+        reading: reading && {
+          status: 'ready',
+          key: 'G',
+          unsureCount: 0,
+          needsKeyCheck: false,
+          ...reading,
+        },
+      };
+    }
+
+    function readChords() {
+      readings.set(SAVED_FILE_ID, {
+        songFileId: SAVED_FILE_ID,
+        status: 'ready',
+        unsureCount: 0,
+        needsKeyCheck: false,
+        pages: [
+          {
+            page: 1,
+            chords: [
+              {
+                id: 'chord-1',
+                chord: 'G/B',
+                box: [10, 10, 40, 30],
+                erase: [],
+                isSure: true,
+                paper: '#ffffff',
+                ink: '#000000',
+              },
+            ],
+          },
+        ],
+      });
+    }
+
+    it('should draw the chords in the key that is tapped, and go back to the page as uploaded', () => {
+      readChords();
+      renderManager(makeSong({ G: [makeReadFile({})] }));
+
+      expect(screen.queryByText('A/C#')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+      expect(screen.getByText('A/C#')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'G, 1 chart' }));
+      expect(screen.queryByText('A/C#')).not.toBeInTheDocument();
+    });
+
+    it('should offer no other key while a chord still has to be checked', () => {
+      readChords();
+      renderManager(makeSong({ G: [makeReadFile({ status: 'review', unsureCount: 2 })] }));
+
+      expect(screen.getByText('2 chords to check before its key can change')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'A' })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [undefined, 'Read chords'],
+      [{ status: 'failed' }, 'Try again'],
+    ] as const)('should read a chart that is %o when asked to', (reading, label) => {
+      renderManager(makeSong({ G: [makeReadFile(reading)] }));
+
+      fireEvent.click(screen.getByRole('button', { name: label }));
+
+      expect(readChart).toHaveBeenCalledWith(
+        expect.objectContaining({ id: SAVED_FILE_ID }),
+        expect.anything()
       );
+    });
 
-      expect(screen.getByRole('button', { name: /add for e/i })).toBeInTheDocument();
+    it('should let a person set the key of a chart that has none', () => {
+      renderManager({ ...makeSong({}), files: [makeReadFile({ status: 'sheet_music' })] });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set key' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'D' }).at(-1) as HTMLElement);
+
+      expect(setChartKey).toHaveBeenCalledWith(
+        { songFileId: SAVED_FILE_ID, musicalKey: 'D' },
+        expect.anything()
+      );
     });
   });
 
   describe('preview width observer', () => {
-    it('should attach once the preview column mounts for a key that gains files', () => {
+    it('should attach once the preview column mounts for a song that gains files', () => {
       const { rerender } = renderManager(makeSong({}));
 
       expect(observedNodes).toHaveLength(0);
@@ -192,7 +304,7 @@ describe('SongFileManager', () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Mark up file' })[1]);
 
       expect(
-        screen.getByRole('dialog', { name: 'Marking up second.pdf in G' })
+        screen.getByRole('dialog', { name: 'Marking up second.pdf' })
       ).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Close viewer' }));

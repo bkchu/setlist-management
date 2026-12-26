@@ -22,6 +22,11 @@ const serverFnErrorAdapter = createSerializationAdapter({
   fromSerializable: (serialized) => new ServerFnError(serialized.code, serialized.message),
 });
 
+/** Tells whether an error came from a server function, so its message is safe to show. */
+function isServerFnError(error: unknown): error is ServerFnError {
+  return error instanceof ServerFnError;
+}
+
 /** Tells whether a server function rejected the call because there is no valid session. */
 function isUnauthorizedError(error: unknown): boolean {
   return error instanceof ServerFnError && error.code === "unauthorized";
@@ -32,5 +37,11 @@ function isConflictError(error: unknown): error is ServerFnError {
   return error instanceof ServerFnError && error.code === "conflict";
 }
 
-export { ServerFnError, isConflictError, isUnauthorizedError, serverFnErrorAdapter };
+export {
+  ServerFnError,
+  isConflictError,
+  isServerFnError,
+  isUnauthorizedError,
+  serverFnErrorAdapter,
+};
 export type { ServerFnErrorCode };

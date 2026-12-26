@@ -53,7 +53,9 @@ const updateSongFn = createServerFn({ method: "POST" })
           artist: z.string().max(MAX_TITLE_LENGTH).optional(),
           notes: z.string().max(MAX_NOTES_LENGTH).optional(),
           defaultSectionOrder: sectionOrderSchema.optional(),
-          addFiles: z.array(z.object({ musicalKey: idSchema, file: songFileSchema })).optional(),
+          addFiles: z
+            .array(z.object({ musicalKey: z.string().nullish(), file: songFileSchema }))
+            .optional(),
           removeFilePaths: z.array(z.string()).optional(),
           // A page opened before file lists were split into adds and removes still sends these. Dropping them quietly would report a lost upload as saved.
           files: retiredFileList,

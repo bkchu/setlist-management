@@ -7,6 +7,7 @@ import {
   buildAppearanceIndex,
   computeRowMemo,
   computeRowReadiness,
+  isBlocked,
 } from '@/lib/setlist-readiness';
 import { formatSetlistCountdown } from '@/lib/dates';
 import type { Setlist } from '@/types/setlist';
@@ -66,7 +67,7 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
     songs.forEach((setlistSong, index) => {
       const readiness = computeRowReadiness(setlistSong);
 
-      if (readiness.kind !== 'ready') {
+      if (isBlocked(readiness)) {
         needsAttention += 1;
       }
 

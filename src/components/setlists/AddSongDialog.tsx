@@ -11,19 +11,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { SongSearchCombobox } from "@/components/songs/song-search-combobox";
 import { useSongs } from "@/hooks/use-songs";
 import { toast } from "sonner";
-import { signSongFilePath } from "@/lib/storage";
+import { pickCharts } from "@/lib/chords/chart-key";
 import {
   AVAILABLE_KEYS,
   Song,
-  getFilesForKey,
   hasFilesForSpecificKey,
   normalizeSectionOrder,
   Setlist,
   SetlistSong,
-  MusicalKey,
 } from "@/types";
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { SuggestedKeys } from "@/components/setlists/SuggestedKeys";
 import { FileSection } from "@/components/setlists/FileSection";
@@ -83,17 +81,16 @@ export function AddSongDialog({
   const [selectedSongInModal, setSelectedSongInModal] = useState<Song | null>(
     null
   );
-  const [previewFileUrl, setPreviewFileUrl] = useState<string | null>(null);
-  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [activeTab, setActiveTab] = useState<"create" | "existing">("existing");
   const navigate = useNavigate();
+  // The list has the newest copy, with a chart that was just added or read.
+  const selectedSong =
+    songs.find((song) => song.id === selectedSongInModal?.id) ?? selectedSongInModal;
 
   const resetState = () => {
     setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [] });
     setSelectedSongInModal(null);
-    setPreviewFileUrl(null);
-    setIsPreviewLoading(false);
     setShowNotes(false);
   };
 
@@ -122,7 +119,7 @@ export function AddSongDialog({
       return;
     }
 
-    const files = getFilesForKey(song, addSongForm.key || song.default_key);
+    const { files } = pickCharts(song, addSongForm.key || song.default_key);
 
     const songAlreadyInSetlist = setlist.songs.some(
       (s) => s.songId === addSongForm.songId
@@ -165,15 +162,15 @@ export function AddSongDialog({
       const selectedKeyLabel = `Key ${addSongForm.key}`;
 
       // Success toast with optional action to upload a file if missing
-      const hasFileForKey = files.length > 0;
+      const hasChart = files.length > 0;
       toast.success("Song added", {
-        description: hasFileForKey
+        description: hasChart
           ? `${song.title} was added in ${selectedKeyLabel}.`
-          : `${song.title} was added in ${selectedKeyLabel}. No file exists yet. Upload it now or later from the song page.`,
-        action: hasFileForKey
+          : `${song.title} was added in ${selectedKeyLabel}. It has no chart yet. Upload one now or later from the song page.`,
+        action: hasChart
           ? undefined
           : {
-              label: "Upload file",
+              label: "Upload chart",
               onClick: () => navigate({ to: "/song/$id", params: { id: song.id } }),
             },
       });
@@ -189,33 +186,6 @@ export function AddSongDialog({
       setIsAddingSong(false);
     }
   };
-
-  useEffect(() => {
-    if (!selectedSongInModal) {
-      setPreviewFileUrl(null);
-      return;
-    }
-
-    const files = getFilesForKey(
-      selectedSongInModal,
-      addSongForm.key || selectedSongInModal.default_key
-    );
-
-    if (files.length > 0) {
-      const file = files[0];
-      setIsPreviewLoading(true);
-      signSongFilePath(file.path, 3600)
-        .then((url) => setPreviewFileUrl(url))
-        .catch((err) => {
-          console.error("Error creating signed URL", err);
-          toast.error("Error loading file preview");
-          setPreviewFileUrl(null);
-        })
-        .finally(() => setIsPreviewLoading(false));
-    } else {
-      setPreviewFileUrl(null);
-    }
-  }, [selectedSongInModal, addSongForm.key]);
 
   return (
     <Dialog
@@ -336,7 +306,7 @@ export function AddSongDialog({
                   placeholder="Search for a song to add..."
                 />
               </div>
-              {selectedSongInModal && (
+              {selectedSong && (
                 <div className="flex flex-col gap-3">
                   <Label className="text-sm font-medium">Key</Label>
                   <KeyChips
@@ -344,9 +314,7 @@ export function AddSongDialog({
                     onSelect={(key) =>
                       setAddSongForm((prev) => ({ ...prev, key }))
                     }
-                    chartCounts={countChartsByKey(
-                      selectedSongInModal.keyedFiles
-                    )}
+                    chartCounts={countChartsByKey(selectedSong.keyedFiles)}
                   />
                   <SuggestedKeys
                     songId={addSongForm.songId}
@@ -357,24 +325,8 @@ export function AddSongDialog({
                     }
                   />
                   <FileSection
-                    selectedSong={selectedSongInModal}
+                    selectedSong={selectedSong}
                     selectedKey={addSongForm.key}
-                    previewFileUrl={previewFileUrl}
-                    isPreviewLoading={isPreviewLoading}
-                    onFileAdded={(newFile) => {
-                      const newKeyedFiles = {
-                        ...(selectedSongInModal.keyedFiles || {}),
-                      };
-                      const key = addSongForm.key as MusicalKey;
-                      newKeyedFiles[key] = [
-                        ...(newKeyedFiles[key] ?? []),
-                        newFile,
-                      ];
-                      setSelectedSongInModal({
-                        ...selectedSongInModal,
-                        keyedFiles: newKeyedFiles,
-                      });
-                    }}
                   />
                 </div>
               )}

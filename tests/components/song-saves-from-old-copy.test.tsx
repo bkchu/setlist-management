@@ -61,7 +61,7 @@ describe("SongForm editing a song", () => {
     expect(sent(onSubmit)).toEqual({
       title: "Amazing Grace",
       addFiles: [
-        { musicalKey: "D", file: expect.objectContaining({ name: "new.png", path: "uploads/new.png" }) },
+        { file: expect.objectContaining({ name: "new.png", path: "uploads/new.png" }) },
       ],
     });
   });
@@ -91,7 +91,7 @@ describe("SongFileUploader", () => {
     updateSong.mockResolvedValue(song);
 
     const { container } = render(
-      <SongFileUploader songId="song-1" songKey="E" onUploadComplete={vi.fn()} />,
+      <SongFileUploader songId="song-1" onUploadComplete={vi.fn()} />,
     );
 
     fireEvent.change(container.querySelector("input") as HTMLInputElement, {
@@ -100,7 +100,7 @@ describe("SongFileUploader", () => {
 
     await waitFor(() => expect(updateSong).toHaveBeenCalled());
     expect(sent(updateSong, 1)).toEqual({
-      addFiles: [{ musicalKey: "E", file: expect.objectContaining({ path: "uploads/new.png" }) }],
+      addFiles: [{ file: expect.objectContaining({ path: "uploads/new.png" }) }],
     });
   });
 });

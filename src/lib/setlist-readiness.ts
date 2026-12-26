@@ -1,28 +1,37 @@
 import { format, startOfDay } from 'date-fns';
+import { listCharts, pickCharts } from '@/lib/chords/chart-key';
 import type { MusicalKey, SetlistSong } from '@/types/song';
 import type { RowMemo, RowReadiness, SetlistAppearance } from '@/types/setlist-readiness';
 import type { Setlist } from '@/types/setlist';
 
 function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
-  const key = setlistSong.key;
-
-  if (!key) {
+  if (!setlistSong.key) {
     return { kind: 'no-key' };
   }
 
-  const keyedFiles = setlistSong.song.keyedFiles?.[key as MusicalKey];
+  const key = setlistSong.key as MusicalKey;
+  const { files, isWrongKey } = pickCharts(setlistSong.song, key);
 
-  if (!keyedFiles || keyedFiles.length === 0) {
-    return { kind: 'no-chart', key: key as MusicalKey };
+  if (files.length === 0) {
+    return { kind: 'no-chart', key };
   }
 
-  return { kind: 'ready', key: key as MusicalKey };
+  if (!isWrongKey) {
+    return { kind: 'ready', key };
+  }
+
+  return listCharts(setlistSong.song).some((file) => file.reading?.status === 'reading')
+    ? { kind: 'reading', key }
+    : { kind: 'wrong-key', key };
+}
+
+/** Tells whether a row needs someone to pick a key or fix its chart; a chart being read only needs a moment. */
+function isBlocked(readiness: RowReadiness): boolean {
+  return readiness.kind !== 'ready' && readiness.kind !== 'reading';
 }
 
 function countSongsNeedingAttention(setlistSongs: readonly SetlistSong[]): number {
-  return setlistSongs.filter(
-    (setlistSong) => computeRowReadiness(setlistSong).kind !== 'ready'
-  ).length;
+  return setlistSongs.filter((setlistSong) => isBlocked(computeRowReadiness(setlistSong))).length;
 }
 
 function buildAppearanceIndex(
@@ -133,4 +142,5 @@ export {
   computeRowReadiness,
   countSongsNeedingAttention,
   formatMemoDate,
+  isBlocked,
 };

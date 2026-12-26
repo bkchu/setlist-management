@@ -1,9 +1,11 @@
 import { useState, useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { signSongFilePath } from "@/lib/storage";
+import { useGetChartReadings } from "@/api/chart-readings/get";
+import { canChangeKey, listCharts, pickCharts } from "@/lib/chords/chart-key";
+import type { ChartPick } from "@/lib/chords/chart-key";
 import {
   Song,
-  getFilesForKey,
   SlideItem,
   FileWithUrl,
   SongFile,
@@ -17,8 +19,19 @@ interface UseFileSlidesOptions {
   notesResolver?: (song: Song) => string;
   sectionOrderResolver?: (song: Song) => Song["defaultSectionOrder"];
   songOrderer?: (songs: Song[]) => Song[];
-  /** Narrows a song's charts for the resolved key, for a viewer that opens one chart. */
+  /** Names the charts to show whatever key they are in, for a viewer that opens one chart. */
   fileFilter?: (file: SongFile) => boolean;
+}
+
+/** Picks the charts to show for a song: the named ones as uploaded, else the ones for the resolved key. */
+function pickSlideCharts(
+  song: Song,
+  key: string,
+  fileFilter: UseFileSlidesOptions["fileFilter"]
+): ChartPick {
+  return fileFilter
+    ? { files: listCharts(song).filter(fileFilter), isWrongKey: false }
+    : pickCharts(song, key);
 }
 
 // Safer signing that properly handles special characters in path segments (e.g., "#")
@@ -51,19 +64,19 @@ export function useFileSlides({
       file: SongFile;
       song: Song;
       key: string;
+      pick: ChartPick;
       notes?: string;
       sectionOrder?: Song["defaultSectionOrder"];
     }> = [];
 
     for (const song of filteredSongs) {
       const key = keyResolver(song);
-      const keyFiles = getFilesForKey(song, key);
-      const relevantFiles = fileFilter ? keyFiles.filter(fileFilter) : keyFiles;
+      const pick = pickSlideCharts(song, key, fileFilter);
       const notes = notesResolver(song);
       const sectionOrder = sectionOrderResolver(song);
 
-      for (const file of relevantFiles) {
-        fileList.push({ file, song, key, notes, sectionOrder });
+      for (const file of pick.files) {
+        fileList.push({ file, song, key, pick, notes, sectionOrder });
       }
     }
 
@@ -77,6 +90,10 @@ export function useFileSlides({
     songOrderer,
     fileFilter,
   ]);
+
+  const { readingsByFileId, isPending: isReadingPending } = useGetChartReadings({
+    songFileIds: processedFiles.flatMap(({ file }) => (file.reading ? [file.id] : [])),
+  });
 
   // Use TanStack Query to fetch signed URLs for all files
   const queries = useQueries({
@@ -98,7 +115,7 @@ export function useFileSlides({
     const result: FileWithUrl[] = [];
 
     processedFiles.forEach(
-      ({ file, song, key, notes, sectionOrder }, index) => {
+      ({ file, song, key, pick, notes, sectionOrder }, index) => {
         const query = queries[index];
 
         if (query.data) {
@@ -111,6 +128,12 @@ export function useFileSlides({
             created_at: file.createdAt || new Date().toISOString(),
             song_id: song.id,
             keyInfo: key,
+            shift: pick.shift,
+            isWrongKey: pick.isWrongKey,
+            canChangeKey: canChangeKey(song),
+            chordPages: readingsByFileId.get(file.id)?.pages,
+            isLoadingChords:
+              Boolean(pick.shift) && isReadingPending && !readingsByFileId.has(file.id),
             notes,
             sectionOrder,
           });
@@ -120,7 +143,7 @@ export function useFileSlides({
 
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [processedFiles, queries.map((q) => q.data).join(",")]);
+  }, [processedFiles, queries.map((q) => q.data).join(","), readingsByFileId, isReadingPending]);
 
   // Create slides from files
   const flattenedSlides = useMemo(() => {

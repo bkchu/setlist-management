@@ -3,7 +3,11 @@ import type { MusicalKey } from '@/types/song';
 export type RowReadiness =
   | { kind: 'ready'; key: MusicalKey }
   | { kind: 'no-key' }
-  | { kind: 'no-chart'; key: MusicalKey };
+  | { kind: 'no-chart'; key: MusicalKey }
+  /** A chart was just added and its chords are being read. */
+  | { kind: 'reading'; key: MusicalKey }
+  /** There is a chart, but it is in another key and can't be moved. */
+  | { kind: 'wrong-key'; key: MusicalKey };
 
 export type HeadsupVariant = 'key-changed' | 'new-song';
 

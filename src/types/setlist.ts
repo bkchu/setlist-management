@@ -1,3 +1,5 @@
+import type { KeyShift } from "@/lib/chords/chord";
+import type { ChartPageChords, ChartReadingSummary } from "./chart-reading";
 import { SectionOrder, SetlistSong } from "./song";
 
 export interface Setlist {
@@ -40,7 +42,19 @@ export interface FileWithUrl {
   path: string;
   songTitle?: string;
   songArtist?: string;
+  /** The key the chart was asked for in. */
   keyInfo?: string;
+  /** The key the chart is written in. */
+  musicalKey?: string;
+  reading?: ChartReadingSummary;
+  /** How far the chart's chords are moved; missing when it is shown as uploaded. */
+  shift?: KeyShift;
+  isWrongKey?: boolean;
+  /** The song can be shown in other keys. */
+  canChangeKey?: boolean;
+  chordPages?: ChartPageChords[];
+  /** The chart should be in another key, but its chords are not here yet. */
+  isLoadingChords?: boolean;
   notes?: string;
   sectionOrder?: SectionOrder;
 }

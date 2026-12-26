@@ -30,18 +30,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { cn, isImage, isPDF, getFileExtension } from "@/lib/utils";
+import { cn, isImage, isPDF } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadSongFile } from "@/lib/storage";
 import { toast } from "sonner";
 import { useGetSignedSongFileUrls } from "@/api/songs/files";
 import type { SongFileChanges } from "@/api/songs/put";
-import {
-  AVAILABLE_KEYS,
-  getAllKeyedFiles,
-  Song,
-  SongFile,
-} from "@/types";
+import { useGetChartReadings } from "@/api/chart-readings/get";
+import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
+import { ChartReadingStatus } from "@/components/charts/chords/chart-reading-status";
+import { ChordLayer } from "@/components/charts/chords/chord-layer";
+import { describeFixedKey } from "@/lib/chords/chart-copy";
+import { canChangeKey, listCharts } from "@/lib/chords/chart-key";
+import type { KeyShift } from "@/lib/chords/chord";
+import type { ChartChord } from "@/types/chart-reading";
+import { Song, SongFile } from "@/types";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import "@/lib/pdf-worker";
@@ -65,12 +68,16 @@ function FilePreviewContent({
   width,
   onReady,
   onOpen,
+  chords,
+  shift,
 }: {
   file: SongFile;
   url: string | undefined;
   width: number;
   onReady: (path: string) => void;
   onOpen: () => void;
+  chords?: ChartChord[];
+  shift?: KeyShift;
 }) {
   const hasInlinePreview = isImage(file.name) || isPDF(file.name);
   const markings = useLastingMarkings(
@@ -110,6 +117,7 @@ function FilePreviewContent({
           onError={handleReady}
           className="w-auto h-auto max-w-full object-contain rounded-lg border border-hairline shadow-ambient-low bg-surface-base"
         />
+        {chords ? <ChordLayer chords={chords} shift={shift} /> : null}
         <InkMarkings strokes={markings} />
       </div>
     );
@@ -157,6 +165,7 @@ function FilePreviewContent({
               onRenderSuccess={handleReady}
               onRenderError={handleReady}
             />
+            {chords ? <ChordLayer chords={chords} shift={shift} /> : null}
             <InkMarkings strokes={markings} />
           </div>
         </Document>
@@ -180,25 +189,12 @@ function FilePreviewContent({
 
 export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   const { user } = useAuth();
-  const allKeyedFiles = useMemo(() => getAllKeyedFiles(song), [song]);
-
-  // First key (in canonical order) that actually has a file. The song page
-  // should land on something playable, not an arbitrary "G".
-  const firstKeyWithFiles = useMemo(() => {
-    for (const key of AVAILABLE_KEYS) {
-      const keyFiles = allKeyedFiles[key as keyof typeof allKeyedFiles];
-      if (keyFiles && keyFiles.length > 0) {
-        return key as string;
-      }
-    }
-    return "G";
-  }, [allKeyedFiles]);
-
-  const [selectedKey, setSelectedKey] = useState<string>(firstKeyWithFiles);
-  // Open-state intent. `undefined` = follow the default (first file of the
-  // key); `null` = the user explicitly collapsed; a string = that path is
+  const charts = useMemo(() => listCharts(song), [song]);
+  // The key the open chart is previewed in; unset shows it as it was uploaded.
+  const [previewKey, setPreviewKey] = useState<string>();
+  // Open-state intent. `undefined` = follow the default (first chart); `null` = the user explicitly collapsed; a string = that path is
   // pinned open. Keeping intent separate from the resolved path lets the
-  // chevron tell the truth while still auto-opening on a key switch.
+  // chevron tell the truth while still opening another chart when the pinned one is gone.
   const [openIntent, setOpenIntent] = useState<string | null | undefined>(
     undefined
   );
@@ -206,17 +202,16 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   const [fileToDelete, setFileToDelete] = useState<SongFile | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [fileToMarkUp, setFileToMarkUp] = useState<SongFile | null>(null);
+  // Held by path, so the checking screen follows the chart as its chords are answered.
+  const [pathToCheck, setPathToCheck] = useState<string | null>(null);
+  const fileToCheck = charts.find((file) => file.path === pathToCheck);
   const { data: inkSummary } = useGetChartInkSummary({
     songFileId: fileToDelete && canHoldInk(fileToDelete.id) ? fileToDelete.id : undefined,
   });
   const inkLoss = describeInkLoss(inkSummary);
   const inkFileIds = useMemo(
-    () =>
-      Object.values(allKeyedFiles)
-        .flat()
-        .map((file) => file.id)
-        .filter(canHoldInk),
-    [allKeyedFiles],
+    () => charts.map((file) => file.id).filter(canHoldInk),
+    [charts],
   );
   const markedFileIds = useFilesWithLastingInk(inkFileIds);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -224,19 +219,13 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   const [previewWidth, setPreviewWidth] = useState(480);
   const [syncedSongId, setSyncedSongId] = useState(song.id);
 
-  const selectKey = useCallback((key: string) => {
-    setSelectedKey(key);
-    setOpenIntent(undefined);
-  }, []);
-
-  // Keyed on song.id only: tracking firstKeyWithFiles would jump keys when the selected key's last chart is deleted.
   if (syncedSongId !== song.id) {
     setSyncedSongId(song.id);
-    setSelectedKey(firstKeyWithFiles);
+    setPreviewKey(undefined);
     setOpenIntent(undefined);
   }
 
-  // The column only mounts while the selected key has files, so the observer follows the node, not a mount-time ref.
+  // The column only mounts while the song has charts, so the observer follows the node, not a mount-time ref.
   useEffect(() => {
     if (!previewNode || typeof ResizeObserver === "undefined") {
       return;
@@ -251,35 +240,12 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     return () => observer.disconnect();
   }, [previewNode]);
 
-  // Path -> file across every key. The outgoing chart during a key switch
-  // belongs to the previous key, so it can't be resolved from the current
-  // key's list alone.
-  const fileByPath = useMemo(() => {
-    const map = new Map<string, SongFile>();
-    Object.values(allKeyedFiles).forEach((files) => {
-      (files || []).forEach((file: SongFile) => {
-        if (!map.has(file.path)) {
-          map.set(file.path, file);
-        }
-      });
-    });
-    return map;
-  }, [allKeyedFiles]);
-
-  const filePaths = useMemo(
-    () => Array.from(fileByPath.keys()),
-    [fileByPath]
+  const fileByPath = useMemo(
+    () => new Map(charts.map((file) => [file.path, file])),
+    [charts]
   );
-
-  const versions = useMemo(() => {
-    const versionMap = new Map<string, string | number | undefined>();
-    Object.values(allKeyedFiles).forEach((files) => {
-      (files || []).forEach((file: SongFile) =>
-        versionMap.set(file.path, file.updatedAt)
-      );
-    });
-    return filePaths.map((path) => versionMap.get(path));
-  }, [allKeyedFiles, filePaths]);
+  const filePaths = useMemo(() => charts.map((file) => file.path), [charts]);
+  const versions = useMemo(() => charts.map((file) => file.updatedAt), [charts]);
 
   const { urlsByPath } = useGetSignedSongFileUrls({
     paths: filePaths,
@@ -337,9 +303,11 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       }
 
       await onFilesChange({
-        addFiles: newFiles.map((file) => ({ musicalKey: selectedKey, file })),
+        addFiles: newFiles.map((file) => ({ file })),
       });
-      toast.success(`Uploaded ${files.length} file(s) for ${selectedKey}`);
+      setPreviewKey(undefined);
+      setOpenIntent(newFiles[0]?.path);
+      toast.success(newFiles.length === 1 ? "Chart uploaded" : "Charts uploaded");
     } catch (error) {
       console.error(error);
       toast.error("Upload failed");
@@ -371,25 +339,42 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     }
   };
 
-  const currentFiles =
-    allKeyedFiles[selectedKey as keyof typeof allKeyedFiles] || [];
-
-  // Resolve the open path from intent + what's actually in this key. Done in
-  // render (not an effect) so a key switch never produces an empty frame:
-  // - explicit collapse (null) stays collapsed
-  // - a pinned path that still exists stays open
-  // - anything else (undefined, or a stale path from another key) opens the
-  //   first file of the current key
+  // Resolved in render, not in an effect, so removing or adding a chart never leaves an empty frame.
   const expandedPath =
     openIntent === null
       ? null
-      : openIntent && currentFiles.some((file) => file.path === openIntent)
+      : openIntent && fileByPath.has(openIntent)
       ? openIntent
-      : currentFiles[0]?.path ?? null;
+      : charts[0]?.path ?? null;
+  const openedFile = expandedPath ? fileByPath.get(expandedPath) : undefined;
+  const isMovable = openedFile?.reading?.status === "ready" && Boolean(openedFile.musicalKey);
+  const { readingsByFileId } = useGetChartReadings({
+    songFileIds: charts.flatMap((file) => (file.reading ? [file.id] : [])),
+  });
 
   const toggleExpand = (path: string) => {
+    setPreviewKey(undefined);
     setOpenIntent(expandedPath === path ? null : path);
   };
+
+  const findChartIn = (key: string) => charts.find((file) => file.musicalKey === key);
+
+  /** Shows the song in a key: a chart that was uploaded in it, else the open chart moved to it. */
+  const handlePreviewKey = (key: string) => {
+    const uploaded = findChartIn(key);
+
+    if (openedFile?.musicalKey === key || !uploaded) {
+      setPreviewKey(key);
+    } else {
+      setPreviewKey(undefined);
+      setOpenIntent(uploaded.path);
+    }
+  };
+
+  const getShift = (file: SongFile) =>
+    previewKey && file.musicalKey && previewKey !== file.musicalKey && file === openedFile
+      ? { from: file.musicalKey, to: previewKey }
+      : undefined;
 
   // Deferred swap: `displayedPath` is the chart currently painted on screen;
   // when `expandedPath` changes the next chart loads in its own hidden layer
@@ -428,13 +413,25 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   return (
     <>
       <div className="flex flex-col gap-4">
-                <div className="flex flex-col items-start gap-3">
-          <KeyChips
-            className="w-full"
-            selectedKey={selectedKey}
-            onSelect={selectKey}
-            chartCounts={countChartsByKey(allKeyedFiles)}
-          />
+        <div className="flex flex-col items-start gap-3">
+          {canChangeKey(song) ? (
+            <div className="flex w-full flex-col gap-1.5">
+              <KeyChips
+                className="w-full"
+                selectedKey={previewKey ?? openedFile?.musicalKey ?? ""}
+                onSelect={handlePreviewKey}
+                chartCounts={countChartsByKey(song.keyedFiles)}
+                isKeyDisabled={(key) => !isMovable && !findChartIn(key)}
+              />
+              <p className="text-label text-fg-dim">
+                {isMovable
+                  ? "Tap a key to see the chart in it. A dot marks the keys a chart was uploaded in."
+                  : openedFile
+                    ? describeFixedKey(openedFile, "song")
+                    : "Open a chart to see it in other keys."}
+              </p>
+            </div>
+          ) : null}
 
           <Button
             variant="outline"
@@ -453,7 +450,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
             ) : (
               <>
                 <PlusIcon className="h-3 w-3" strokeWidth={1.75} />
-                Add for {selectedKey}
+                Add chart
               </>
             )}
           </Button>
@@ -472,18 +469,11 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
         {/* File rows: hairline-divided headers. The chart for the open row
             renders once in a single fixed-height preview frame below, so
             switching keys swaps content in place with no layout jump. */}
-        {currentFiles.length > 0 ? (
+        {charts.length > 0 ? (
           <div ref={setPreviewNode} className="flex flex-col">
             <div className="border-t border-hairline">
-              {currentFiles.map((file) => {
+              {charts.map((file) => {
                 const isExpanded = expandedPath === file.path;
-                const ext = getFileExtension(file.name);
-                const typeLabel = isPDF(file.name)
-                  ? "PDF"
-                  : isImage(file.name)
-                  ? "IMG"
-                  : ext.toUpperCase() || "FILE";
-
                 return (
                   <div
                     key={file.path}
@@ -514,7 +504,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                           strokeWidth={1.75}
                         />
                         <span className="inline-flex items-center rounded-sm border border-hairline px-1.5 py-0.5 font-mono text-label text-fg-muted shrink-0">
-                          {typeLabel}
+                          {file.musicalKey ?? "No key"}
                         </span>
                         <span
                           title={file.name}
@@ -573,6 +563,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                         </Button>
                       </div>
                     </div>
+                    <ChartReadingStatus file={file} onCheck={() => setPathToCheck(file.path)} />
                   </div>
                 );
               })}
@@ -622,6 +613,8 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                             width={previewWidth}
                             onReady={handleLayerReady}
                             onOpen={() => handleFileOpen(file.path)}
+                            chords={readingsByFileId.get(file.id)?.pages[0]?.chords}
+                            shift={getShift(file)}
                           />
                         </div>
                       </div>
@@ -633,7 +626,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
           </div>
         ) : (
           <p className="text-body text-fg-muted py-2">
-            No files for {selectedKey}.{" "}
+            No charts yet.{" "}
             <button
               type="button"
               onClick={handleUploadClick}
@@ -650,9 +643,16 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       {fileToMarkUp ? (
         <ChartMarkupViewer
           song={song}
-          musicalKey={selectedKey}
           file={fileToMarkUp}
           onClose={() => setFileToMarkUp(null)}
+        />
+      ) : null}
+
+      {fileToCheck && urlsByPath[fileToCheck.path] ? (
+        <ChartChordEditor
+          file={fileToCheck}
+          url={urlsByPath[fileToCheck.path] as string}
+          onClose={() => setPathToCheck(null)}
         />
       ) : null}
 

@@ -1,15 +1,17 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import type { Database, DatabaseOrTransaction, Transaction } from "@/db/client";
-import { setlistSongs, setlists, songFiles, songs } from "@/db/schema";
+import { chartReadings, setlistSongs, setlists, songFiles, songs } from "@/db/schema";
 import { getStorage } from "@/server/storage";
 import type { KeyedSongFiles, SectionOrder, Song, SongFile } from "@/types";
 import { isUuid, requireMembership, requireRowMembership } from "./access";
 import type { Actor } from "./access";
+import { toReadingSummary } from "./chart-reading-summary";
+import type { ReadingSummaryRow } from "./chart-reading-summary";
 import { ServiceError } from "./errors";
 import { isUploadPath } from "./song-files";
 
 type SongRow = typeof songs.$inferSelect;
-type SongFileRow = typeof songFiles.$inferSelect;
+type SongFileRow = typeof songFiles.$inferSelect & { reading: ReadingSummaryRow | null };
 type KeyHistoryRow = {
   id: string;
   songId: string;
@@ -27,7 +29,8 @@ type CreateSongInput = SongFileParts & {
   notes?: string;
   defaultSectionOrder?: SectionOrder;
 };
-type AddedSongFile = { musicalKey: string; file: SongFile };
+/** The key is left out for a chart nobody has named a key for; reading the chart fills it in. */
+type AddedSongFile = { musicalKey?: string | null; file: SongFile };
 type SongPatch = Partial<Pick<Song, "title" | "artist" | "notes" | "defaultSectionOrder">> & {
   addFiles?: AddedSongFile[];
   removeFilePaths?: string[];
@@ -55,6 +58,7 @@ function toSongFile(row: SongFileRow): SongFile {
     size: row.size,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    ...(row.reading ? { reading: toReadingSummary(row.reading) } : {}),
   };
 }
 
@@ -118,12 +122,22 @@ async function loadSongFileRows(
   }
 
   const rows = await database
-    .select()
+    .select({
+      file: songFiles,
+      reading: {
+        status: chartReadings.status,
+        musicalKey: chartReadings.musicalKey,
+        unsureCount: chartReadings.unsureCount,
+        needsKeyCheck: chartReadings.needsKeyCheck,
+        startedAt: chartReadings.startedAt,
+      },
+    })
     .from(songFiles)
+    .leftJoin(chartReadings, eq(chartReadings.songFileId, songFiles.id))
     .where(inArray(songFiles.songId, songIds))
     .orderBy(asc(songFiles.position), asc(songFiles.createdAt), asc(songFiles.id));
 
-  return groupBySongId(rows);
+  return groupBySongId(rows.map(({ file, reading }) => ({ ...file, reading })));
 }
 
 async function loadKeyHistoryRows(
@@ -309,13 +323,9 @@ async function changeSongFiles(
     await insertSongFiles(
       transaction,
       song,
-      addFiles.map(({ musicalKey, file }, index) => {
-        if (!musicalKey) {
-          throw new ServiceError("invalid", "An added file needs a key");
-        }
-
-        return toNewSongFile(file, musicalKey, lastPosition + 1 + index);
-      }),
+      addFiles.map(({ musicalKey, file }, index) =>
+        toNewSongFile(file, musicalKey || null, lastPosition + 1 + index),
+      ),
     );
   }
 

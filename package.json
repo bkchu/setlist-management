@@ -17,6 +17,7 @@
     "migrate:supabase": "tsx scripts/migrate-from-supabase/main.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-s3": "^3.1189.0",
     "@aws-sdk/s3-request-presigner": "^3.1189.0",
     "@dnd-kit/core": "^6.3.1",
@@ -48,6 +49,7 @@
     "drizzle-orm": "^0.45.4",
     "embla-carousel-react": "^8.0.0-rc22",
     "framer-motion": "^11.0.3",
+    "jpeg-js": "^0.4.4",
     "lucide-react": "^0.446.0",
     "match-sorter": "^8.0.2",
     "perfect-freehand": "^1.2.3",

@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { readUploadedCharts } from "@/api/chart-readings/read";
+import { listCharts } from "@/lib/chords/chart-key";
 import { createSongFn } from "@/server/functions/songs";
 import type { Song } from "@/types";
 import { songKeys } from "./keys";
@@ -27,6 +29,11 @@ function useCreateSong() {
     onSuccess: (created) => {
       queryClient.setQueryData(songKeys.detail(created.id), created);
       queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      readUploadedCharts(
+        queryClient,
+        created,
+        listCharts(created).map((file) => file.path),
+      );
     },
   });
 }
