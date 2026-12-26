@@ -8,7 +8,8 @@ import { ChordLayer } from "@/components/charts/chords/chord-layer";
 import { SongFileUploader } from "@/components/songs/song-file-uploader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { describeFixedKey, describeWrongKey } from "@/lib/chords/chart-copy";
+import { useReadCharts, useReadingChartIds } from "@/hooks/use-read-charts";
+import { describeFixedKey, describeReadingForKey, describeWrongKey } from "@/lib/chords/chart-copy";
 import { pickCharts } from "@/lib/chords/chart-key";
 import { isImage, isPDF } from "@/lib/utils";
 import type { Song, SongFile } from "@/types";
@@ -23,7 +24,9 @@ const PREVIEW_WIDTH = 240;
 /** Shows the chart a key will open, moved to that key when it was written in another, or an uploader when the song has none. */
 function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
   const [showUploader, setShowUploader] = useState(false);
-  const { files, shift, isWrongKey } = pickCharts(selectedSong, selectedKey);
+  const readCharts = useReadCharts();
+  const readingIds = useReadingChartIds();
+  const { files, shift, isWrongKey, unread = [] } = pickCharts(selectedSong, selectedKey);
   const file: SongFile | undefined = files[0];
   const { urlsByPath } = useGetSignedSongFileUrls({
     paths: file ? [file.path] : [],
@@ -50,7 +53,9 @@ function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
     );
   }
 
-  const isReading = file.reading?.status === "reading";
+  const isReading = files.some(
+    ({ id, reading }) => reading?.status === "reading" || readingIds.includes(id),
+  );
   const hasPreview = Boolean(url) && (isImage(file.name) || isPDF(file.name));
 
   return (
@@ -74,11 +79,20 @@ function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
       {isWrongKey && isReading ? (
         <p role="status" className="flex items-center gap-2 text-label text-fg-muted">
           <Loader2Icon className="h-3 w-3 animate-spin" strokeWidth={1.75} />
-          Reading the chords. You don&apos;t have to wait for it.
+          {describeReadingForKey(selectedKey)}
         </p>
       ) : null}
 
-      {isWrongKey && !isReading ? (
+      {isWrongKey && !isReading && unread.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-label text-coral">{describeWrongKey(selectedKey, file.musicalKey)}</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => readCharts(unread)}>
+            Show in {selectedKey}
+          </Button>
+        </div>
+      ) : null}
+
+      {isWrongKey && !isReading && unread.length === 0 ? (
         <p className="text-label text-coral">
           {describeWrongKey(selectedKey, file.musicalKey)} {describeFixedKey(file)}{" "}
           <Link

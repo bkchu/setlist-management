@@ -1,6 +1,7 @@
 import { AVAILABLE_KEYS } from "@/types";
 import type { MusicalKey, Song, SongFile } from "@/types";
-import { isSameKey } from "./chord";
+import { isImage, isPDF } from "@/lib/utils";
+import { getCapoFret, isLabelForKey, isSameKey } from "./chord";
 import type { KeyShift } from "./chord";
 
 type ChartPick = {
@@ -9,6 +10,8 @@ type ChartPick = {
   shift?: KeyShift;
   /** The charts could not be shown in the key that was asked for. */
   isWrongKey: boolean;
+  /** The charts whose chords have to be read before the asked key can be shown. */
+  unread?: SongFile[];
 };
 
 type ChartSource = Pick<Song, "files" | "keyedFiles">;
@@ -64,16 +67,50 @@ function canMove(files: SongFile[]): boolean {
   );
 }
 
+/** Tells whether a chart's chords can still be read: nobody has, or the last try failed. */
+function isUnread(file: SongFile): boolean {
+  const status = file.reading?.status;
+
+  return (!status || status === "failed") && (isImage(file.name) || isPDF(file.name));
+}
+
+/** Tells whether a group of charts may be shown in any key once the rest of it is read. */
+function canMoveOnceRead(files: SongFile[]): boolean {
+  const isPending = (file: SongFile) => isUnread(file) || file.reading?.status === "reading";
+
+  return (
+    files.some(isPending) &&
+    files.every(
+      (file) => isPending(file) || ["ready", "no_chords"].includes(file.reading?.status ?? ""),
+    )
+  );
+}
+
+/** Tells whether a read chart is filed under a key its chords can't belong to, not even as shapes played with a capo. */
+function isMisfiled({ musicalKey, reading }: SongFile): boolean {
+  return Boolean(
+    musicalKey &&
+      reading?.status === "ready" &&
+      reading.key &&
+      !isLabelForKey(musicalKey, reading.key) &&
+      getCapoFret(musicalKey, reading.key) === undefined,
+  );
+}
+
 /** Tells whether a song can be shown in more than the one key its chart is written in. */
 function canChangeKey(song: ChartSource): boolean {
   const groups = groupChartsByKey(song);
 
-  return groups.length > 1 || groups.some((group) => canMove(group.files));
+  return (
+    groups.length > 1 ||
+    groups.some((group) => canMove(group.files) || canMoveOnceRead(group.files)) ||
+    canMoveOnceRead(song.files ?? [])
+  );
 }
 
 /**
  * Picks the charts that show a song in a key: the ones written in it, else the first ones whose chords can be moved.
- * When neither exists the first charts come back as uploaded, marked as being in the wrong key.
+ * When neither exists, charts come back as uploaded and marked as being in the wrong key, with the ones to read to change that.
  */
 function pickCharts(song: ChartSource, key: string | undefined): ChartPick {
   if (!key) {
@@ -94,10 +131,27 @@ function pickCharts(song: ChartSource, key: string | undefined): ChartPick {
     return { files: movable.files, shift: { from: movable.key, to: key }, isWrongKey: false };
   }
 
-  const files = groups[0]?.files ?? song.files ?? [];
+  const candidates = [...groups.map((group) => group.files), song.files ?? []].filter(
+    (files) => files.length > 0,
+  );
+  const readable = candidates.find(canMoveOnceRead);
+
+  if (readable) {
+    return { files: readable, isWrongKey: true, unread: readable.filter(isUnread) };
+  }
+
+  const files = candidates[0] ?? [];
 
   return { files, isWrongKey: files.length > 0 };
 }
 
-export { canChangeKey, groupChartsByKey, listCharts, pickCharts, toChartLabel };
+export {
+  canChangeKey,
+  groupChartsByKey,
+  isMisfiled,
+  isUnread,
+  listCharts,
+  pickCharts,
+  toChartLabel,
+};
 export type { ChartPick, ChartSource };

@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { signSongFilePath } from "@/lib/storage";
 import { useGetChartReadings } from "@/api/chart-readings/get";
+import { useReadingChartIds } from "@/hooks/use-read-charts";
 import { canChangeKey, listCharts, pickCharts } from "@/lib/chords/chart-key";
 import type { ChartPick } from "@/lib/chords/chart-key";
 import {
@@ -48,6 +49,7 @@ export function useFileSlides({
   fileFilter,
 }: UseFileSlidesOptions) {
   const [numPages, setNumPages] = useState<Record<string, number>>({});
+  const readingIds = useReadingChartIds();
 
   // Process songs to get file list
   const processedFiles = useMemo(() => {
@@ -131,6 +133,10 @@ export function useFileSlides({
             shift: pick.shift,
             isWrongKey: pick.isWrongKey,
             canChangeKey: canChangeKey(song),
+            isReadingChords: pick.files.some(
+              ({ id, reading }) => reading?.status === "reading" || readingIds.includes(id)
+            ),
+            canReadChords: Boolean(pick.unread?.length),
             chordPages: readingsByFileId.get(file.id)?.pages,
             isLoadingChords:
               Boolean(pick.shift) && isReadingPending && !readingsByFileId.has(file.id),
@@ -143,7 +149,7 @@ export function useFileSlides({
 
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [processedFiles, queries.map((q) => q.data).join(","), readingsByFileId, isReadingPending]);
+  }, [processedFiles, queries.map((q) => q.data).join(","), readingsByFileId, isReadingPending, readingIds]);
 
   // Create slides from files
   const flattenedSlides = useMemo(() => {

@@ -6,8 +6,9 @@ import {
 import { useSettings } from "@/hooks/use-settings";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
+import { useReadCharts } from "@/hooks/use-read-charts";
 import { cn } from "@/lib/utils";
-import { groupChartsByKey, listCharts } from "@/lib/chords/chart-key";
+import { groupChartsByKey, listCharts, pickCharts } from "@/lib/chords/chart-key";
 import type { Song } from "@/types";
 import { StarIcon } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo } from "react";
@@ -76,18 +77,22 @@ export function OneTouchSongs({
     fileFilter: selectedKey ? undefined : showEveryChart,
   });
 
+  const readCharts = useReadCharts();
   const viewerKeys = useMemo(
     () => ({
       teamKeys: {},
       changeNotices: NO_CHANGES,
       onSongShown: () => undefined,
-      onPickKey: (_songId: string, key: string | undefined) => {
-        if (key) {
+      onPickKey: (songId: string, key: string | undefined) => {
+        const song = songs.find((candidate) => candidate.id === songId);
+
+        if (key && song) {
           setSelectedKey(key);
+          readCharts(pickCharts(song, key).unread ?? []);
         }
       },
     }),
-    []
+    [songs, readCharts]
   );
 
   // Callback to update PDF page counts when FileViewer discovers them

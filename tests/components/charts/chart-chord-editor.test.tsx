@@ -170,7 +170,7 @@ describe("ChartChordEditor", () => {
   it("should ask which key is right when the chart's name and chords disagree", async () => {
     await openEditor({ ...file, reading: { ...reading, needsKeyCheck: true } });
 
-    const question = screen.getByText(/filed under G, but its chords look like D/i)
+    const question = screen.getByText(/filed under G, but the chords on the page look like D/i)
       .parentElement as HTMLElement;
 
     fireEvent.click(within(question).getByRole("button", { name: "D" }));

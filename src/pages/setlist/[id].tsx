@@ -11,9 +11,11 @@ import {
 import type { SetlistSongChanges } from "@/api/setlists/put";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
+import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSetlistKeys } from "@/hooks/use-setlist-keys";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
+import { pickCharts } from "@/lib/chords/chart-key";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
 import { isConflictError } from "@/lib/server-fn-error";
@@ -182,9 +184,22 @@ export function SetlistPage() {
 
   const { teamKeys, getViewedKey, pickOwnKey, markKeySeen, changeNotices } =
     useSetlistKeys(setlist);
+  const readCharts = useReadCharts();
+  const handlePickKey = useCallback(
+    (songId: string, key: string | undefined) => {
+      const song = songs.find((candidate) => candidate.id === songId);
+
+      pickOwnKey(songId, key);
+
+      if (song) {
+        readCharts(pickCharts(song, key ?? teamKeys[songId]).unread ?? []);
+      }
+    },
+    [songs, pickOwnKey, readCharts, teamKeys]
+  );
   const viewerKeys = useMemo(
-    () => ({ teamKeys, onPickKey: pickOwnKey, changeNotices, onSongShown: markKeySeen }),
-    [teamKeys, pickOwnKey, changeNotices, markKeySeen]
+    () => ({ teamKeys, onPickKey: handlePickKey, changeNotices, onSongShown: markKeySeen }),
+    [teamKeys, handlePickKey, changeNotices, markKeySeen]
   );
 
   const songsNotInSetlist = useMemo(

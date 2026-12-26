@@ -40,8 +40,9 @@ import { useGetChartReadings } from "@/api/chart-readings/get";
 import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
 import { ChartReadingStatus } from "@/components/charts/chords/chart-reading-status";
 import { ChordLayer } from "@/components/charts/chords/chord-layer";
-import { describeFixedKey } from "@/lib/chords/chart-copy";
-import { canChangeKey, listCharts } from "@/lib/chords/chart-key";
+import { describeFixedKey, describeReadingForKey } from "@/lib/chords/chart-copy";
+import { canChangeKey, isUnread, listCharts } from "@/lib/chords/chart-key";
+import { useReadCharts, useReadingChartIds } from "@/hooks/use-read-charts";
 import type { KeyShift } from "@/lib/chords/chord";
 import type { ChartChord } from "@/types/chart-reading";
 import { Song, SongFile } from "@/types";
@@ -348,6 +349,11 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       : charts[0]?.path ?? null;
   const openedFile = expandedPath ? fileByPath.get(expandedPath) : undefined;
   const isMovable = openedFile?.reading?.status === "ready" && Boolean(openedFile.musicalKey);
+  const readCharts = useReadCharts();
+  const readingIds = useReadingChartIds();
+  const isReading =
+    openedFile?.reading?.status === "reading" || readingIds.includes(openedFile?.id ?? "");
+  const canShowAnyKey = isMovable || isReading || (openedFile ? isUnread(openedFile) : false);
   const { readingsByFileId } = useGetChartReadings({
     songFileIds: charts.flatMap((file) => (file.reading ? [file.id] : [])),
   });
@@ -365,6 +371,10 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
 
     if (openedFile?.musicalKey === key || !uploaded) {
       setPreviewKey(key);
+
+      if (openedFile && openedFile.musicalKey !== key && isUnread(openedFile)) {
+        readCharts([openedFile]);
+      }
     } else {
       setPreviewKey(undefined);
       setOpenIntent(uploaded.path);
@@ -418,13 +428,15 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
             <div className="flex w-full flex-col gap-1.5">
               <KeyChips
                 className="w-full"
-                selectedKey={previewKey ?? openedFile?.musicalKey ?? ""}
+                selectedKey={(canShowAnyKey ? previewKey : undefined) ?? openedFile?.musicalKey ?? ""}
                 onSelect={handlePreviewKey}
                 chartCounts={countChartsByKey(song.keyedFiles)}
-                isKeyDisabled={(key) => !isMovable && !findChartIn(key)}
+                isKeyDisabled={(key) => !canShowAnyKey && !findChartIn(key)}
               />
               <p className="text-label text-fg-dim">
-                {isMovable
+                {isReading && previewKey
+                  ? describeReadingForKey(previewKey)
+                  : canShowAnyKey
                   ? "Tap a key to see the chart in it. A dot marks the keys a chart was uploaded in."
                   : openedFile
                     ? describeFixedKey(openedFile, "song")

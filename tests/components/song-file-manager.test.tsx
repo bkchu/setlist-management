@@ -1,6 +1,7 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { KeyedSongFiles, Song, SongFile } from '@/types';
 import type { ChartReading, ChartReadingSummary } from '@/types/chart-reading';
 
@@ -33,9 +34,7 @@ vi.mock('@/api/chart-readings/get', () => ({
 const readChart = vi.hoisted(() => vi.fn());
 const setChartKey = vi.hoisted(() => vi.fn());
 
-vi.mock('@/api/chart-readings/read', () => ({
-  useReadChart: () => ({ mutate: readChart, isPending: false }),
-}));
+vi.mock('@/lib/chart-reading/read-chart', () => ({ readChart }));
 
 vi.mock('@/api/chart-readings/put', () => ({
   useSetChartKey: () => ({ mutate: setChartKey, isPending: false }),
@@ -107,13 +106,19 @@ function makeSong(keyedFiles: KeyedSongFiles, id = 'song-1'): Song {
 }
 
 function renderManager(song: Song) {
-  return render(<SongFileManager song={song} onFilesChange={vi.fn()} />);
+  const queryClient = new QueryClient();
+
+  return render(<SongFileManager song={song} onFilesChange={vi.fn()} />, {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 describe('SongFileManager', () => {
   beforeEach(() => {
     readings.clear();
-    readChart.mockReset();
+    readChart.mockReset().mockResolvedValue(undefined);
     setChartKey.mockReset();
     inkSummaries.clear();
     markedFileIds.clear();
@@ -231,13 +236,41 @@ describe('SongFileManager', () => {
     it.each([
       [undefined, 'Read chords'],
       [{ status: 'failed' }, 'Try again'],
-    ] as const)('should read a chart that is %o when asked to', (reading, label) => {
+    ] as const)('should read a chart that is %o when asked to', async (reading, label) => {
       renderManager(makeSong({ G: [makeReadFile(reading)] }));
 
       fireEvent.click(screen.getByRole('button', { name: label }));
 
-      expect(readChart).toHaveBeenCalledWith(
-        expect.objectContaining({ id: SAVED_FILE_ID }),
+      await waitFor(() =>
+        expect(readChart).toHaveBeenCalledWith(
+          expect.objectContaining({ id: SAVED_FILE_ID }),
+          expect.anything()
+        )
+      );
+    });
+
+    it('should read an unread chart once when keys are tapped, and say it is changing', async () => {
+      readChart.mockReturnValue(new Promise(() => undefined));
+      renderManager(makeSong({ G: [makeReadFile()] }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+      expect(await screen.findByText(/changing to A/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'D' }));
+      expect(await screen.findByText(/changing to D/i)).toBeInTheDocument();
+      expect(readChart).toHaveBeenCalledTimes(1);
+    });
+
+    it('should offer the key on the page when a chart was saved under one that cannot be right', () => {
+      renderManager(makeSong({ B: [makeReadFile({ key: 'C' })] }));
+
+      expect(
+        screen.getByText('Saved as written in B, but the page looks like C')
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: "It's in C" }));
+
+      expect(setChartKey).toHaveBeenCalledWith(
+        { songFileId: SAVED_FILE_ID, musicalKey: 'C' },
         expect.anything()
       );
     });

@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { useSetChartKey } from "@/api/chart-readings/put";
-import { useReadChart } from "@/api/chart-readings/read";
 import { KeyChips } from "@/components/songs/key-chips";
 import { Button } from "@/components/ui/button";
+import { useReadCharts, useReadingChartIds } from "@/hooks/use-read-charts";
+import { isMisfiled, toChartLabel } from "@/lib/chords/chart-key";
 import { pluralize } from "@/lib/pluralize";
-import { isServerFnError } from "@/lib/server-fn-error";
 import { isImage, isPDF } from "@/lib/utils";
 import type { SongFile } from "@/types";
 
@@ -17,7 +17,13 @@ interface ChartReadingStatusProps {
 }
 
 /** Words where a chart stands on the way to being shown in any key. */
-function describeStatus({ reading, musicalKey }: SongFile): string {
+function describeStatus(file: SongFile): string {
+  const { reading, musicalKey } = file;
+
+  if (isMisfiled(file)) {
+    return `Saved as written in ${musicalKey}, but the page looks like ${reading?.key}`;
+  }
+
   switch (reading?.status) {
     case "reading": {
       return "Reading the chords";
@@ -48,25 +54,16 @@ function describeStatus({ reading, musicalKey }: SongFile): string {
 /** One line under a chart that says whether its key can be changed, with the one thing to do next. */
 function ChartReadingStatus({ file, onCheck }: ChartReadingStatusProps) {
   const [isPickingKey, setIsPickingKey] = useState(false);
-  const { mutate: readChart, isPending: isStarting } = useReadChart();
+  const readCharts = useReadCharts();
+  const readingIds = useReadingChartIds();
   const { mutate: saveKey, isPending: isSavingKey } = useSetChartKey();
   const status = file.reading?.status;
-  const isReading = isStarting || status === "reading";
+  const isReading = readingIds.includes(file.id) || status === "reading";
+  const pageKey = isMisfiled(file) && file.reading?.key ? toChartLabel(file.reading.key) : null;
 
   if (!isImage(file.name) && !isPDF(file.name)) {
     return null;
   }
-
-  const handleRead = () => {
-    readChart(file, {
-      onError: (error) =>
-        toast.error(
-          isServerFnError(error) && error.code === "invalid"
-            ? error.message
-            : "The chords couldn't be read. Try again.",
-        ),
-    });
-  };
 
   const handlePickKey = (musicalKey: string) => {
     saveKey(
@@ -83,7 +80,7 @@ function ChartReadingStatus({ file, onCheck }: ChartReadingStatusProps) {
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p
           className={`flex items-center gap-1.5 text-label ${
-            status === "review" ? "text-honey" : "text-fg-muted"
+            status === "review" || pageKey ? "text-honey" : "text-fg-muted"
           }`}
         >
           {isReading ? <Loader2Icon className="h-3 w-3 animate-spin" strokeWidth={1.75} /> : null}
@@ -102,8 +99,18 @@ function ChartReadingStatus({ file, onCheck }: ChartReadingStatusProps) {
             </Button>
           ) : null}
           {!isReading && (!status || status === "failed") ? (
-            <Button type="button" variant="outline" size="sm" onClick={handleRead}>
+            <Button type="button" variant="outline" size="sm" onClick={() => readCharts([file])}>
               {status === "failed" ? "Try again" : "Read chords"}
+            </Button>
+          ) : null}
+          {pageKey ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSavingKey}
+              onClick={() => handlePickKey(pageKey)}
+            >
+              It&apos;s in {pageKey}
             </Button>
           ) : null}
           {status === "review" ? (
@@ -120,7 +127,7 @@ function ChartReadingStatus({ file, onCheck }: ChartReadingStatusProps) {
       </div>
       {isPickingKey && !file.musicalKey ? (
         <div className="flex flex-col gap-1.5">
-          <p className="text-label text-fg-muted">Which key is this chart written in?</p>
+          <p className="text-label text-fg-muted">Which key is the page written in? This doesn&apos;t change its chords.</p>
           <KeyChips
             selectedKey=""
             onSelect={handlePickKey}

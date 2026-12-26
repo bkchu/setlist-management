@@ -53,8 +53,8 @@ function ChartKeyQuestion({ file }: { file: SongFile }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={isAsking ? "text-body text-honey" : "text-body text-fg-muted"}>
           {isAsking
-            ? `This chart is filed under ${file.musicalKey}, but its chords look like ${file.reading?.key}. Which key is it in?`
-            : `Written in ${file.musicalKey ?? "an unknown key"}`}
+            ? `This chart is filed under ${file.musicalKey}, but the chords on the page look like ${file.reading?.key}. Which key is the page written in?`
+            : `The page is written in ${file.musicalKey ?? "an unknown key"}`}
         </p>
         <div className="flex items-center gap-1.5">
           {isAsking && readKey ? (
@@ -78,14 +78,20 @@ function ChartKeyQuestion({ file }: { file: SongFile }) {
             aria-expanded={isPicking}
             onClick={() => setIsPicking((isOpen) => !isOpen)}
           >
-            {isAsking ? "Another key" : "Change"}
+            {isAsking ? "Another key" : "Not right?"}
           </Button>
         </div>
       </div>
       {isAsking ? (
         <p className="text-label text-fg-dim">
-          Setlists that use this chart as {file.musicalKey} will follow your answer, so nobody&apos;s
-          chart changes.
+          This doesn&apos;t change the chords. Once you answer, you can show the chart in any key.
+          Setlists that use it as {file.musicalKey} follow your answer.
+        </p>
+      ) : null}
+      {isPicking && !isAsking ? (
+        <p className="text-label text-fg-dim">
+          Pick the key the page is written in. This doesn&apos;t change the chords. To see it in
+          another key, close this and tap a key above the chart.
         </p>
       ) : null}
       {isPicking ? (

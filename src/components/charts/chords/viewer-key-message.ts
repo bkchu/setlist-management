@@ -1,7 +1,16 @@
-import { describeOwnKey, describeWrongKey } from "@/lib/chords/chart-copy";
+import {
+  describeFixedKey,
+  describeOwnKey,
+  describeReadingForKey,
+  describeWrongKey,
+} from "@/lib/chords/chart-copy";
 import type { SlideItem } from "@/types";
 
-type KeyMessage = { text: string; undo?: "original" | "own-key"; undoLabel?: string };
+type KeyMessage = {
+  text: string;
+  action?: "hide-original" | "drop-own-key" | "read";
+  actionLabel?: string;
+};
 type KeyMessageInput = {
   slide: SlideItem;
   teamKey?: string;
@@ -33,7 +42,7 @@ function getKeyMessage({
   const viewedKey = slide.keyInfo ?? "";
   const isOwnKey = Boolean(teamKey && viewedKey && teamKey !== viewedKey);
   const goBack = isOwnKey
-    ? ({ undo: "own-key", undoLabel: `Back to ${teamKey}` } as const)
+    ? ({ action: "drop-own-key", actionLabel: `Back to ${teamKey}` } as const)
     : undefined;
   const teamPrefix = isOwnKey ? `Team key ${teamKey}. ` : "";
 
@@ -44,8 +53,27 @@ function getKeyMessage({
   if (isOriginalShown && isMoved(slide)) {
     return {
       text: `${teamPrefix}Shown as uploaded, in ${slide.musicalKey}.`,
-      undo: "original",
-      undoLabel: `Show in ${viewedKey}`,
+      action: "hide-original",
+      actionLabel: `Show in ${viewedKey}`,
+    };
+  }
+
+  if (slide.isWrongKey && slide.isReadingChords) {
+    return { text: describeReadingForKey(viewedKey) };
+  }
+
+  if (slide.isWrongKey && slide.canReadChords) {
+    return {
+      text: teamPrefix + describeWrongKey(viewedKey, slide.musicalKey),
+      action: "read",
+      actionLabel: `Show in ${viewedKey}`,
+    };
+  }
+
+  if (slide.isWrongKey && slide.reading?.status === "review") {
+    return {
+      text: `${teamPrefix}${describeWrongKey(viewedKey, slide.musicalKey)} ${describeFixedKey(slide)}`,
+      ...goBack,
     };
   }
 

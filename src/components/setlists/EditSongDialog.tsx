@@ -13,7 +13,9 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SetlistSongChanges } from "@/api/setlists/put";
 import { FileSection } from "@/components/setlists/FileSection";
+import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongs } from "@/hooks/use-songs";
+import { pickCharts } from "@/lib/chords/chart-key";
 import {
   normalizeSectionOrder,
   SetlistSong,
@@ -61,6 +63,7 @@ export function EditSongDialog({
   onSave,
 }: EditSongDialogProps) {
   const { songs } = useSongs();
+  const readCharts = useReadCharts();
   const [editableSong, setEditableSong] = useState<Partial<SetlistSong> | null>(
     null
   );
@@ -106,6 +109,7 @@ export function EditSongDialog({
   const handleKeyChange = (key: string) => {
     if (editableSong) {
       setEditableSong((prev) => ({ ...prev, key }));
+      readCharts(pickCharts(songInDb ?? editableSong.song ?? {}, key).unread ?? []);
     }
   };
 

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SongSearchCombobox } from "@/components/songs/song-search-combobox";
+import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongs } from "@/hooks/use-songs";
 import { toast } from "sonner";
 import { pickCharts } from "@/lib/chords/chart-key";
@@ -87,6 +88,16 @@ export function AddSongDialog({
   // The list has the newest copy, with a chart that was just added or read.
   const selectedSong =
     songs.find((song) => song.id === selectedSongInModal?.id) ?? selectedSongInModal;
+
+  const readCharts = useReadCharts();
+
+  const handleKeyChange = (key: string) => {
+    setAddSongForm((prev) => ({ ...prev, key }));
+
+    if (selectedSong) {
+      readCharts(pickCharts(selectedSong, key).unread ?? []);
+    }
+  };
 
   const resetState = () => {
     setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [] });
@@ -311,18 +322,14 @@ export function AddSongDialog({
                   <Label className="text-sm font-medium">Key</Label>
                   <KeyChips
                     selectedKey={addSongForm.key}
-                    onSelect={(key) =>
-                      setAddSongForm((prev) => ({ ...prev, key }))
-                    }
+                    onSelect={handleKeyChange}
                     chartCounts={countChartsByKey(selectedSong.keyedFiles)}
                   />
                   <SuggestedKeys
                     songId={addSongForm.songId}
                     setlists={setlists}
                     selectedKey={addSongForm.key}
-                    onSelectKey={(key) =>
-                      setAddSongForm((prev) => ({ ...prev, key }))
-                    }
+                    onSelectKey={handleKeyChange}
                   />
                   <FileSection
                     selectedSong={selectedSong}

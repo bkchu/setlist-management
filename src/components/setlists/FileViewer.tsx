@@ -403,12 +403,15 @@ export function FileViewer({
         })
       : undefined;
 
-  /** Goes back from the state the key message describes. */
-  const handleKeyMessageUndo = () => {
-    if (keyMessage?.undo === "original") {
+  /** Does the one thing the key message offers. */
+  const handleKeyMessageAction = () => {
+    if (keyMessage?.action === "hide-original") {
       setOriginalSongId(undefined);
     } else if (currentSongId) {
-      keys?.onPickKey(currentSongId, undefined);
+      keys?.onPickKey(
+        currentSongId,
+        keyMessage?.action === "read" ? currentSlide?.keyInfo : undefined,
+      );
     }
   };
 
@@ -666,8 +669,8 @@ export function FileViewer({
                   )}
                   keyMessage={keyMessage?.text}
                   keyAction={
-                    keyMessage?.undoLabel
-                      ? { label: keyMessage.undoLabel, onSelect: handleKeyMessageUndo }
+                    keyMessage?.actionLabel
+                      ? { label: keyMessage.actionLabel, onSelect: handleKeyMessageAction }
                       : undefined
                   }
                   notes={currentSlide.notes}

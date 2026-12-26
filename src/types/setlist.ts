@@ -53,6 +53,10 @@ export interface FileWithUrl {
   /** The song can be shown in other keys. */
   canChangeKey?: boolean;
   chordPages?: ChartPageChords[];
+  /** Its chords are being found right now. */
+  isReadingChords?: boolean;
+  /** Reading its chords would let it be shown in the asked key. */
+  canReadChords?: boolean;
   /** The chart should be in another key, but its chords are not here yet. */
   isLoadingChords?: boolean;
   notes?: string;

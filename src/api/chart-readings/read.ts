@@ -7,6 +7,8 @@ import type { ReadableChart } from "@/lib/chart-reading/read-chart";
 import type { Song } from "@/types";
 import { invalidateChartReadings } from "./invalidate";
 
+const readChartMutationKey = ["chart-readings", "read"];
+
 /** Reads one chart, showing it as being read as soon as the server knows. */
 async function readAndRefresh(queryClient: QueryClient, chart: ReadableChart): Promise<void> {
   try {
@@ -35,8 +37,9 @@ function useReadChart() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: readChartMutationKey,
     mutationFn: (chart: ReadableChart) => readAndRefresh(queryClient, chart),
   });
 }
 
-export { readUploadedCharts, useReadChart };
+export { readChartMutationKey, readUploadedCharts, useReadChart };

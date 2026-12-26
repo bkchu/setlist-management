@@ -10,7 +10,7 @@ interface NotesBarProps {
   sectionOrder?: SectionOrder;
   /** Says what key the chart is in when that is not simply the team's. */
   keyMessage?: string;
-  /** The one-tap way back from what the key message says. */
+  /** The one thing to do about what the key message says. */
   keyAction?: { label: string; onSelect: () => void };
 }
 
@@ -34,11 +34,11 @@ export function NotesBar({
           {keyMessage ? (
             <div
               className={cn(
-                "flex items-center justify-between gap-3",
+                "flex flex-wrap items-center justify-between gap-x-3 gap-y-3",
                 (hasOrder || hasNotes) && "mb-1.5",
               )}
             >
-              <p role="status" className="text-sm text-honey">
+              <p role="status" className="min-w-40 flex-1 text-sm text-honey">
                 {keyMessage}
               </p>
               {keyAction ? (

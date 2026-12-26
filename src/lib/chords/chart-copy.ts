@@ -48,9 +48,20 @@ function describeWrongKey(key: string, writtenKey: string | undefined): string {
     : `This chart may not be in ${key}.`;
 }
 
+/** Says that a chart is about to change to the key that was asked for. */
+function describeReadingForKey(key: string): string {
+  return `Changing to ${key}. This takes about 15 seconds.`;
+}
+
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */
 function describeKeyChange(oldKey: string, newKey: string): string | undefined {
   return isSameKey(oldKey, newKey) ? undefined : `Key changed, ${oldKey} to ${newKey}`;
 }
 
-export { describeFixedKey, describeKeyChange, describeOwnKey, describeWrongKey };
+export {
+  describeFixedKey,
+  describeKeyChange,
+  describeOwnKey,
+  describeReadingForKey,
+  describeWrongKey,
+};

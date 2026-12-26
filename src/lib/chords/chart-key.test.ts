@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { KeyedSongFiles, SongFile } from "@/types";
 import type { ChartReadingStatus } from "@/types/chart-reading";
-import { listCharts, pickCharts, toChartLabel } from "./chart-key";
+import { canChangeKey, isMisfiled, listCharts, pickCharts, toChartLabel } from "./chart-key";
 
 let fileCount = 0;
 
@@ -81,6 +81,66 @@ describe("pickCharts", () => {
       files: [],
       isWrongKey: false,
     });
+  });
+});
+
+describe("pickCharts for charts nobody has read", () => {
+  it("should name the pages to read, leaving out the ones already read", () => {
+    const pages = [makeFile("1.jpg", "ready"), makeFile("2.jpg"), makeFile("3.pdf", "failed")];
+    const pick = pickCharts({ keyedFiles: { G: pages } }, "E");
+
+    expect(pick.isWrongKey).toBe(true);
+    expect(namesOf(pick.unread ?? [])).toEqual(["2.jpg", "3.pdf"]);
+  });
+
+  it("should prefer a chart that can be read over sheet music that was added first", () => {
+    const keyedFiles = { G: [makeFile("staff.jpg", "sheet_music")], D: [makeFile("d.jpg")] };
+
+    expect(namesOf(pickCharts({ keyedFiles }, "E").files)).toEqual(["d.jpg"]);
+  });
+
+  it("should read a chart nobody named a key for", () => {
+    const pick = pickCharts({ files: [makeFile("loose.jpg")], keyedFiles: {} }, "E");
+
+    expect(namesOf(pick.unread ?? [])).toEqual(["loose.jpg"]);
+  });
+
+  it("should not read anything for a key a chart was uploaded in", () => {
+    expect(pickCharts({ keyedFiles: { E: [makeFile("e.jpg")] } }, "E").unread).toBeUndefined();
+  });
+
+  it("should not start again on a chart that is being read", () => {
+    const pick = pickCharts({ keyedFiles: { G: [makeFile("g.jpg", "reading")] } }, "E");
+
+    expect(pick.unread).toEqual([]);
+  });
+});
+
+describe("canChangeKey", () => {
+  it("should be true for one unread chart, and false for sheet music", () => {
+    expect(canChangeKey({ keyedFiles: { G: [makeFile("g.jpg")] } })).toBe(true);
+    expect(canChangeKey({ keyedFiles: { G: [makeFile("g.jpg", "sheet_music")] } })).toBe(false);
+  });
+});
+
+describe("isMisfiled", () => {
+  const makeRead = (musicalKey: string, key: string): SongFile => ({
+    ...makeFile("chart.jpg"),
+    musicalKey,
+    reading: { status: "ready", key, unsureCount: 0, needsKeyCheck: false },
+  });
+
+  it("should flag chords in C on a chart filed under B", () => {
+    expect(isMisfiled(makeRead("B", "C"))).toBe(true);
+  });
+
+  it.each([
+    ["C", "C"],
+    ["E", "Em"],
+    ["C", "Am"],
+    ["A", "G"],
+  ])("should accept a chart filed under %s with chords in %s", (musicalKey, key) => {
+    expect(isMisfiled(makeRead(musicalKey, key))).toBe(false);
   });
 });
 
