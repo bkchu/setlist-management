@@ -2,6 +2,7 @@ import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
+import { transposeChord } from "@/lib/chords/chord";
 import type { SongFile } from "@/types";
 import type { ChartChord, ChartReading } from "@/types/chart-reading";
 
@@ -261,6 +262,25 @@ describe("ChartChordEditor", () => {
         },
       }),
     );
+  });
+
+  it("should list each change once, with how many chords it covers, and fix all of those together", async () => {
+    const [page] = reading.pages;
+    const names = ["E", "E", "B", "A", "F#m", "C#m", "G#m", "B/D#"];
+    const chords = names.map((name, index) => ({
+      ...buildChord(`left-${index}`, name, 100 * index, false),
+      printed: transposeChord(name, { from: "E", to: "D" }),
+    }));
+
+    await openEditor({ ...reading, pages: [{ ...page, chords }] });
+
+    expect(await screen.findByRole("button", { name: "Fix D to E, 2 chords" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fix A/C# to B/D#, 1 chord" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "2 more" }));
+    expect(screen.getByRole("button", { name: "Fix A/C# to B/D#, 1 chord" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Fix D to E, 2 chords" }));
+    expect(screen.getByText("What should these 2 be?")).toBeInTheDocument();
   });
 
   it("should keep a name that is being typed when another chord is tapped", async () => {

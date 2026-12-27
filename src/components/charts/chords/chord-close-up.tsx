@@ -5,14 +5,11 @@ interface ChordCloseUpProps {
   chord: ChartChord;
   /** A picture of the page the chord is on. */
   pageUrl: string;
-  /** Leaves room for the chord's name next to it. */
-  isBesideName?: boolean;
 }
 
 const HEIGHT = 56;
 // Two of them fit beside each other on a phone.
 const WIDEST = 156;
-const WIDEST_BESIDE_NAME = 100;
 
 /** Finds the part of the page that shows a chord with everything read as part of it, such as handwriting beside the print, and some of what is around it. */
 function findView({ box, erase }: ChartChord): ChartBox {
@@ -30,10 +27,9 @@ function findView({ box, erase }: ChartChord): ChartBox {
 }
 
 /** Shows one chord as it stands on the page, large enough to tell what it says. */
-function ChordCloseUp({ chord, pageUrl, isBesideName }: ChordCloseUpProps) {
+function ChordCloseUp({ chord, pageUrl }: ChordCloseUpProps) {
   const [left, top, right, bottom] = findView(chord);
-  const widest = isBesideName ? WIDEST_BESIDE_NAME : WIDEST;
-  const scale = Math.min(HEIGHT / (bottom - top), widest / (right - left));
+  const scale = Math.min(HEIGHT / (bottom - top), WIDEST / (right - left));
 
   return (
     <span

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isChord, transposeChord } from "@/lib/chords/chord";
 import type { KeyShift } from "@/lib/chords/chord";
+import { pluralize } from "@/lib/pluralize";
 import type { ChartChord } from "@/types/chart-reading";
 import { ChordCloseUp } from "./chord-close-up";
 
@@ -31,6 +32,10 @@ interface ChordQuestionProps {
   onBack?: () => void;
 }
 
+// About two lines on a phone, which leaves most of the screen to the chart.
+const SHOWN_CHANGES = 5;
+// A longer list of names is not something anyone reads.
+const MOST_SHOWN_NAMES = 4;
 const listNames = new Intl.ListFormat("en", { type: "conjunction" });
 
 /** Says what chords turn into in the key the chart is shown in, which is the one the person came from. */
@@ -41,7 +46,24 @@ function describeShown(names: string[], shift: KeyShift | undefined): string {
 
   const shown = [...new Set(names.map((name) => transposeChord(name, shift)))];
 
+  if (shown.length > MOST_SHOWN_NAMES) {
+    return "";
+  }
+
   return `In ${shift.to} ${names.length === 1 ? "it shows" : "they show"} as ${listNames.format(shown)}.`;
+}
+
+/** Groups chords by what they say now and what they would become, the most common change first. */
+function groupChanges(chords: ChartChord[]): ChartChord[][] {
+  const groups = new Map<string, ChartChord[]>();
+
+  chords.forEach((chord) => {
+    const change = `${chord.printed} ${chord.chord}`;
+
+    groups.set(change, [...(groups.get(change) ?? []), chord]);
+  });
+
+  return [...groups.values()].sort((first, second) => second.length - first.length);
 }
 
 /** Tells whether every chord in a list has the same name. */
@@ -82,6 +104,7 @@ function describeDoubt(
         chords.map(({ chord }) => chord),
         shift,
       ),
+      isOneName(chords.map(({ chord }) => chord)) ? "" : "If one is different, tap it.",
     ]
       .filter(Boolean)
       .join(" ");
@@ -113,9 +136,13 @@ function ChordQuestion({
   onSkip,
   onBack,
 }: ChordQuestionProps) {
+  const [isShowingAll, setIsShowingAll] = useState(false);
   const [{ chord: name, printed }] = chords;
   const isOne = chords.length === 1;
   const isMixed = chords.some(({ chord }) => chord !== name);
+  const changes = isMixed ? groupChanges(chords) : [];
+  // One button that hides a single change takes as much room as the change.
+  const isShortened = !isShowingAll && changes.length > SHOWN_CHANGES + 1;
   const canKeep = chords.every((chord) => chord.printed && isChord(chord.printed));
 
   return (
@@ -125,31 +152,64 @@ function ChordQuestion({
         {progress ? <p className="shrink-0 text-label text-fg-muted">{progress}</p> : null}
       </div>
       <p className="text-body text-fg-muted">{describeDoubt(chords, pageKey, shift)}</p>
-      <div className="grid max-h-[30dvh] grid-cols-2 gap-2 overflow-y-auto sm:flex sm:flex-wrap">
-        {chords.map((chord, index) => {
-          const pageUrl = getPageUrl(chord);
+      {isMixed ? (
+        <div className="flex max-h-[30dvh] flex-wrap gap-1.5 overflow-y-auto">
+          {(isShortened ? changes.slice(0, SHOWN_CHANGES) : changes).map((group) => {
+            const [{ id, chord: newName, printed: oldName }] = group;
 
-          return (
-            <button
-              key={chord.id}
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label={`Fix ${oldName} to ${newName}, ${pluralize(group.length, "chord")}`}
+                onClick={() => onFix(group)}
+                className="flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-hairline-strong px-3 font-mono text-body text-fg transition-colors duration-fast ease-out-quart hover:border-honey focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
+              >
+                <span className="text-fg-muted">{oldName} →</span>
+                {newName}
+                {group.length > 1 ? (
+                  <span className="text-label text-fg-muted">×{group.length}</span>
+                ) : null}
+              </button>
+            );
+          })}
+          {isShortened ? (
+            <Button
               type="button"
-              aria-label={`Fix ${chord.chord}, ${index + 1} of ${chords.length}`}
-              onClick={() => onFix([chord])}
-              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-hairline-strong p-1 transition-colors duration-fast ease-out-quart hover:border-honey focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
+              variant="ghost"
+              className="h-11 px-3"
+              onClick={() => setIsShowingAll(true)}
             >
-              {pageUrl ? (
-                <ChordCloseUp chord={chord} pageUrl={pageUrl} isBesideName={isMixed} />
-              ) : null}
-              {isMixed || !pageUrl ? (
-                <span className="pr-2 font-mono text-title text-fg">
-                  {pageUrl ? "→ " : ""}
-                  {chord.chord}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
+              {changes.length - SHOWN_CHANGES} more
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        // Rows that only fit their smallest height would let the pictures run over each other.
+        <div className="grid max-h-[30dvh] auto-rows-max grid-cols-2 gap-2 overflow-y-auto sm:flex sm:flex-wrap">
+          {chords.map((chord, index) => {
+            const pageUrl = getPageUrl(chord);
+
+            return (
+              <button
+                key={chord.id}
+                type="button"
+                aria-label={`Fix ${chord.chord}, ${index + 1} of ${chords.length}`}
+                onClick={() => onFix([chord])}
+                // The picture's own paper fills the tile, so pictures of different sizes still line up.
+                style={pageUrl ? { backgroundColor: chord.patch?.page ?? chord.paper } : undefined}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-hairline-strong transition-colors duration-fast ease-out-quart hover:border-honey focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
+              >
+                {pageUrl ? (
+                  <ChordCloseUp chord={chord} pageUrl={pageUrl} />
+                ) : (
+                  <span className="px-2 font-mono text-title text-fg">{chord.chord}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button
           type="button"
