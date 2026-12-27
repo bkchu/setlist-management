@@ -168,7 +168,7 @@ export function OneTouchSongs({
       <Command>
         <CommandList>
           <CommandEmpty>No favorites yet.</CommandEmpty>
-          <CommandGroup heading="Quick Access Songs">
+          <CommandGroup heading="Quick access">
             {quickAccessSongs.map((song) => {
               return (
                 <CommandItem
@@ -250,7 +250,7 @@ export function OneTouchSongs({
         <div className="flex items-center justify-between p-2 bg-muted/50 cursor-pointer">
           <div className="flex items-center gap-2">
             <StarIcon className="h-4 w-4 text-yellow-500" />
-            <span className="text-sm font-medium">Quick Access Songs</span>
+            <span className="text-sm font-medium">Quick access</span>
           </div>
         </div>
 

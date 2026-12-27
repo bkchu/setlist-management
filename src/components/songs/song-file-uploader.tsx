@@ -24,22 +24,15 @@ export function SongFileUploader({
 
   const onDrop = async (acceptedFiles: File[]) => {
     if (!song) {
-      toast.error("Error", {
-        description: "Song not found for upload.",
-      });
+      toast.error("This song is no longer in your library.");
       return;
     }
     if (!user) {
-      toast.error("Error", {
-        description: "You must be logged in to upload files.",
-      });
+      toast.error("Sign in first, then upload the chart.");
       return;
     }
     if (!user.organizationId) {
-      toast.error("Error", {
-        description:
-          "You must select or belong to an organization to upload files.",
-      });
+      toast.error("Join or create a team first, then upload the chart.");
       return;
     }
 
@@ -71,17 +64,12 @@ export function SongFileUploader({
         addFiles: [{ file: uploadedFile }],
       });
 
-      toast.success("Upload successful", {
-        description: `${file.name} has been uploaded.`,
-      });
+      toast.success("Chart uploaded");
 
       onUploadComplete(uploadedFile);
     } catch (error) {
       console.error("Upload error:", error);
-      toast.error("Upload failed", {
-        description:
-          error instanceof Error ? error.message : "An unknown error occurred.",
-      });
+      toast.error("Couldn't upload the chart. Try again.");
     } finally {
       setIsUploading(false);
     }
@@ -119,11 +107,11 @@ export function SongFileUploader({
           />
           <p className="text-body text-fg-muted">
             {isDragActive
-              ? "Drop the file here."
-              : "Drag and drop a file, or click to select."}
+              ? "Drop the chart here."
+              : "Drop a PDF or photo here, or choose one."}
           </p>
           <Button type="button" size="sm" variant="outline" className="mt-2">
-            Select file
+            Choose file
           </Button>
         </div>
       )}

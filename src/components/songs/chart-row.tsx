@@ -106,7 +106,7 @@ function ChartRow({
           size="icon"
           className={cn("h-11 w-11 shrink-0", hasMarkings && "text-honey")}
           onClick={onMarkUp}
-          aria-label={hasMarkings ? "View markings" : "Mark up file"}
+          aria-label={hasMarkings ? "View markings" : "Mark up chart"}
         >
           <PenLineIcon className="h-4 w-4" strokeWidth={1.75} />
         </Button>
@@ -133,7 +133,7 @@ function ChartRow({
           {hasPages ? (
             <DropdownMenuItem onSelect={afterMenu(onSetKey)}>
               <KeyRoundIcon className="h-4 w-4" strokeWidth={1.75} />
-              {file.musicalKey ? "Change page key" : "Set page key"}
+              {file.musicalKey ? "Fix key" : "Set key"}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem onSelect={onOpenInTab}>
@@ -146,7 +146,7 @@ function ChartRow({
             onSelect={afterMenu(onDelete)}
           >
             <Trash2Icon className="h-4 w-4" strokeWidth={1.75} />
-            Delete
+            Remove chart
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

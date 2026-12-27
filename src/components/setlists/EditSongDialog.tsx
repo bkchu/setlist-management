@@ -225,21 +225,21 @@ export function EditSongDialog({
               />
             </div>
 
-            {/* Performance notes */}
+            {/* Notes */}
             <div className="flex flex-col gap-2">
               <Label className="inline-flex items-center gap-2">
                 <StickyNoteIcon className="h-3 w-3" strokeWidth={1.75} />
-                Performance notes
+                Notes
               </Label>
               <Textarea
                 maxLength={MAX_NOTES_LENGTH}
                 value={editableSong.notes || ""}
                 onChange={(eventArgs) => handleNotesChange(eventArgs.target.value)}
-                placeholder="e.g., Skip verse 2, watch for tempo change"
+                placeholder="Skip verse 2, watch the tempo change"
                 className="min-h-[80px] resize-none"
               />
               <p className="text-label text-fg-muted">
-                Notes for this setlist only. Visible during live viewing.
+                Only for this setlist. They show with the chart.
               </p>
             </div>
 

@@ -292,7 +292,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     }
 
     if (!user.organizationId) {
-      toast.error("Missing organization");
+      toast.error("Join or create a team first, then upload the chart.");
       return;
     }
 
@@ -326,7 +326,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       toast.success(newFiles.length === 1 ? "Chart uploaded" : "Charts uploaded");
     } catch (error) {
       console.error(error);
-      toast.error("Upload failed");
+      toast.error("Couldn't upload the chart. Try again.");
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
@@ -345,10 +345,10 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     try {
       await onFilesChange({ removeFilePaths: [fileToDelete.path] });
       setOpenIntent(undefined);
-      toast.success("File removed");
+      toast.success("Chart removed");
     } catch (error) {
       console.error(error);
-      toast.error("Couldn't remove file");
+      toast.error("Couldn't remove the chart. Try again.");
     } finally {
       setIsDeleting(false);
       setFileToDelete(null);
@@ -449,25 +449,25 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     }
 
     if (openedFile && needsKeyAnswer(openedFile)) {
-      return "Set the page key first.";
+      return "First, set the key this chart is written in.";
     }
 
     if (!shownKey) {
       if (openedFile && isBeingRead(openedFile)) {
-        return "Finding the page key, about 12 seconds.";
+        return "Finding its key, about 12 seconds.";
       }
 
       return openedFile?.reading?.status === "failed"
         ? "Tap a key to try again."
-        : "Tap a key to preview the chart in it.";
+        : "Tap a key to see the chart in it.";
     }
 
     if (isStuck) {
-      return "Still in the original key.";
+      return `The chart is still in ${shownKey}.`;
     }
 
     return isAtOriginal
-      ? "The original key. Tap another to preview the chart in it."
+      ? `Written in ${shownKey}. Tap another key to see the chart in it.`
       : [describePreview(openedFile?.musicalKey, shownKey), "Only a preview."]
           .filter(Boolean)
           .join(" ");
@@ -582,7 +582,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                     className="h-11"
                     onClick={() => setPathToSetKey(openedFile.path)}
                   >
-                    Set page key
+                    Set key
                   </Button>
                 ) : null}
               </div>
@@ -685,9 +685,9 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
               disabled={isUploading}
               className="text-honey hover:underline"
             >
-              Upload one
-            </button>
-            .
+              Upload a PDF or photo
+            </button>{" "}
+            to see this song in any key.
           </p>
         )}
       </div>
@@ -727,11 +727,10 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove file?</AlertDialogTitle>
+            <AlertDialogTitle>Remove this chart?</AlertDialogTitle>
             <AlertDialogDescription>
-              Permanently delete{" "}
-              <span className="text-fg">{fileToDelete?.name}</span> from this
-              song. This cannot be undone.{inkLoss ? ` ${inkLoss}` : null}
+              <span className="text-fg">{fileToDelete?.name}</span> will be gone
+              for the whole team. This can't be undone.{inkLoss ? ` ${inkLoss}` : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -751,7 +750,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
               ) : (
                 <>
                   <Trash2Icon className="h-3 w-3" strokeWidth={1.75} />
-                  Remove
+                  Remove chart
                 </>
               )}
             </AlertDialogAction>

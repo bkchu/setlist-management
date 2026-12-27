@@ -73,7 +73,7 @@ async function openEditor(shown: ChartReading = reading) {
     </QueryClientProvider>,
   );
 
-  const page = await screen.findByRole("group", { name: "Chords on this page" });
+  const page = await screen.findByRole("group", { name: "Chords on this chart" });
 
   // The page is drawn 500 pixels wide, so a page unit is half a pixel.
   page.getBoundingClientRect = () => new DOMRect(0, 0, 500, 700);
@@ -193,11 +193,11 @@ describe("ChartChordEditor", () => {
     );
 
     await openEditor({ ...reading, pages: [{ ...page, chords: leftOver }] });
-    expect(await screen.findByRole("button", { name: "Yes, all 2" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Yes, change all 2" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "One by one" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check one by one" }));
     expect(screen.getByText("Change C to D/F#?")).toBeInTheDocument();
-    expect(screen.getByText(/the rest of the page is in D, but this one was left/i)).toBeInTheDocument();
+    expect(screen.getByText(/the rest of the chart is in D\. This one looks left over/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Yes, D/F#" }));
 
     await waitFor(() =>
@@ -224,7 +224,7 @@ describe("ChartChordEditor", () => {
     listReadings.mockResolvedValue([
       { ...reading, pages: [{ ...page, chords: leftOver.map((chord) => ({ ...chord, isSure: true })) }] },
     ]);
-    fireEvent.click(await screen.findByRole("button", { name: "Yes, all 2" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, change all 2" }));
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
 
     await waitFor(() =>
@@ -249,7 +249,7 @@ describe("ChartChordEditor", () => {
     );
 
     await openEditor({ ...reading, pages: [{ ...page, chords: leftOver }] });
-    fireEvent.click(await screen.findByRole("button", { name: "No, keep as printed" }));
+    fireEvent.click(await screen.findByRole("button", { name: "No, keep them all" }));
 
     await waitFor(() =>
       expect(editChords).toHaveBeenCalledWith({
@@ -280,7 +280,7 @@ describe("ChartChordEditor", () => {
     expect(screen.getByRole("button", { name: "Fix A/C# to B/D#, 1 chord" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Fix D to E, 2 chords" }));
-    expect(screen.getByText("What should these 2 be?")).toBeInTheDocument();
+    expect(screen.getByText("What should these 2 chords be?")).toBeInTheDocument();
   });
 
   it("should keep a name that is being typed when another chord is tapped", async () => {
@@ -343,7 +343,7 @@ describe("ChartChordEditor", () => {
     fireEvent.change(screen.getByLabelText("Chord"), { target: { value: "Hello" } });
 
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(screen.getByText(/write a chord such as/i)).toBeInTheDocument();
+    expect(screen.getByText(/type a chord such as/i)).toBeInTheDocument();
   });
 
   it("should place a missed chord where the chart is tapped", async () => {

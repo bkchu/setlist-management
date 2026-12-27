@@ -61,7 +61,7 @@ function ChordLayer({ chords, shift }: ChordLayerProps) {
       ref={svgRef}
       role="img"
       aria-label={[
-        to ? `Chords in ${to}` : "Corrected chords",
+        to ? `Chords in ${to}` : "Fixed chords",
         unsureCount > 0 ? `${unsureCount} may be wrong` : "",
       ]
         .filter(Boolean)

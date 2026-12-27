@@ -68,9 +68,24 @@ function describeKeyDoubt(
   const hasCapo = getCapoFret(musicalKey, readKey) !== undefined;
 
   return {
-    text: `The chords look like ${readKey}${hasCapo ? ", even if you play them with a capo" : ""}. Keep ${musicalKey} anyway?`,
+    text: `${hasCapo ? `A capo may make it sound in ${musicalKey}, but the` : "The"} chords look written in ${readKey}. Keep ${musicalKey} anyway?`,
     confirmLabel: `Keep ${musicalKey}`,
   };
+}
+
+/** Says what about a chart keeps it in the key it is written in. */
+function describeFixedChart(status: NonNullable<NoticeChart["reading"]>["status"] | undefined): string {
+  switch (status) {
+    case "sheet_music": {
+      return "Sheet music can't change key";
+    }
+    case "no_chords": {
+      return "No chords were found";
+    }
+    default: {
+      return "Only a PDF or a photo can change key";
+    }
+  }
 }
 
 /** Words the one thing that keeps a chart from being in the asked key, or that is left to check about it, with what to do next. */
@@ -87,12 +102,12 @@ function getChartNotice({
 
   if (needsKeyAnswer(chart) && musicalKey && pageKey) {
     return {
-      text: `Saved as ${musicalKey}, but its chords look like ${reading?.key}. Your answer is for the whole team.`,
+      text: `Is this chart written in ${pageKey} or ${musicalKey}? The chords look like ${reading?.key}. Your answer is for the whole team.`,
       actions: [
-        { type: "set-key", label: `Page is in ${pageKey}`, key: pageKey, isLikely: true },
+        { type: "set-key", label: `Written in ${pageKey}`, key: pageKey, isLikely: true },
         {
           type: "set-key",
-          label: `Page is in ${musicalKey}`,
+          label: `Written in ${musicalKey}`,
           key: musicalKey,
           doubt: describeKeyDoubt(reading?.key, musicalKey),
         },
@@ -105,8 +120,8 @@ function getChartNotice({
 
     return misprintCount > 0
       ? {
-          text: `${pluralize(misprintCount, "chord")} ${misprintCount === 1 ? "looks" : "look"} left over from another key, marked "?".`,
-          actions: [{ type: "check", label: "Check" }],
+          text: `${pluralize(misprintCount, "chord")} may be wrong, marked "?".`,
+          actions: [{ type: "check", label: "Check chords" }],
         }
       : undefined;
   }
@@ -127,7 +142,7 @@ function getChartNotice({
   if (isMovable(chart)) {
     if (hasLoadFailed) {
       return {
-        text: `The chords didn't load, so this is still in ${musicalKey}.`,
+        text: `Couldn't load the chords, so this chart is still in ${musicalKey}.`,
         actions: [{ type: "load", label: "Try again" }],
       };
     }
@@ -137,35 +152,35 @@ function getChartNotice({
     return unsureCount > 0 && !isWrongKey
       ? {
           text: `${pluralize(unsureCount, "chord")} may be wrong, marked "?".`,
-          actions: [{ type: "check", label: "Check" }],
+          actions: [{ type: "check", label: "Check chords" }],
         }
       : undefined;
   }
 
   if (isUnread(chart)) {
     if (isReadingPointless) {
-      return musicalKey ? { text: `This chart is in ${musicalKey}.`, actions: [] } : undefined;
+      return musicalKey ? { text: `This chart is written in ${musicalKey}.`, actions: [] } : undefined;
     }
 
     return reading
       ? {
-          text: `This chart couldn't be read${musicalKey ? `, so it's still in ${musicalKey}` : ""}. A sharper photo or a PDF may work.`,
+          text: `Couldn't read this chart${musicalKey ? `, so it's still in ${musicalKey}` : ""}. A sharper photo or a PDF may work.`,
           actions: [{ type: "read", label: "Try again" }],
         }
       : {
-          text: musicalKey ? `This chart is in ${musicalKey}.` : "Nobody has said which key this is in.",
+          text: musicalKey ? `This chart is written in ${musicalKey}.` : "This chart has no key yet.",
           actions: [{ type: "read", label: `Show in ${askedKey}` }],
         };
   }
 
-  const reason = reading?.status === "sheet_music" ? "This is sheet music" : "No chords were found";
+  const reason = describeFixedChart(reading?.status);
 
   return musicalKey
-    ? { text: `${reason}, so it stays in ${musicalKey}.`, actions: [] }
+    ? { text: `${reason}, so this stays in ${musicalKey}.`, actions: [] }
     : {
         // Offering the team's key would settle it with one careless tap; nothing on the page says it is that one.
-        text: `${reason}, so its key stays. Which key is it?`,
-        actions: [{ type: "pick-page-key", label: "Set page key" }],
+        text: `${reason}. Which key is this chart written in?`,
+        actions: [{ type: "pick-page-key", label: "Set key" }],
       };
 }
 
@@ -181,21 +196,15 @@ function getFixedReason(charts: NoticeChart[], uploadedKeys: string[]): string |
     return undefined;
   }
 
-  const outcome = first.musicalKey
-    ? `so it stays in ${first.musicalKey}`
-    : "so its key can't change";
+  const reason = describeFixedChart(first.reading?.status);
 
-  switch (first.reading?.status) {
-    case "sheet_music": {
-      return `This is sheet music, ${outcome}.`;
-    }
-    case "no_chords": {
-      return `No chords were found on this chart, ${outcome}.`;
-    }
-    default: {
-      return `This file has no page to show, ${outcome}.`;
-    }
+  if (first.musicalKey) {
+    return `${reason}, so this stays in ${first.musicalKey}.`;
   }
+
+  return first.reading?.status === "no_chords"
+    ? `${reason}, so its key can't change.`
+    : `${reason}.`;
 }
 
 /**
@@ -222,7 +231,7 @@ function describeSongKey(song: ChartSource, key: string): string {
   const { files } = pickCharts(song, key);
 
   return files.some(needsKeyAnswer)
-    ? "Set the page key first."
+    ? "First, set the key this chart is written in."
     : describeDistance(files[0]?.musicalKey, key);
 }
 
@@ -231,13 +240,13 @@ function describeTeamChange(oldKey: string, newKey: string): string {
   const halfSteps = countHalfSteps(oldKey, newKey);
 
   return halfSteps === 0
-    ? `Written as ${newKey} for everyone.`
-    : `${oldKey} to ${newKey} for everyone, ${pluralize(Math.abs(halfSteps), "half step")} ${halfSteps > 0 ? "up" : "down"}.`;
+    ? `Same key, called ${newKey} for the whole team.`
+    : `${oldKey} to ${newKey} for the whole team, ${pluralize(Math.abs(halfSteps), "half step")} ${halfSteps > 0 ? "up" : "down"}.`;
 }
 
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */
 function describeKeyChange(oldKey: string, newKey: string): string | undefined {
-  return isSameKey(oldKey, newKey) ? undefined : `Key changed, ${oldKey} to ${newKey}`;
+  return isSameKey(oldKey, newKey) ? undefined : `Key changed from ${oldKey} to ${newKey}`;
 }
 
 /** Names a key with the capo that makes it sound like the team's. */

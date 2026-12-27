@@ -271,7 +271,7 @@ describe('SetlistPage Phase A', () => {
   it('renders blocker chips with their action verbs', async () => {
     await renderWithProviders();
     // song-holy has no key → "+ key" chip
-    expect(await screen.findByRole('button', { name: /add a key/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /set a key/i })).toBeInTheDocument();
     // song-with has key E but only a G chart nobody read → "not in E" chip
     expect(screen.getByRole('button', { name: /chart can't be shown in e/i })).toBeInTheDocument();
   });

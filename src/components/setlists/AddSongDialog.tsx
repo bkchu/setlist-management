@@ -62,7 +62,7 @@ function describeNextStep(added: SetlistSong): string {
   const readiness = computeRowReadiness(added);
 
   if (readiness.kind === "which-key") {
-    return " Next, set the page key of its chart.";
+    return " Next, set the key its chart is written in.";
   }
 
   if (readiness.kind === "ready") {
@@ -145,24 +145,18 @@ export function AddSongDialog({
     if (isAddingSong) return;
 
     if (!setlist) {
-      toast.error("No setlist selected", {
-        description: "Unable to determine which setlist to add the song to",
-      });
+      toast.error("Open a setlist first, then add the song.");
       return;
     }
 
     if (!addSongForm.songId) {
-      toast.error("No song selected", {
-        description: "Please select a song to add",
-      });
+      toast.error("Pick a song first.");
       return;
     }
 
     const song = songs.find((s) => s.id === addSongForm.songId);
     if (!song) {
-      toast.error("Song not found", {
-        description: "The selected song could not be found",
-      });
+      toast.error("This song is no longer in your library.");
       return;
     }
 
@@ -172,9 +166,7 @@ export function AddSongDialog({
       (s) => s.songId === addSongForm.songId
     );
     if (songAlreadyInSetlist) {
-      toast.error("Song already in setlist", {
-        description: "This song is already in the setlist",
-      });
+      toast.error(`${song.title} is already in this setlist.`);
       return;
     }
 
@@ -214,10 +206,10 @@ export function AddSongDialog({
       toast.success("Song added", {
         description: hasChart
           ? `${song.title} is in ${addSongForm.key}.${describeNextStep(newSong)}`
-          : `${song.title} is in ${addSongForm.key}. It has no chart yet. Upload one now or later from the song page.`,
+          : `${song.title} is in ${addSongForm.key}. It has no chart yet.`,
         action: hasChart
           ? hasChordsToCheck
-            ? { label: "Check", onClick: () => onCheckChords(song.id) }
+            ? { label: "Check chords", onClick: () => onCheckChords(song.id) }
             : undefined
           : {
               label: "Upload chart",
@@ -225,13 +217,8 @@ export function AddSongDialog({
             },
       });
     } catch (error) {
+      // The page has said why.
       console.error("Error adding song to setlist:", error);
-      toast.error("Error adding song", {
-        description:
-          error instanceof Error
-            ? error.message
-            : "An unexpected error occurred",
-      });
     } finally {
       setIsAddingSong(false);
     }
@@ -270,7 +257,7 @@ export function AddSongDialog({
           <TabsContent value="create">
             {!user?.organizationId ? (
               <div className="text-sm text-muted-foreground">
-                You need to select or belong to an organization to create songs.
+                Join or create a team first, then add songs.
               </div>
             ) : (
               <SongForm
@@ -320,16 +307,12 @@ export function AddSongDialog({
                     }
 
                     onOpenChange(false);
-                    toast.success("Song created and added", {
-                      description: `${created.title} in key ${key}`,
+                    toast.success("Song added", {
+                      description: `${created.title} is in ${key}.`,
                     });
                   } catch (error) {
-                    toast.error("Error", {
-                      description:
-                        error instanceof Error
-                          ? error.message
-                          : "Failed to create song",
-                    });
+                    console.error(error);
+                    toast.error("Couldn't add the song. Try again.");
                   }
                 }}
               />
@@ -444,12 +427,11 @@ export function AddSongDialog({
                           notes: e.target.value,
                         }))
                       }
-                      placeholder="Add performance notes, cues, or other details"
+                      placeholder="Skip verse 2, watch the tempo change"
                       className="min-h-[120px] text-sm"
                     />
                     <p className="text-xs text-muted-foreground">
-                      These notes stay with this setlist song and show in
-                      fullscreen viewing.
+                      Only for this setlist. They show with the chart.
                     </p>
                   </div>
                 )}

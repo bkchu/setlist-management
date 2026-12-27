@@ -62,7 +62,7 @@ function KeyPicker({
   /** Names what is special about a key, in the few letters that fit under it. */
   const getNote = (key: string): string | undefined => {
     if (isDoubtful(key)) {
-      return "Page?";
+      return "Chart?";
     }
 
     if (teamKey && isSameKey(key, teamKey)) {
@@ -133,7 +133,7 @@ function KeyPicker({
               disabled={disabled}
               onClick={() => onSelect(otherSpelling)}
             >
-              Write as {otherSpelling}
+              Call it {otherSpelling}
             </Button>
           ) : null}
         </div>

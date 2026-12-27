@@ -37,7 +37,7 @@ describe("describeDistance", () => {
   it.each([
     ["D", "E", "2 half steps up from D."],
     ["D", "Db", "1 half step down from D."],
-    ["F#", "Gb", "The original key."],
+    ["F#", "Gb", "The key the chart is written in."],
     [undefined, "D", ""],
   ])("should describe %s to %s as %s", (original, key, text) => {
     expect(describeDistance(original, key)).toBe(text);
@@ -51,7 +51,7 @@ describe("describePreview", () => {
 
   it("should leave the capo out when the key is below the original or the same", () => {
     expect(describePreview("G", "E")).toBe("3 half steps down from G.");
-    expect(describePreview("G", "G")).toBe("The original key.");
+    expect(describePreview("G", "G")).toBe("The key the chart is written in.");
   });
 });
 

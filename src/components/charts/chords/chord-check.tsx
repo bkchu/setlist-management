@@ -93,30 +93,28 @@ function describeDoubt(
   shift: KeyShift | undefined,
 ): string {
   const [{ chord: name, printed }] = chords;
-  const keyName = pageKey ? `in ${pageKey}` : "in another key";
 
   if (printed) {
     return [
-      `The rest of the page is ${keyName}, but ${
-        chords.length === 1 ? "this one was" : "these were"
-      } left as printed.`,
+      pageKey ? `The rest of the chart is in ${pageKey}.` : "",
+      `${chords.length === 1 ? "This one looks" : "These look"} left over from another key.`,
       describeShown(
         chords.map(({ chord }) => chord),
         shift,
       ),
-      isOneName(chords.map(({ chord }) => chord)) ? "" : "If one is different, tap it.",
+      isOneName(chords.map(({ chord }) => chord)) ? "" : "If a change is wrong, tap it.",
     ]
       .filter(Boolean)
       .join(" ");
   }
 
   return [
-    pageKey && `The page is in ${pageKey}.`,
+    pageKey && `The chart is in ${pageKey}.`,
     describeShown(
       chords.map(() => name),
       shift,
     ),
-    chords.length === 1 ? "" : "If one is different, tap it.",
+    chords.length === 1 ? "" : `Tap any that aren't ${name}.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -217,18 +215,18 @@ function ChordQuestion({
           disabled={!chords.every(({ chord }) => isChord(chord))}
           onClick={onConfirm}
         >
-          {isMixed ? `Yes, all ${chords.length}` : isOne ? `Yes, ${name}` : `Yes, all ${name}`}
+          {isMixed ? `Yes, change all ${chords.length}` : isOne ? `Yes, ${name}` : `Yes, all ${name}`}
         </Button>
         {canKeep ? (
           <Button type="button" variant="outline" className="h-11" onClick={onKeepPrinted}>
             {isOneName(chords.map((chord) => chord.printed))
               ? `No, keep ${printed}`
-              : "No, keep as printed"}
+              : "No, keep them all"}
           </Button>
         ) : null}
         {onSplit ? (
           <Button type="button" variant="ghost" className="h-11" onClick={onSplit}>
-            One by one
+            Check one by one
           </Button>
         ) : (
           <Button
@@ -237,7 +235,7 @@ function ChordQuestion({
             className="h-11"
             onClick={() => onFix(chords)}
           >
-            {canKeep ? "Another chord" : isOne ? "No" : "No, none of them"}
+            {canKeep ? "Pick another chord" : isOne ? "No" : "No, none of them"}
           </Button>
         )}
         <div className="ml-auto flex items-center gap-1.5">
@@ -306,17 +304,19 @@ function ChordFix({
         {first && pageUrl ? <ChordCloseUp chord={first} pageUrl={pageUrl} /> : null}
         <div className="min-w-0 flex-1">
           <h3 className="text-title text-fg">
-            {chords.length > 1 ? `What should these ${chords.length} be?` : "What should it be?"}
+            {chords.length > 1
+              ? `What should these ${chords.length} chords be?`
+              : "What should this chord be?"}
           </h3>
           {first ? (
             <p className="text-label text-fg-muted">
               {first.printed ? (
                 <>
-                  The page says <span className="font-mono">{first.printed}</span>. The app thinks
-                  it's{" "}
+                  The chart says <span className="font-mono">{first.printed}</span>, but it looks
+                  like it should be{" "}
                 </>
               ) : (
-                "The app reads "
+                "It looks like "
               )}
               <span className="font-mono">{first.chord}</span>.
             </p>
@@ -370,7 +370,7 @@ function ChordFix({
         <p className="text-label text-fg">
           {isValid
             ? describeShown([name.trim()], shift)
-            : "Write a chord such as G, F#m7 or D/F#."}
+            : "Type a chord such as G, F#m7 or D/F#."}
         </p>
       ) : null}
     </form>

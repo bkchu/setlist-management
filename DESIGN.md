@@ -361,3 +361,17 @@ An S drawn in parallel honey lines (`#E8AA4E`) on a superellipse tile. It replac
 - **Don't** introduce modals for creation. Use inline forms or right-edge drawers.
 - **Don't** decorate motion. No bouncing buttons, no elastic carousels, no orchestrated page-load sequences.
 - **Don't** use em dashes (`—`) in UI copy. Use commas, colons, or periods. (Yes, this DESIGN.md uses them; UI copy may not.)
+
+## Words
+
+One name for each thing, on every screen. Say what happened, then what to do next.
+
+- **Chart**: the uploaded PDF or photo. Not "file", "page" or "chord sheet".
+- **Written in D**: the key of the chords on the uploaded chart. Not "page key", and not "original key", which musicians take for the key of the recording.
+- **Original**: the chart as it was uploaded, with nothing drawn over it.
+- **The team's key**: the key everyone plays the song in. A key someone picks in the viewer is theirs alone, and the text says "Only you see this."
+- **For the whole team**: said wherever an answer or a change reaches other people. Not "for everyone".
+- **Check** chords the app is unsure of, marked "?". **Fix** a chord or a key that is wrong. **Set** a key that is missing.
+- **Remove** a chart. Not "delete".
+- Errors start with "Couldn't" and end with the next step: "Couldn't save the key. Try again."
+- Buttons name what happens: "Check chords", "Remove chart", "Written in E".

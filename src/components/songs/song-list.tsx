@@ -118,7 +118,7 @@ export function SongList({
     updateOneTouchSongs(newSongIds)
       .then(() => {
         toast(
-          isOneTouch ? "Removed from Quick Access" : "Added to Quick Access",
+          isOneTouch ? "Removed from quick access" : "Added to quick access",
           {
             description: isOneTouch
               ? `${song.title} removed`
@@ -127,7 +127,7 @@ export function SongList({
         );
       })
       .catch(() => {
-        toast.error("Couldn't update Quick Access");
+        toast.error("Couldn't update quick access. Try again.");
       });
   };
 

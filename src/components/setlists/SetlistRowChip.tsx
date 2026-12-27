@@ -73,7 +73,7 @@ function SetlistRowChip({
         type="button"
         className={BLOCKER_BASE}
         onClick={() => onResolveBlocker('pick-key')}
-        aria-label="Add a key for this song"
+        aria-label="Set a key for this song"
       >
         <span aria-hidden>+</span>
         <span>key</span>
@@ -96,10 +96,10 @@ function SetlistRowChip({
         type="button"
         className={BLOCKER_BASE}
         onClick={() => onResolveBlocker('add-chart')}
-        aria-label={`Key ${state.key}. Set the page key`}
+        aria-label={`Key ${state.key}. Check which key the chart is written in`}
       >
         <span className="text-fg">{state.key}</span>
-        page key?
+        check key
       </button>
     );
   }

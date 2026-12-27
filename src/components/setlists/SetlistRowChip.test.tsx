@@ -13,7 +13,7 @@ describe('SetlistRowChip', () => {
     const onResolve = vi.fn();
     render(<SetlistRowChip state={{ kind: 'no-key' }} onResolveBlocker={onResolve} />);
 
-    const chip = screen.getByRole('button', { name: /add a key/i });
+    const chip = screen.getByRole('button', { name: /set a key/i });
     expect(chip).toHaveTextContent('+');
     expect(chip).toHaveTextContent('key');
 

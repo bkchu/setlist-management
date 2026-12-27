@@ -36,7 +36,7 @@ export default function Songs() {
         organizationId: user.organizationId,
       });
       toast.success("Song created", {
-        description: "Add chord sheets and set up the default section order.",
+        description: "Add charts and set up the default section order.",
       });
       navigate({ to: "/song/$id", params: { id: created.id } });
     } catch (error) {

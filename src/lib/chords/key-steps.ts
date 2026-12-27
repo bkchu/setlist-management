@@ -58,7 +58,7 @@ function describeDistance(originalKey: string | undefined, key: string): string 
   const distance = countHalfSteps(originalKey, key);
 
   if (distance === 0) {
-    return "The original key.";
+    return "The key the chart is written in.";
   }
 
   return `${pluralize(Math.abs(distance), "half step")} ${distance > 0 ? "up" : "down"} from ${originalKey}.`;

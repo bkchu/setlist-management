@@ -41,7 +41,7 @@ function SetlistChordCheck({
     if (cannotOpen) {
       toast.error(
         isOnline
-          ? `Couldn't open the chart of ${song.title}. Try again.`
+          ? `Couldn't open the chart for ${song.title}. Try again.`
           : "You're offline. Check the chords once you're back.",
       );
       onClose();

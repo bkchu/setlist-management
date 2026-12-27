@@ -106,12 +106,12 @@ function getViewerNotice({
       chart: slide,
       notice: isMoved(slide)
         ? {
-            text: `Original, in ${slide.musicalKey}.`,
+            text: `This is the original chart, in ${slide.musicalKey}.`,
             actions: [{ type: "hide-original", label: `Show in ${slide.keyInfo}` }],
           }
         : {
-            text: "Original, without the corrected chords.",
-            actions: [{ type: "hide-original", label: "Show them" }],
+            text: "This is the original chart, without the fixed chords.",
+            actions: [{ type: "hide-original", label: "Show fixed chords" }],
           },
     };
   }

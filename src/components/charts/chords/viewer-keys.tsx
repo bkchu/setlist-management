@@ -61,11 +61,11 @@ function describePick({
   doubtfulKeys,
 }: PickInput): string {
   if (doubtfulKeys.length > 0) {
-    return "Set the page key first.";
+    return "First, set the key this chart is written in.";
   }
 
   if (keyOnScreen && !isSameKey(keyOnScreen, askedKey)) {
-    return `The page is still in ${keyOnScreen}.`;
+    return `The chart is still in ${keyOnScreen}.`;
   }
 
   if (!teamKey) {
@@ -79,12 +79,12 @@ function describePick({
   const fret = getCapoFret(teamKey, askedKey);
 
   if (!fret) {
-    return `Too low for a capo: ${teamKey} is ${countFrets(teamKey, askedKey)} frets up. Only you see this.`;
+    return `${teamKey} would need capo ${countFrets(teamKey, askedKey)}, too high to play. Only you see this.`;
   }
 
   return originalKey && isSameKey(originalKey, askedKey)
-    ? `The original page, capo ${fret} to sound in ${teamKey}. Only you see this.`
-    : `Capo ${fret} to sound in ${teamKey}. Only you see this.`;
+    ? `The original chart. Capo ${fret} to match the team in ${teamKey}. Only you see this.`
+    : `Capo ${fret} to match the team in ${teamKey}. Only you see this.`;
 }
 
 /** The key at the bottom left of the chart viewer, and the panel to pick one only this person sees. */
@@ -229,7 +229,7 @@ function ViewerKeys({
                 className="h-11 max-[559px]:px-2"
                 onClick={() => onEditTeamKey(isInDoubt ? undefined : litKey)}
               >
-                Change for the team
+                Change the team's key
               </Button>
             ) : null}
             {doneButton}
@@ -248,7 +248,7 @@ function ViewerKeys({
       {original ? (
         <button
           type="button"
-          aria-label="Show the original page"
+          aria-label="Show the original chart"
           aria-pressed={original.isShown}
           onClick={original.onToggle}
           className={cn(

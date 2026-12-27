@@ -38,13 +38,13 @@ describe("getChartNotice", () => {
     const notice = getChartNotice({ chart, askedKey: "A", isReading: false });
 
     expect(notice?.actions).toEqual([
-      { type: "set-key", label: "Page is in D", key: "D", isLikely: true },
+      { type: "set-key", label: "Written in D", key: "D", isLikely: true },
       {
         type: "set-key",
-        label: "Page is in G",
+        label: "Written in G",
         key: "G",
         doubt: {
-          text: "The chords look like D, even if you play them with a capo. Keep G anyway?",
+          text: "A capo may make it sound in G, but the chords look written in D. Keep G anyway?",
           confirmLabel: "Keep G",
         },
       },
@@ -57,7 +57,7 @@ describe("getChartNotice", () => {
       getChartNotice({ chart, askedKey, isReading: false })?.text;
 
     expect(getText("F")).toBe(getText("D"));
-    expect(getText("D")).toMatch(/^Saved as D, but its chords look like E\./);
+    expect(getText("D")).toMatch(/^Is this chart written in E or D\? The chords look like E\./);
   });
 
   it("should ask about chords the page has wrong in its own key too, and only about those", () => {
@@ -65,8 +65,8 @@ describe("getChartNotice", () => {
     const blurry = makeChart({ status: "review", unsureCount: 6 });
 
     expect(getChartNotice({ chart, askedKey: "G", isReading: false })).toEqual({
-      text: '4 chords look left over from another key, marked "?".',
-      actions: [{ type: "check", label: "Check" }],
+      text: '4 chords may be wrong, marked "?".',
+      actions: [{ type: "check", label: "Check chords" }],
     });
     expect(getChartNotice({ chart: blurry, askedKey: "G", isReading: false })).toBeUndefined();
   });
@@ -86,7 +86,7 @@ describe("getChartNotice", () => {
       isReadingPointless: true,
     });
 
-    expect(notice).toEqual({ text: "This chart is in G.", actions: [] });
+    expect(notice).toEqual({ text: "This chart is written in G.", actions: [] });
   });
 
   it.each([
@@ -115,7 +115,7 @@ describe("getChartNotice", () => {
     const chart = makeChart({ status: "sheet_music" });
 
     expect(getChartNotice({ chart, askedKey: "A", isReading: false })).toEqual({
-      text: "This is sheet music, so it stays in G.",
+      text: "Sheet music can't change key, so this stays in G.",
       actions: [],
     });
   });
@@ -173,7 +173,7 @@ describe("describeSongKey", () => {
     };
 
     expect(describeSongKey({ keyedFiles: { G: [file] } }, "A")).toBe(
-      "Set the page key first.",
+      "First, set the key this chart is written in.",
     );
   });
 });
@@ -191,8 +191,8 @@ describe("getFixedReason", () => {
 
 describe("describeTeamChange", () => {
   it("should say how far everyone moves, or that only the name changes", () => {
-    expect(describeTeamChange("E", "C")).toBe("E to C for everyone, 4 half steps down.");
-    expect(describeTeamChange("F#", "Gb")).toBe("Written as Gb for everyone.");
+    expect(describeTeamChange("E", "C")).toBe("E to C for the whole team, 4 half steps down.");
+    expect(describeTeamChange("F#", "Gb")).toBe("Same key, called Gb for the whole team.");
   });
 });
 

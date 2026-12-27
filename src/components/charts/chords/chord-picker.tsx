@@ -108,7 +108,7 @@ function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: Chord
     <svg
       ref={svgRef}
       role="group"
-      aria-label="Chords on this page"
+      aria-label="Chords on this chart"
       viewBox={`0 0 ${PAGE_UNITS} ${pageHeight}`}
       preserveAspectRatio="none"
       onClick={handleClick}

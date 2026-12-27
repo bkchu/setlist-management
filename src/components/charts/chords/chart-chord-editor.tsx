@@ -162,7 +162,7 @@ function ChartChordEditor({
       saveEdits({ songFileId: file.id, edits }).catch(() => {
         // Its question comes back, and an answer nobody has can't be taken back.
         setAnswers((earlier) => earlier.filter((answered) => answered !== saved));
-        toast.error("Couldn't save. Try again.");
+        toast.error("Couldn't save the chords. Try again.");
       });
     },
     [saveEdits, file.id],

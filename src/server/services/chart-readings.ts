@@ -98,7 +98,7 @@ async function requireAllowance(
     used.organization + pageCount > MAX_PAGES_READ_PER_ORGANIZATION_PER_DAY ||
     used.total + pageCount > MAX_PAGES_READ_PER_DAY
   ) {
-    throw new ServiceError("invalid", "That's all the charts we can read today. Try again tomorrow.");
+    throw new ServiceError("invalid", "No more new charts can change key today. Try again tomorrow.");
   }
 }
 
@@ -139,7 +139,7 @@ async function startChartReading(
   const file = await requireFile(database, actor, input.songFileId);
 
   if (!getChartReader()) {
-    throw new ServiceError("invalid", "Reading chords isn't set up on this server yet");
+    throw new ServiceError("invalid", "Changing keys isn't set up yet.");
   }
 
   if (!Number.isInteger(input.pageCount) || input.pageCount < 1) {
@@ -147,7 +147,7 @@ async function startChartReading(
   }
 
   if (input.pageCount > MAX_CHART_READ_PAGES) {
-    throw new ServiceError("invalid", `Only charts up to ${MAX_CHART_READ_PAGES} pages can be read`);
+    throw new ServiceError("invalid", `Only charts up to ${MAX_CHART_READ_PAGES} pages can change key.`);
   }
 
   const [current] = await database

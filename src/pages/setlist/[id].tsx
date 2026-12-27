@@ -432,7 +432,7 @@ export function SetlistPage() {
       setIsEditingMetadata(false);
       toast.success("Setlist updated");
     } catch {
-      toast.error("Error updating setlist");
+      toast.error("Couldn't save the setlist. Try again.");
     }
   };
 
@@ -450,9 +450,9 @@ export function SetlistPage() {
           markKeySeen(songId, changes.key);
         }
 
-        toast.success("Song updated");
+        toast.success("Song saved");
       } catch (error) {
-        showSaveError(error, "Error updating song");
+        showSaveError(error, "Couldn't save the song. Try again.");
         throw error;
       }
     },
@@ -472,7 +472,7 @@ export function SetlistPage() {
           ],
         });
       } catch (error) {
-        showSaveError(error, "Error adding song");
+        showSaveError(error, "Couldn't add the song. Try again.");
         throw error;
       }
     },

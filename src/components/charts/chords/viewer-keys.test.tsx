@@ -60,9 +60,9 @@ describe("ViewerKeys", () => {
   it("should mark both keys in doubt and call neither the original", () => {
     renderKeys({ keyOnScreen: "G", askedKey: "E", doubtfulKeys: ["G", "D"] });
 
-    expect(screen.getByRole("button", { name: "G, page?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "D, page?" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /original/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "G, chart?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "D, chart?" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /original$/i })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -72,7 +72,7 @@ describe("ViewerKeys", () => {
     const onEditTeamKey = vi.fn();
 
     renderKeys({ ...overrides, onEditTeamKey });
-    await userEvent.click(screen.getByRole("button", { name: "Change for the team" }));
+    await userEvent.click(screen.getByRole("button", { name: "Change the team's key" }));
 
     expect(onEditTeamKey).toHaveBeenCalledWith(expected);
   });

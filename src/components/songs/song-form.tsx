@@ -142,10 +142,7 @@ export function SongForm({
     const files = e.target.files;
     if (!files || !user) return;
     if (!user.organizationId) {
-      toast.error("Missing organization", {
-        description:
-          "You must select or belong to an organization to upload files.",
-      });
+      toast.error("Join or create a team first, then upload the chart.");
       return;
     }
 
@@ -184,9 +181,7 @@ export function SongForm({
       toast.success(newFiles.length === 1 ? "Chart uploaded" : "Charts uploaded");
     } catch (error) {
       console.error(error);
-      toast.error("Upload failed", {
-        description: "Failed to upload files. Please try again.",
-      });
+      toast.error("Couldn't upload the chart. Try again.");
     } finally {
       setIsUploading(false);
     }
@@ -204,14 +199,10 @@ export function SongForm({
 
       setFormData((prev) => withoutFile(prev, fileToRemove.path));
 
-      toast.success("File removed", {
-        description: "The file has been removed",
-      });
+      toast.success("Chart removed");
     } catch (error) {
       console.error(error);
-      toast.error("Error", {
-        description: "Failed to remove file",
-      });
+      toast.error("Couldn't remove the chart. Try again.");
     }
   };
 
@@ -219,16 +210,12 @@ export function SongForm({
     e.preventDefault();
 
     if (!formData.title) {
-      toast.error("Missing title", {
-        description: "Please provide a song title",
-      });
+      toast.error("Give the song a title first.");
       return;
     }
 
     if (variant === "inline" && !selectedKey) {
-      toast.error("Pick a key", {
-        description: "Choose the key this song is played in for the setlist",
-      });
+      toast.error("Pick the key the team plays this song in.");
       return;
     }
 
@@ -240,13 +227,11 @@ export function SongForm({
       });
       if (variant === "dialog") {
         onOpenChange?.(false);
-        toast.success(song ? "Song updated" : "Song saved");
+        toast.success(song ? "Song saved" : "Song added");
       }
     } catch (error) {
       console.error(error);
-      toast.error("Error", {
-        description: "Failed to save the song",
-      });
+      toast.error("Couldn't save the song. Try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -330,8 +315,7 @@ export function SongForm({
         <div className="flex flex-col gap-1">
           <Label className="text-xs sm:text-sm font-medium text-foreground/90">Charts</Label>
           <p className="text-xs text-muted-foreground">
-            Upload a chart in any key. Its chords are read after you save, so it can be shown in
-            every other key.
+            Upload a chart in any key. Once you save, you can see it in every other key.
           </p>
         </div>
 
@@ -428,10 +412,10 @@ export function SongForm({
             {isSubmitting ? (
               <>
                 <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                Saving
               </>
             ) : isEditing ? (
-              "Save Changes"
+              "Save changes"
             ) : (
               "Add song"
             )}
@@ -454,7 +438,7 @@ export function SongForm({
             <DrawerTitle>{isEditing ? "Edit song" : "New song"}</DrawerTitle>
             <DrawerDescription>
               {isEditing
-                ? "Update song details and chord sheets."
+                ? "Changes here are for the whole team."
                 : "Add a song to your library."}
             </DrawerDescription>
           </DrawerHeader>
