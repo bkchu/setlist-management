@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { listCharts } from "@/lib/chords/chart-key";
-import { KeyChips } from "@/components/songs/key-chips";
+import { KeyPicker } from "@/components/songs/key-picker";
 import {
   Drawer,
   DrawerContent,
@@ -322,7 +322,7 @@ export function SongForm({
           <Label className="text-xs sm:text-sm font-medium text-foreground/90">
             Key for this setlist
           </Label>
-          <KeyChips selectedKey={selectedKey} onSelect={setSelectedKey} chartCounts={{}} />
+          <KeyPicker selectedKey={selectedKey} onSelect={setSelectedKey} />
         </div>
       ) : null}
 

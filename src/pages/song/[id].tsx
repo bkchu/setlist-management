@@ -188,7 +188,7 @@ export default function SongPage() {
       <main className="flex-1 bg-surface-base">
         <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
           {/* Last updated meta */}
-          <div className="pb-3 text-mono text-fg-dim border-b border-hairline">
+          <div className="pb-3 text-mono text-fg-muted border-b border-hairline">
             Updated {format(new Date(song.updatedAt), "MMM d, yyyy")}
           </div>
 
@@ -214,9 +214,6 @@ export default function SongPage() {
 
           {/* Files */}
           <section className="py-6 border-b border-hairline">
-            <div className="text-label text-fg-dim uppercase tracking-wide mb-3">
-              Files
-            </div>
             <SongFileManager song={song} onFilesChange={handleFilesChange} />
           </section>
 

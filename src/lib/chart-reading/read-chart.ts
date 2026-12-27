@@ -1,4 +1,6 @@
 import { openChart } from "@/lib/chart-reading/page-image";
+import { MAX_CHARTS_READ_AT_ONCE } from "@/lib/limits";
+import { ServerFnError } from "@/lib/server-fn-error";
 import { signSongFilePath } from "@/lib/storage";
 import {
   failChartReadingFn,
@@ -7,19 +9,64 @@ import {
 } from "@/server/functions/chart-readings";
 import type { SongFile } from "@/types";
 
-type ReadableChart = Pick<SongFile, "id" | "name" | "path">;
+type ReadableChart = Pick<SongFile, "id" | "name" | "path"> & {
+  /** A person asked, so a chart that failed before may be tried again. */
+  isRetry?: boolean;
+};
 
 const SIGNED_URL_SECONDS = 60 * 60;
-// The Anthropic account answers only a few requests at once and refuses the rest.
-const MAX_CHARTS_AT_ONCE = 3;
+const BUSY_WAIT_MS = 10_000;
+const MAX_BUSY_WAITS = 30;
 
-const waiting: Array<() => void> = [];
+let waiting: Array<{ chartId: string; start: () => void }> = [];
 let runningCount = 0;
+/** Charts a person asked for after their reading was already lined up. */
+const askedIds = new Set<string>();
+/** Ends the wait of charts the server had no room for. */
+const wakeUps = new Map<string, () => void>();
 
-/** Runs a task once fewer than the allowed number of charts are being read. */
-async function inTurn<Result>(task: () => Promise<Result>): Promise<Result> {
-  if (runningCount >= MAX_CHARTS_AT_ONCE) {
-    await new Promise<void>((resolve) => waiting.push(resolve));
+/** Puts charts at the front of the line. */
+function moveToFront(chartIds: string[]): void {
+  const isMoved = ({ chartId }: { chartId: string }) => chartIds.includes(chartId);
+
+  waiting = [...waiting.filter(isMoved), ...waiting.filter((entry) => !isMoved(entry))];
+}
+
+/** Has charts that are already lined up read next, because someone is now looking at them. */
+function hurryCharts(chartIds: string[]): void {
+  chartIds.forEach((chartId) => {
+    askedIds.add(chartId);
+    wakeUps.get(chartId)?.();
+  });
+  moveToFront(chartIds);
+}
+
+/** Waits a while before the server is asked again, or until someone wants the chart now. */
+async function waitForRoom(chartId: string): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, BUSY_WAIT_MS);
+
+    wakeUps.set(chartId, () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  wakeUps.delete(chartId);
+}
+
+/** Runs a task once this device reads fewer than the allowed number of charts; one that a person asked for goes first. */
+async function inTurn<Result>(
+  { id, isRetry }: ReadableChart,
+  task: () => Promise<Result>,
+): Promise<Result> {
+  if (runningCount >= MAX_CHARTS_READ_AT_ONCE) {
+    await new Promise<void>((resolve) => {
+      waiting.push({ chartId: id, start: resolve });
+
+      if (isRetry || askedIds.has(id)) {
+        moveToFront([id]);
+      }
+    });
   }
 
   runningCount += 1;
@@ -28,7 +75,7 @@ async function inTurn<Result>(task: () => Promise<Result>): Promise<Result> {
     return await task();
   } finally {
     runningCount -= 1;
-    waiting.shift()?.();
+    waiting.shift()?.start();
   }
 }
 
@@ -43,14 +90,26 @@ async function downloadChart(path: string): Promise<Blob> {
   return response.blob();
 }
 
+/** Tells whether the server is reading as many of the team's charts as it can, on other devices too. */
+function isBusyError(error: unknown): boolean {
+  return error instanceof ServerFnError && error.code === "busy";
+}
+
 /** Draws every page of a chart and has the server find its chords, rejecting when any page fails; the chart then counts as failed and can be read again. */
-async function readChart(chart: ReadableChart, onStarted: () => void): Promise<void> {
-  await inTurn(async () => {
-    const { pageCount, renderPage } = await openChart(
-      chart.name,
-      await downloadChart(chart.path),
-    );
-    const { runId } = await startChartReadingFn({ data: { songFileId: chart.id, pageCount } });
+async function readOnce(
+  chart: ReadableChart,
+  open: () => ReturnType<typeof openChart>,
+  onStarted: () => void,
+): Promise<void> {
+  await inTurn(chart, async () => {
+    const { pageCount, renderPage } = await open();
+    const { runId } = await startChartReadingFn({
+      data: {
+        songFileId: chart.id,
+        pageCount,
+        isRetry: chart.isRetry || askedIds.has(chart.id),
+      },
+    });
 
     onStarted();
 
@@ -71,5 +130,31 @@ async function readChart(chart: ReadableChart, onStarted: () => void): Promise<v
   });
 }
 
-export { readChart };
+/** Reads a chart, trying again later while the team's other devices keep the reader busy. */
+async function readChart(chart: ReadableChart, onStarted: () => void): Promise<void> {
+  let opened: ReturnType<typeof openChart> | undefined;
+  // Every try would download the file again.
+  const open = () =>
+    (opened ??= downloadChart(chart.path).then((file) => openChart(chart.name, file)));
+
+  for (let waits = 0; ; waits += 1) {
+    try {
+      await readOnce(chart, open, onStarted);
+      askedIds.delete(chart.id);
+      return;
+    } catch (error) {
+      if (!isBusyError(error) || waits >= MAX_BUSY_WAITS) {
+        askedIds.delete(chart.id);
+        throw error;
+      }
+    }
+
+    // Someone may have asked while the server was answering, and then it makes room.
+    if (!askedIds.has(chart.id)) {
+      await waitForRoom(chart.id);
+    }
+  }
+}
+
+export { hurryCharts, readChart };
 export type { ReadableChart };

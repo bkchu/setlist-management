@@ -427,3 +427,43 @@
     transition: none;
   }
 }
+
+/* Follows how long finding a chart's chords usually takes, and stops short of the end when it takes longer. */
+.reading-sweep {
+  top: 0;
+  /* Strong only in the margins, so the words it passes stay easy to read. */
+  background: linear-gradient(
+    to right,
+    var(--accent-honey) 3%,
+    color-mix(in oklab, var(--accent-honey) 18%, transparent) 9%,
+    color-mix(in oklab, var(--accent-honey) 18%, transparent) 91%,
+    var(--accent-honey) 97%
+  );
+  animation: reading-sweep 14s cubic-bezier(0.3, 0.5, 0.5, 1) forwards;
+}
+
+@keyframes reading-sweep {
+  to {
+    top: 97%;
+  }
+}
+
+.chords-appear {
+  animation: chords-appear 200ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@keyframes chords-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-sweep {
+    animation: none;
+  }
+
+  .chords-appear {
+    animation: none;
+  }
+}

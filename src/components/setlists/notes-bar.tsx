@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { SectionOrderDisplay } from "@/components/songs/section-order-display";
 import { SectionOrder } from "@/types";
@@ -8,10 +8,8 @@ interface NotesBarProps {
   songTitle: string;
   className?: string;
   sectionOrder?: SectionOrder;
-  /** Says what key the chart is in when that is not simply the team's. */
-  keyMessage?: string;
-  /** The one thing to do about what the key message says. */
-  keyAction?: { label: string; onSelect: () => void };
+  /** What the chart has to say about its key; it takes the place of the title. */
+  notice?: ReactNode;
 }
 
 export function NotesBar({
@@ -19,39 +17,19 @@ export function NotesBar({
   songTitle,
   className,
   sectionOrder,
-  keyMessage,
-  keyAction,
+  notice,
 }: NotesBarProps) {
   const hasOrder = sectionOrder && sectionOrder.length > 0;
   const hasNotes = Boolean(notes);
 
-  if (!hasOrder && !hasNotes && !keyMessage) return null;
+  if (!hasOrder && !hasNotes && !notice) return null;
 
   return (
     <div className={cn("absolute inset-x-0 bottom-0 z-50", className)}>
-      <div className="mx-auto mb-4 max-w-2xl px-4">
+      <div className="mx-auto mb-4 max-w-2xl px-4 max-[559px]:mb-0 max-[559px]:px-2">
         <div className="rounded-md border border-hairline bg-surface-overlay px-4 py-3">
-          {keyMessage ? (
-            <div
-              className={cn(
-                "flex flex-wrap items-center justify-between gap-x-3 gap-y-3",
-                (hasOrder || hasNotes) && "mb-1.5",
-              )}
-            >
-              <p role="status" className="min-w-40 flex-1 text-sm text-honey">
-                {keyMessage}
-              </p>
-              {keyAction ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="-my-1.5 shrink-0"
-                  onClick={keyAction.onSelect}
-                >
-                  {keyAction.label}
-                </Button>
-              ) : null}
-            </div>
+          {notice ? (
+            <div className={cn("-my-1.5", (hasOrder || hasNotes) && "mb-0.5")}>{notice}</div>
           ) : (
             <p className="mb-1 truncate text-xs text-white/70">{songTitle}</p>
           )}

@@ -28,7 +28,7 @@ interface Grip {
 type StylusAwareTouch = Touch & { touchType?: string };
 
 /** The strip at the bottom of the viewer that the palette, its pills and the notes bar cover, which a chart at rest stays clear of. */
-const CHART_BOTTOM_INSET = 118;
+const CHART_BOTTOM_INSET = 80;
 const TAP_MS = 300;
 const TAP_SLOP = 10;
 const VIEWPORT = "[data-zoom-viewport]";

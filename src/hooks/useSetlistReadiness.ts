@@ -8,6 +8,7 @@ import {
   computeRowMemo,
   computeRowReadiness,
   isBlocked,
+  listChartsToCheck,
 } from '@/lib/setlist-readiness';
 import { formatSetlistCountdown } from '@/lib/dates';
 import type { Setlist } from '@/types/setlist';
@@ -63,12 +64,17 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
 
     const rows = new Map<string, RowState>();
     let needsAttention = 0;
+    let changing = 0;
 
     songs.forEach((setlistSong, index) => {
       const readiness = computeRowReadiness(setlistSong);
 
       if (isBlocked(readiness)) {
         needsAttention += 1;
+      }
+
+      if (readiness.kind === 'reading') {
+        changing += 1;
       }
 
       // Blocker rows carry no memory line per spec
@@ -85,6 +91,8 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
       summary: {
         songCount: songs.length,
         needsAttention,
+        toCheck: listChartsToCheck(songs).length,
+        changing,
         countdown: formatSetlistCountdown(setlistDate, today),
       },
     };

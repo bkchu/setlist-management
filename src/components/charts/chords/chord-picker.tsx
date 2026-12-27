@@ -3,13 +3,17 @@ import type { MouseEvent } from "react";
 import { PAGE_UNITS } from "@/components/charts/ink/ink-types";
 import { usePageHeight } from "@/components/charts/use-page-height";
 import type { ChartBox, ChartChord } from "@/types/chart-reading";
+import { isCorrected, measureName } from "./chord-layout";
 
 interface ChordPickerProps {
   chords: ChartChord[];
-  selectedId?: string;
+  /** The chords being asked about. The rest then step back, without the names that would cover the lyrics. */
+  focusedIds?: ReadonlySet<string>;
   onSelect: (chordId: string | undefined) => void;
   /** Set while a missed chord is being placed; gets the box under the tap. */
   onPlace?: (box: ChartBox) => void;
+  /** Where a missed chord goes once it has a name. */
+  placedBox?: ChartBox;
 }
 
 // About a fingertip at iPad width; chords are far smaller than that.
@@ -17,20 +21,69 @@ const TAP_REACH = 45;
 const DEFAULT_CHORD_HEIGHT = 20;
 const OUTLINE_GAP = 4;
 const NAME_SIZE = 15;
+const NAME_GAP = 3;
 
 /** Returns how far a point is from a box, or 0 inside it. */
 function getDistance([left, top, right, bottom]: ChartBox, x: number, y: number): number {
   return Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
 }
 
-/** Outlines every chord found on a page with the name it was read as, and picks the one nearest to a tap. */
-function ChordPicker({ chords, selectedId, onSelect, onPlace }: ChordPickerProps) {
+/** Tells whether two boxes share any space. */
+function isOverlapping(first: ChartBox, second: ChartBox): boolean {
+  return (
+    first[0] < second[2] && first[2] > second[0] && first[1] < second[3] && first[3] > second[1]
+  );
+}
+
+/** Finds a free spot for a chord's name on its own line, where it covers no lyric; under the chord when both sides are taken. */
+function placeName({ chord, box }: ChartChord, taken: ChartBox[]): ChartBox {
+  const [left, top, right, bottom] = box;
+  const width = measureName(chord) * NAME_SIZE;
+  const reach = OUTLINE_GAP + NAME_GAP;
+  const spot = [right + reach, left - reach - width].find(
+    (x) =>
+      x >= 0 &&
+      x + width <= PAGE_UNITS &&
+      !taken.some((other) => isOverlapping([x, top, x + width, bottom], other)),
+  );
+
+  const nameLeft = spot ?? left - OUTLINE_GAP;
+  const nameBottom =
+    spot === undefined ? bottom + OUTLINE_GAP + NAME_SIZE : (top + bottom) / 2 + NAME_SIZE * 0.36;
+
+  return [nameLeft, nameBottom - NAME_SIZE * 0.72, nameLeft + width, nameBottom];
+}
+
+/** Finds a spot for each name that needs one, clear of every chord and of the names placed before it. */
+function placeNames(named: ChartChord[], chords: ChartChord[]): Map<string, ChartBox> {
+  const taken = chords.flatMap(({ box, erase }) => [box, ...erase]);
+  const spots = new Map<string, ChartBox>();
+
+  named.forEach((chord) => {
+    const spot = placeName(chord, taken);
+
+    taken.push(spot);
+    spots.set(chord.id, spot);
+  });
+
+  return spots;
+}
+
+/** Tells whether the app has something else for a chord than the page shows, so its name is worth a look. */
+function isDifferent(chord: ChartChord): boolean {
+  return !chord.isSure || isCorrected(chord);
+}
+
+/** Outlines every chord found on a page, names the ones that differ from what is printed, and picks the one nearest to a tap. */
+function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: ChordPickerProps) {
   const { svgRef, pageHeight } = usePageHeight();
-  const selectedRef = useRef<SVGGElement>(null);
+  const firstFocusedRef = useRef<SVGGElement>(null);
+  const nameSpots = placeNames(focusedIds ? [] : chords.filter(isDifferent), chords);
+  const firstFocusedId = chords.find(({ id }) => focusedIds?.has(id))?.id;
 
   useEffect(() => {
-    selectedRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-  }, [selectedId]);
+    firstFocusedRef.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [firstFocusedId]);
 
   const handleClick = (eventArgs: MouseEvent<SVGSVGElement>) => {
     const rect = eventArgs.currentTarget.getBoundingClientRect();
@@ -61,18 +114,23 @@ function ChordPicker({ chords, selectedId, onSelect, onPlace }: ChordPickerProps
       onClick={handleClick}
       className={`absolute inset-0 h-full w-full ${onPlace ? "cursor-crosshair" : "cursor-pointer"}`}
     >
-      {chords.map(({ id, chord, box: [left, top, right, bottom], isSure }) => {
-        const isSelected = id === selectedId;
-        const color = isSelected ? "#1d4ed8" : isSure ? "#15803d" : "#c2410c";
+      {chords.map((found) => {
+        const { id, chord, isSure } = found;
+        const [left, top, right, bottom] = found.box;
+        const nameSpot = nameSpots.get(id);
+        const isFocused = Boolean(focusedIds?.has(id));
+        const isBackground = Boolean(focusedIds) && !isFocused;
+        const color = isFocused || !isSure ? "#c2410c" : "#15803d";
 
         return (
           <g
             key={id}
-            ref={isSelected ? selectedRef : undefined}
+            ref={id === firstFocusedId ? firstFocusedRef : undefined}
             role="button"
             tabIndex={0}
             aria-label={isSure ? chord : `${chord}, to check`}
-            aria-pressed={isSelected}
+            aria-pressed={isFocused}
+            opacity={isBackground ? 0.35 : 1}
             onKeyDown={(eventArgs) => {
               if (eventArgs.key === "Enter" || eventArgs.key === " ") {
                 eventArgs.preventDefault();
@@ -87,26 +145,43 @@ function ChordPicker({ chords, selectedId, onSelect, onPlace }: ChordPickerProps
               height={bottom - top + 2 * OUTLINE_GAP}
               rx={3}
               fill={color}
-              fillOpacity={isSelected ? 0.25 : isSure ? 0.06 : 0.2}
+              fillOpacity={isFocused || !isSure ? 0.2 : 0.06}
               stroke={color}
-              strokeWidth={isSelected || !isSure ? 2.5 : 1.2}
+              strokeWidth={isFocused || !isSure ? 2.5 : 1.2}
             />
-            <text
-              x={left - OUTLINE_GAP}
-              y={bottom + OUTLINE_GAP + NAME_SIZE}
-              fontSize={NAME_SIZE}
-              fontWeight={700}
-              fontFamily="Helvetica, Arial, sans-serif"
-              fill={color}
-              stroke="#ffffff"
-              strokeWidth={3}
-              paintOrder="stroke"
-            >
-              {chord}
-            </text>
+            {nameSpot ? (
+              <text
+                x={nameSpot[0]}
+                y={nameSpot[3]}
+                fontSize={NAME_SIZE}
+                fontWeight={700}
+                fontFamily="Helvetica, Arial, sans-serif"
+                fill={color}
+                stroke="#ffffff"
+                strokeWidth={3}
+                paintOrder="stroke"
+              >
+                {chord}
+              </text>
+            ) : null}
           </g>
         );
       })}
+      {placedBox ? (
+        <rect
+          data-testid="placed-chord"
+          x={placedBox[0] - OUTLINE_GAP}
+          y={placedBox[1] - OUTLINE_GAP}
+          width={placedBox[2] - placedBox[0] + 2 * OUTLINE_GAP}
+          height={placedBox[3] - placedBox[1] + 2 * OUTLINE_GAP}
+          rx={3}
+          fill="#c2410c"
+          fillOpacity={0.2}
+          stroke="#c2410c"
+          strokeWidth={2.5}
+          strokeDasharray="5 3"
+        />
+      ) : null}
     </svg>
   );
 }

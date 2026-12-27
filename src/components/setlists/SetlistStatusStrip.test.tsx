@@ -9,7 +9,7 @@ describe('SetlistStatusStrip', () => {
       <SetlistStatusStrip
         summary={{
           songCount: 8,
-          needsAttention: 0,
+          needsAttention: 0, toCheck: 0, changing: 0,
           countdown: { kind: 'future', days: 4, dayName: 'Sunday' },
         }}
         onOpenCharts={vi.fn()}
@@ -22,7 +22,7 @@ describe('SetlistStatusStrip', () => {
   it('omits the attention segment when needsAttention is 0', () => {
     render(
       <SetlistStatusStrip
-        summary={{ songCount: 8, needsAttention: 0, countdown: null }}
+        summary={{ songCount: 8, needsAttention: 0, toCheck: 0, changing: 0, countdown: null }}
         onOpenCharts={vi.fn()}
         chartsDisabled={false}
       />
@@ -33,7 +33,7 @@ describe('SetlistStatusStrip', () => {
   it('shows attention count in destructive styling when > 0', () => {
     render(
       <SetlistStatusStrip
-        summary={{ songCount: 8, needsAttention: 2, countdown: null }}
+        summary={{ songCount: 8, needsAttention: 2, toCheck: 0, changing: 0, countdown: null }}
         onOpenCharts={vi.fn()}
         chartsDisabled={false}
       />
@@ -42,10 +42,24 @@ describe('SetlistStatusStrip', () => {
     expect(el.className).toMatch(/destructive|coral/);
   });
 
+  it('should offer to fix the first song when nothing else is left to do', async () => {
+    const onResolveFirst = vi.fn();
+    render(
+      <SetlistStatusStrip
+        summary={{ songCount: 8, needsAttention: 1, toCheck: 0, changing: 0, countdown: null }}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
+        onResolveFirst={onResolveFirst}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Fix 1 song' }));
+    expect(onResolveFirst).toHaveBeenCalledOnce();
+  });
+
   it('disables the charts button when chartsDisabled is true', () => {
     render(
       <SetlistStatusStrip
-        summary={{ songCount: 8, needsAttention: 0, countdown: null }}
+        summary={{ songCount: 8, needsAttention: 0, toCheck: 0, changing: 0, countdown: null }}
         onOpenCharts={vi.fn()}
         chartsDisabled
       />
@@ -57,7 +71,7 @@ describe('SetlistStatusStrip', () => {
     const onOpen = vi.fn();
     render(
       <SetlistStatusStrip
-        summary={{ songCount: 8, needsAttention: 0, countdown: null }}
+        summary={{ songCount: 8, needsAttention: 0, toCheck: 0, changing: 0, countdown: null }}
         onOpenCharts={onOpen}
         chartsDisabled={false}
       />
@@ -66,10 +80,46 @@ describe('SetlistStatusStrip', () => {
     expect(onOpen).toHaveBeenCalled();
   });
 
+  it('should open the chords to check from the count', async () => {
+    const onCheckChords = vi.fn();
+    render(
+      <SetlistStatusStrip
+        summary={{ songCount: 4, needsAttention: 0, toCheck: 2, changing: 0, countdown: null }}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
+        onCheckChords={onCheckChords}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Check 2 charts' }));
+    expect(onCheckChords).toHaveBeenCalled();
+  });
+
+  it('should lead to the charts on the day itself, whatever is left to check', () => {
+    render(
+      <SetlistStatusStrip
+        summary={{
+          songCount: 4,
+          needsAttention: 1,
+          toCheck: 2,
+          changing: 1,
+          countdown: { kind: 'today' },
+        }}
+        onOpenCharts={vi.fn()}
+        chartsDisabled={false}
+      />
+    );
+    const getClasses = (name: string) => screen.getByRole('button', { name }).className;
+
+    expect(getClasses('Open charts')).toMatch(/bg-honey|bg-primary/);
+    expect(getClasses('Check 2 charts')).not.toMatch(/(^| )(bg-honey|bg-primary)( |$)/);
+    expect(screen.getByRole('button', { name: '1 needs attention' })).toBeInTheDocument();
+    expect(screen.getByText('1 still changing key')).toBeInTheDocument();
+  });
+
   it('renders Add song button when onAddSong is provided', () => {
     render(
       <SetlistStatusStrip
-        summary={{ songCount: 4, needsAttention: 0, countdown: null }}
+        summary={{ songCount: 4, needsAttention: 0, toCheck: 0, changing: 0, countdown: null }}
         onOpenCharts={vi.fn()}
         chartsDisabled={false}
         onAddSong={vi.fn()}
@@ -82,7 +132,7 @@ describe('SetlistStatusStrip', () => {
     const onAddSong = vi.fn();
     render(
       <SetlistStatusStrip
-        summary={{ songCount: 4, needsAttention: 0, countdown: null }}
+        summary={{ songCount: 4, needsAttention: 0, toCheck: 0, changing: 0, countdown: null }}
         onOpenCharts={vi.fn()}
         chartsDisabled={false}
         onAddSong={onAddSong}
@@ -95,7 +145,7 @@ describe('SetlistStatusStrip', () => {
   it('omits Add song button when onAddSong is not provided', () => {
     render(
       <SetlistStatusStrip
-        summary={{ songCount: 4, needsAttention: 0, countdown: null }}
+        summary={{ songCount: 4, needsAttention: 0, toCheck: 0, changing: 0, countdown: null }}
         onOpenCharts={vi.fn()}
         chartsDisabled={false}
       />

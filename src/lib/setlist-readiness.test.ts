@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeRowReadiness } from './setlist-readiness';
+import { computeRowReadiness, listChartsToCheck } from './setlist-readiness';
 import type { SetlistSong } from '@/types/song';
 import type { ChartReadingSummary } from '@/types/chart-reading';
 
@@ -23,6 +23,50 @@ function makeSetlistSong(overrides: Partial<SetlistSong>): SetlistSong {
   } as SetlistSong;
 }
 
+describe('listChartsToCheck', () => {
+  const makeReadSong = (songId: string, unsureCounts: number[], reading = {}) =>
+    makeSetlistSong({
+      songId,
+      key: 'E',
+      song: {
+        ...makeSetlistSong({}).song,
+        keyedFiles: {
+          G: unsureCounts.map((unsureCount, index) => ({
+            id: `${songId}-${index}`,
+            name: 'a.png',
+            path: 'p',
+            type: 'image/png',
+            size: 1,
+            createdAt: `${index}`,
+            updatedAt: '',
+            reading: {
+              status: unsureCount > 0 ? 'review' : 'ready',
+              key: 'G',
+              unsureCount,
+              misprintCount: 0,
+              ...reading,
+            },
+          })),
+        },
+      } as SetlistSong['song'],
+    });
+
+  it('should list every chart with unsure chords in playing order, leaving out songs whose key comes first', () => {
+    expect(
+      listChartsToCheck([
+        makeReadSong('first', [2, 0, 1]),
+        makeReadSong('sure', [0]),
+        makeReadSong('doubtful', [3], { status: 'review', key: 'C' }),
+        makeReadSong('last', [1]),
+      ])
+    ).toEqual([
+      { songId: 'first', fileId: 'first-0' },
+      { songId: 'first', fileId: 'first-2' },
+      { songId: 'last', fileId: 'last-0' },
+    ]);
+  });
+});
+
 describe('computeRowReadiness', () => {
   it('returns no-key when key is missing', () => {
     const result = computeRowReadiness(makeSetlistSong({ key: undefined }));
@@ -30,10 +74,14 @@ describe('computeRowReadiness', () => {
   });
 
   describe('with a G chart in a set that plays it in E', () => {
-    const readG = (status?: ChartReadingSummary['status']) =>
+    const readG = (
+      status?: ChartReadingSummary['status'],
+      details: Partial<ChartReadingSummary> = {},
+      key = 'E'
+    ) =>
       computeRowReadiness(
         makeSetlistSong({
-          key: 'E',
+          key,
           song: {
             ...makeSetlistSong({}).song,
             keyedFiles: {
@@ -46,7 +94,13 @@ describe('computeRowReadiness', () => {
                   size: 1,
                   createdAt: '',
                   updatedAt: '',
-                  reading: status && { status, key: 'G', unsureCount: 0, needsKeyCheck: false },
+                  reading: status && {
+                    status,
+                    key: 'G',
+                    unsureCount: 0,
+                    misprintCount: 0,
+                    ...details,
+                  },
                 },
               ],
             },
@@ -58,11 +112,30 @@ describe('computeRowReadiness', () => {
       [undefined, 'wrong-key'],
       ['ready', 'ready'],
       ['reading', 'reading'],
-      ['review', 'wrong-key'],
       ['sheet_music', 'wrong-key'],
       ['failed', 'wrong-key'],
     ] as const)('should turn a %s reading into %s', (status, kind) => {
       expect(readG(status)).toEqual({ kind, key: 'E' });
+    });
+
+    it('should be ready with chords to check when only chords are unsure', () => {
+      expect(readG('review', { unsureCount: 3 })).toEqual({ kind: 'ready', key: 'E', checkCount: 3 });
+    });
+
+    it('should count only the chords the page has wrong when it is played in its own key', () => {
+      const details = { unsureCount: 3, misprintCount: 2 };
+
+      expect(readG('review', details, 'G')).toEqual({ kind: 'ready', key: 'G', checkCount: 2 });
+      expect(readG('review', { unsureCount: 3 }, 'G')).toEqual({ kind: 'ready', key: 'G' });
+    });
+
+    it('should not ask for a check nobody can make on a chart with sheet music', () => {
+      expect(readG('sheet_music', { misprintCount: 1 }, 'G')).toEqual({ kind: 'ready', key: 'G' });
+    });
+
+    it('should ask which key it is when the page and the saved key disagree', () => {
+      expect(readG('review', { key: 'C' })).toEqual({ kind: 'which-key', key: 'E' });
+      expect(readG('review', { key: 'C' }, 'G')).toEqual({ kind: 'which-key', key: 'G' });
     });
   });
 

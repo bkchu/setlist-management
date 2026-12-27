@@ -33,9 +33,11 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
     /** Extra props for the close button in the corner. */
     closeProps?: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Close>;
+    /** Where to put the dialog in the page. A dialog over a fullscreen element shows only from inside that element. */
+    container?: HTMLElement | null;
   }
->(({ className, children, closeProps, ...props }, ref) => (
-  <DialogPortal>
+>(({ className, children, closeProps, container, ...props }, ref) => (
+  <DialogPortal container={container}>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
@@ -60,7 +62,8 @@ const DialogContent = React.forwardRef<
           "transition-colors duration-fast ease-out-quart",
           "hover:bg-surface-elevated hover:text-fg",
           "focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-overlay",
-          "disabled:pointer-events-none"
+          "disabled:pointer-events-none",
+          closeProps?.className
         )}
       >
         <Cross2Icon className="h-3.5 w-3.5" />

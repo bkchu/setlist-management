@@ -1,9 +1,15 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { signSongFilePath } from "@/lib/storage";
 import { useGetChartReadings } from "@/api/chart-readings/get";
-import { useReadingChartIds } from "@/hooks/use-read-charts";
-import { canChangeKey, listCharts, pickCharts } from "@/lib/chords/chart-key";
+import { useFollowReadings, useReadingsInProgress } from "@/hooks/use-read-charts";
+import {
+  groupChartsByKey,
+  isReadingStatus,
+  listCharts,
+  listChartsToReadAhead,
+  pickCharts,
+} from "@/lib/chords/chart-key";
 import type { ChartPick } from "@/lib/chords/chart-key";
 import {
   Song,
@@ -49,7 +55,7 @@ export function useFileSlides({
   fileFilter,
 }: UseFileSlidesOptions) {
   const [numPages, setNumPages] = useState<Record<string, number>>({});
-  const readingIds = useReadingChartIds();
+  const inProgress = useReadingsInProgress();
 
   // Process songs to get file list
   const processedFiles = useMemo(() => {
@@ -93,9 +99,11 @@ export function useFileSlides({
     fileFilter,
   ]);
 
-  const { readingsByFileId, isPending: isReadingPending } = useGetChartReadings({
+  const { readingsByFileId, isFetching: isFetchingChords } = useGetChartReadings({
     songFileIds: processedFiles.flatMap(({ file }) => (file.reading ? [file.id] : [])),
   });
+
+  useFollowReadings(useMemo(() => processedFiles.map(({ file }) => file), [processedFiles]));
 
   // Use TanStack Query to fetch signed URLs for all files
   const queries = useQueries({
@@ -113,12 +121,30 @@ export function useFileSlides({
   });
 
   // Combine query results with file data
+  const shownFilesRef = useRef<FileWithUrl[]>([]);
   const files: FileWithUrl[] = useMemo(() => {
     const result: FileWithUrl[] = [];
+    const isLinked = processedFiles.map((_processed, index) => Boolean(queries[index].data));
+    const waitingSongIds = new Set(
+      processedFiles
+        .filter(
+          ({ song }, index) =>
+            !isLinked[index] &&
+            !processedFiles.some((other, otherIndex) => other.song === song && isLinked[otherIndex]),
+        )
+        .map(({ song }) => song.id),
+    );
+    const heldSongIds = new Set<string>();
 
     processedFiles.forEach(
       ({ file, song, key, pick, notes, sectionOrder }, index) => {
         const query = queries[index];
+
+        // A chart in a new key can take a moment to arrive, or never does without a connection. Without the old one the viewer would jump to the next song.
+        if (waitingSongIds.has(song.id) && !heldSongIds.has(song.id)) {
+          heldSongIds.add(song.id);
+          result.push(...shownFilesRef.current.filter(({ song_id: songId }) => songId === song.id));
+        }
 
         if (query.data) {
           result.push({
@@ -132,14 +158,20 @@ export function useFileSlides({
             keyInfo: key,
             shift: pick.shift,
             isWrongKey: pick.isWrongKey,
-            canChangeKey: canChangeKey(song),
             isReadingChords: pick.files.some(
-              ({ id, reading }) => reading?.status === "reading" || readingIds.includes(id)
+              (chart) =>
+                isReadingStatus(chart) ||
+                inProgress.some(({ songFileId }) => songFileId === chart.id)
             ),
-            canReadChords: Boolean(pick.unread?.length),
+            charts: pick.files,
+            unreadCharts: pick.unread,
+            chartsToReadAhead: listChartsToReadAhead(song),
+            uploadedKeys: groupChartsByKey(song).map((group) => group.key),
             chordPages: readingsByFileId.get(file.id)?.pages,
             isLoadingChords:
-              Boolean(pick.shift) && isReadingPending && !readingsByFileId.has(file.id),
+              Boolean(pick.shift) && isFetchingChords && !readingsByFileId.has(file.id),
+            hasLoadFailed:
+              Boolean(pick.shift) && !isFetchingChords && !readingsByFileId.has(file.id),
             notes,
             sectionOrder,
           });
@@ -149,7 +181,11 @@ export function useFileSlides({
 
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [processedFiles, queries.map((q) => q.data).join(","), readingsByFileId, isReadingPending, readingIds]);
+  }, [processedFiles, queries.map((q) => q.data).join(","), readingsByFileId, isFetchingChords, inProgress]);
+
+  useEffect(() => {
+    shownFilesRef.current = files;
+  }, [files]);
 
   // Create slides from files
   const flattenedSlides = useMemo(() => {

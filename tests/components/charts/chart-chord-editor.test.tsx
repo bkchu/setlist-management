@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
 import type { SongFile } from "@/types";
@@ -7,13 +7,13 @@ import type { ChartChord, ChartReading } from "@/types/chart-reading";
 
 const editChords = vi.hoisted(() => vi.fn());
 const listReadings = vi.hoisted(() => vi.fn());
-const setKey = vi.hoisted(() => vi.fn());
+const onClose = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/functions/chart-readings", () => ({
   editChartChordsFn: editChords,
   listChartReadingsFn: listReadings,
-  setChartKeyFn: setKey,
+  setChartKeyFn: vi.fn(),
 }));
 vi.mock("react-pdf", () => ({ Document: () => null, Page: () => null }));
 vi.mock("@/lib/pdf-worker", () => ({}));
@@ -38,7 +38,7 @@ const reading: ChartReading = {
   status: "review",
   key: "D",
   unsureCount: 2,
-  needsKeyCheck: false,
+  misprintCount: 0,
   pages: [
     {
       page: 1,
@@ -63,10 +63,12 @@ const file: SongFile = {
   reading,
 };
 
-async function openEditor(shown: SongFile = file) {
+async function openEditor(shown: ChartReading = reading) {
+  listReadings.mockResolvedValue([shown]);
+
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ChartChordEditor file={shown} url="https://example.test/chart.png" onClose={vi.fn()} />
+      <ChartChordEditor file={file} url="https://example.test/chart.png" onClose={onClose} />
     </QueryClientProvider>,
   );
 
@@ -81,22 +83,214 @@ async function openEditor(shown: SongFile = file) {
 describe("ChartChordEditor", () => {
   beforeEach(() => {
     editChords.mockReset().mockResolvedValue(undefined);
-    setKey.mockReset().mockResolvedValue(undefined);
+    onClose.mockReset();
     listReadings.mockReset().mockResolvedValue([reading]);
     toastError.mockReset();
   });
 
-  it("should go through the unsure chords one after the other", async () => {
+  it("should ask about each unsure chord, then say who sees the answers and stay open to undo", async () => {
+    const [page] = reading.pages;
+
     await openEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Check one by one" }));
+    // The server has the first answer by the time the page asks again.
+    listReadings.mockResolvedValue([
+      {
+        ...reading,
+        pages: [
+          {
+            ...page,
+            chords: page.chords.map((chord) => (chord.id === "first" ? { ...chord, isSure: true } : chord)),
+          },
+        ],
+      },
+    ]);
 
-    expect(screen.getByLabelText("Chord")).toHaveValue("D/F#");
-    fireEvent.click(screen.getByRole("button", { name: "Looks right" }));
-
-    expect(await screen.findByDisplayValue("Bm7")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, D/F#" }));
     await waitFor(() =>
       expect(editChords).toHaveBeenCalledWith({
         data: { songFileId: FILE_ID, edits: [{ type: "confirm", id: "first" }] },
+      }),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+
+    listReadings.mockResolvedValue([
+      { ...reading, pages: [{ ...page, chords: page.chords.map((chord) => ({ ...chord, isSure: true })) }] },
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, Bm7" }));
+
+    expect(await screen.findByText(/saved for the whole team/i)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(editChords).toHaveBeenCalledTimes(2));
+    listReadings.mockResolvedValue([
+      {
+        ...reading,
+        pages: [
+          { ...page, chords: page.chords.map((chord) => (chord.id === "first" ? { ...chord, isSure: true } : chord)) },
+        ],
+      },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(editChords).toHaveBeenLastCalledWith({
+        data: {
+          songFileId: FILE_ID,
+          edits: [{ type: "restore", page: 1, chord: page.chords[2], left: { chord: "Bm7", isSure: true } }],
+        },
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "Yes, Bm7" })).toBeInTheDocument();
+  });
+
+  it("should not call an answer saved before it is, and say so without a connection", async () => {
+    const [page] = reading.pages;
+    let finishSaving!: () => void;
+
+    editChords.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishSaving = resolve;
+      }),
+    );
+    await openEditor({ ...reading, pages: [{ ...page, chords: page.chords.slice(0, 2) }] });
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, D/F#" }));
+
+    expect(await screen.findByText(/saving for the whole team/i)).toBeInTheDocument();
+    act(() => onlineManager.setOnline(false));
+    expect(screen.getByText(/you're offline, so this isn't saved yet/i)).toBeInTheDocument();
+    act(() => onlineManager.setOnline(true));
+
+    listReadings.mockResolvedValue([
+      { ...reading, pages: [{ ...page, chords: [page.chords[0], { ...page.chords[1], isSure: true }] }] },
+    ]);
+    finishSaving();
+    expect(await screen.findByText(/saved for the whole team/i)).toBeInTheDocument();
+  });
+
+  it("should ask once for all unsure chords that were read the same", async () => {
+    const [page] = reading.pages;
+
+    await openEditor({
+      ...reading,
+      pages: [{ ...page, chords: page.chords.map((chord) => ({ ...chord, chord: "G", isSure: false })) }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, all G" }));
+
+    await waitFor(() =>
+      expect(editChords).toHaveBeenCalledWith({
+        data: {
+          songFileId: FILE_ID,
+          edits: ["sure", "first", "second"].map((id) => ({ type: "confirm", id })),
+        },
+      }),
+    );
+  });
+
+  it("should ask once about chords left in another key, and let them be answered one by one", async () => {
+    const [page] = reading.pages;
+    const leftOver = page.chords.map((chord) =>
+      chord.isSure ? chord : { ...chord, printed: "C" },
+    );
+
+    await openEditor({ ...reading, pages: [{ ...page, chords: leftOver }] });
+    expect(await screen.findByRole("button", { name: "Yes, all 2" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "One by one" }));
+    expect(screen.getByText("Change C to D/F#?")).toBeInTheDocument();
+    expect(screen.getByText(/the rest of the page is in D, but this one was left/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, D/F#" }));
+
+    await waitFor(() =>
+      expect(editChords).toHaveBeenCalledWith({
+        data: { songFileId: FILE_ID, edits: [{ type: "confirm", id: "first" }] },
+      }),
+    );
+  });
+
+  it("should ask a skipped question again when someone goes back", async () => {
+    await openEditor();
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    expect(screen.getByText("Is this Bm7?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the last answer" }));
+
+    expect(screen.getByText("Is this D/F#?")).toBeInTheDocument();
+  });
+
+  it("should put chords with different names back as they were, never under one name", async () => {
+    const [page] = reading.pages;
+    const leftOver = page.chords.map((chord) => (chord.isSure ? chord : { ...chord, printed: "C" }));
+
+    await openEditor({ ...reading, pages: [{ ...page, chords: leftOver }] });
+    listReadings.mockResolvedValue([
+      { ...reading, pages: [{ ...page, chords: leftOver.map((chord) => ({ ...chord, isSure: true })) }] },
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, all 2" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+
+    await waitFor(() =>
+      expect(editChords).toHaveBeenLastCalledWith({
+        data: {
+          songFileId: FILE_ID,
+          edits: [leftOver[1], leftOver[2]].map((chord) => ({
+            type: "restore",
+            page: 1,
+            chord,
+            left: { chord: chord.chord, isSure: true },
+          })),
+        },
+      }),
+    );
+  });
+
+  it("should keep every chord as printed with one tap", async () => {
+    const [page] = reading.pages;
+    const leftOver = page.chords.map((chord, index) =>
+      chord.isSure ? chord : { ...chord, printed: ["", "C", "Am"][index] },
+    );
+
+    await openEditor({ ...reading, pages: [{ ...page, chords: leftOver }] });
+    fireEvent.click(await screen.findByRole("button", { name: "No, keep as printed" }));
+
+    await waitFor(() =>
+      expect(editChords).toHaveBeenCalledWith({
+        data: {
+          songFileId: FILE_ID,
+          edits: [
+            { type: "rename", id: "first", chord: "C" },
+            { type: "rename", id: "second", chord: "Am" },
+          ],
+        },
+      }),
+    );
+  });
+
+  it("should keep a name that is being typed when another chord is tapped", async () => {
+    const page = await openEditor();
+
+    fireEvent.click(await screen.findByRole("button", { name: "No" }));
+    fireEvent.change(screen.getByLabelText("Chord"), { target: { value: "Gsus" } });
+    fireEvent.click(page, { clientX: 57, clientY: 55 });
+
+    expect(screen.getByLabelText("Chord")).toHaveValue("Gsus");
+  });
+
+  it("should keep a name that is being typed when empty paper is tapped", async () => {
+    const page = await openEditor();
+
+    fireEvent.click(await screen.findByRole("button", { name: "No" }));
+    fireEvent.change(screen.getByLabelText("Chord"), { target: { value: "Gsus" } });
+    fireEvent.click(page, { clientX: 250, clientY: 600 });
+
+    expect(screen.getByLabelText("Chord")).toHaveValue("Gsus");
+  });
+
+  it("should offer the chart's other chords when one was misread", async () => {
+    await openEditor();
+    fireEvent.click(await screen.findByRole("button", { name: "No" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "G" }).at(-1) as HTMLElement);
+
+    await waitFor(() =>
+      expect(editChords).toHaveBeenCalledWith({
+        data: { songFileId: FILE_ID, edits: [{ type: "rename", id: "first", chord: "G" }] },
       }),
     );
   });
@@ -125,7 +319,7 @@ describe("ChartChordEditor", () => {
 
   it("should refuse a name that is not a chord", async () => {
     await openEditor();
-    fireEvent.click(screen.getByRole("button", { name: "Check one by one" }));
+    fireEvent.click(await screen.findByRole("button", { name: "No" }));
     fireEvent.change(screen.getByLabelText("Chord"), { target: { value: "Hello" } });
 
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -133,12 +327,16 @@ describe("ChartChordEditor", () => {
   });
 
   it("should place a missed chord where the chart is tapped", async () => {
-    const page = await openEditor();
+    const [{ chords }] = reading.pages;
+    const page = await openEditor({ ...reading, pages: [{ page: 1, chords: [chords[0]] }] });
 
     fireEvent.click(screen.getByRole("button", { name: "Add a chord" }));
     fireEvent.click(page, { clientX: 100, clientY: 200 });
+    expect(screen.getByTestId("placed-chord")).toBeInTheDocument();
+    // A second tap while the name is typed must not move the chord.
+    fireEvent.click(page, { clientX: 300, clientY: 400 });
     fireEvent.change(screen.getByLabelText("Chord"), { target: { value: "Em" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(editChords).toHaveBeenCalledWith({
@@ -150,33 +348,18 @@ describe("ChartChordEditor", () => {
     );
   });
 
-  it("should accept every unsure chord at once, and say so when that fails", async () => {
+  it("should ask again when an answer could not be saved, and never call it saved", async () => {
+    const [page] = reading.pages;
+
     editChords.mockRejectedValue(new Error("offline"));
-    await openEditor();
-    fireEvent.click(screen.getByRole("button", { name: "All look right" }));
+    await openEditor({ ...reading, pages: [{ ...page, chords: page.chords.slice(0, 2) }] });
+    // Without news from the server, only the app itself can put the question back.
+    listReadings.mockReturnValue(new Promise(() => undefined));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, D/F#" }));
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
-    expect(editChords).toHaveBeenCalledWith({
-      data: {
-        songFileId: FILE_ID,
-        edits: [
-          { type: "confirm", id: "first" },
-          { type: "confirm", id: "second" },
-        ],
-      },
-    });
-  });
-
-  it("should ask which key is right when the chart's name and chords disagree", async () => {
-    await openEditor({ ...file, reading: { ...reading, needsKeyCheck: true } });
-
-    const question = screen.getByText(/filed under G, but the chords on the page look like D/i)
-      .parentElement as HTMLElement;
-
-    fireEvent.click(within(question).getByRole("button", { name: "D" }));
-
-    await waitFor(() =>
-      expect(setKey).toHaveBeenCalledWith({ data: { songFileId: FILE_ID, musicalKey: "D" } }),
-    );
+    expect(await screen.findByRole("button", { name: "Yes, D/F#" })).toBeInTheDocument();
+    expect(screen.queryByText(/saved for the whole team/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Back to the last answer" })).not.toBeInTheDocument();
   });
 });

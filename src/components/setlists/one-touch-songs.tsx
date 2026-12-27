@@ -21,7 +21,6 @@ import {
   CommandList,
   CommandEmpty,
 } from "@/components/ui/command";
-import { KeyPickerContent } from "@/components/songs/key-picker";
 
 interface QuickAccessSongsProps {
   onSongSelect?: (songId: string) => void;
@@ -45,8 +44,6 @@ export function OneTouchSongs({
   const [showFileViewer, setShowFileViewer] = useState(false);
   const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [isKeyPickerOpen, setIsKeyPickerOpen] = useState(false);
-  const [anchorSongId, setAnchorSongId] = useState<string | null>(null);
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
 
   // Get the actual song objects for the quick access songs
@@ -147,23 +144,16 @@ export function OneTouchSongs({
       return;
     }
 
-    const groups = groupChartsByKey(song);
+    const keys = groupChartsByKey(song).map(({ key }) => key);
 
-    if (groups.length > 1) {
-      setAnchorSongId(song.id);
-      setIsKeyPickerOpen(true);
-      return;
-    }
-
-    openSong(song.id, groups[0]?.key ?? null);
+    openSong(song.id, keys.find((key) => key === song.default_key) ?? keys[0] ?? null);
+    setIsPopoverOpen(false);
   };
 
   const handleFileViewerClose = () => {
     setShowFileViewer(false);
     setSelectedSongId(null);
     setSelectedKey(null);
-    setIsKeyPickerOpen(false);
-    setAnchorSongId(null);
   };
 
   const handleSaveNotesInViewer = async (songId: string, notes: string) => {
@@ -180,11 +170,6 @@ export function OneTouchSongs({
           <CommandEmpty>No favorites yet.</CommandEmpty>
           <CommandGroup heading="Quick Access Songs">
             {quickAccessSongs.map((song) => {
-              const keys = groupChartsByKey(song).map(({ key, files }) => ({
-                name: key,
-                count: files.length,
-              }));
-              const hasMultipleKeys = keys.length > 1;
               return (
                 <CommandItem
                   key={song.id}
@@ -200,22 +185,6 @@ export function OneTouchSongs({
                         {song.artist}
                       </span>
                     )}
-                    {hasMultipleKeys &&
-                      anchorSongId === song.id &&
-                      isKeyPickerOpen && (
-                        <div className="mt-2 w-full">
-                          <KeyPickerContent
-                            songTitle={song.title}
-                            keys={keys}
-                            onSelect={(key) => {
-                              openSong(song.id, key);
-                              setIsKeyPickerOpen(false);
-                              setAnchorSongId(null);
-                              setIsPopoverOpen(false);
-                            }}
-                          />
-                        </div>
-                      )}
                   </div>
                 </CommandItem>
               );
@@ -236,7 +205,7 @@ export function OneTouchSongs({
             <button
               className={cn(
                 "fixed right-4 bottom-20 md:bottom-4 z-40",
-                "inline-flex items-center gap-2 h-8 px-3",
+                "inline-flex items-center gap-2 h-8 px-3 touch:h-11",
                 "rounded-md border border-hairline bg-surface-overlay",
                 "text-title text-fg shadow-ambient-low",
                 "transition-colors duration-fast ease-out-quart",

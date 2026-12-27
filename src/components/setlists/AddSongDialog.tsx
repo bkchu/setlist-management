@@ -10,9 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SongSearchCombobox } from "@/components/songs/song-search-combobox";
 import { useReadCharts } from "@/hooks/use-read-charts";
+import { useSongNotice } from "@/hooks/use-song-notice";
 import { useSongs } from "@/hooks/use-songs";
 import { toast } from "sonner";
-import { pickCharts } from "@/lib/chords/chart-key";
+import { isReadingStatus, listDoubtfulKeys, needsKeyAnswer, pickCharts } from "@/lib/chords/chart-key";
+import { computeRowReadiness } from "@/lib/setlist-readiness";
+import { describeSongKey, findNoticedChart } from "@/lib/chords/chart-notice";
+import { pluralize } from "@/lib/pluralize";
 import {
   AVAILABLE_KEYS,
   Song,
@@ -32,7 +36,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCreateSong } from "@/api/songs/post";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 import { SectionOrder } from "@/types/song";
-import { KeyChips, countChartsByKey } from "@/components/songs/key-chips";
+import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
 
 /** The key a newly picked song starts in: its default, else its only key with a chart, else none. */
 function initialKeyFor(song: Song | undefined): string {
@@ -51,6 +55,34 @@ function initialKeyFor(song: Song | undefined): string {
   return keysWithCharts.length === 1 ? keysWithCharts[0] : "";
 }
 
+const NO_SONG = {};
+
+/** Says what is left to do about the chart of a song that was just added. */
+function describeNextStep(added: SetlistSong): string {
+  const readiness = computeRowReadiness(added);
+
+  if (readiness.kind === "which-key") {
+    return " Next, set the page key of its chart.";
+  }
+
+  if (readiness.kind === "ready") {
+    return readiness.checkCount ? ` ${pluralize(readiness.checkCount, "chord")} to check.` : "";
+  }
+
+  const { files, isWrongKey, unread } = pickCharts(added.song, added.key);
+  const notice = findNoticedChart(files, {
+    askedKey: added.key,
+    isReading: files.some(isReadingStatus),
+    isWrongKey,
+    isReadingPointless: !unread?.length,
+  })?.notice;
+  const hasFailed = files.some(({ reading }) => reading?.status === "failed");
+
+  return notice && !notice.wait && (hasFailed || notice.actions.length === 0)
+    ? ` ${notice.text}`
+    : "";
+}
+
 interface AddSongDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
@@ -58,6 +90,8 @@ interface AddSongDialogProps {
   songsNotInSetlist: Song[];
   /** Rejects, after telling the person why, when the song was not added. */
   onSongAdded: (newSong: SetlistSong) => Promise<void>;
+  /** Opens the chords to check on a song's chart. */
+  onCheckChords: (songId: string) => void;
   setlists: Setlist[];
 }
 
@@ -67,6 +101,7 @@ export function AddSongDialog({
   setlist,
   songsNotInSetlist,
   onSongAdded,
+  onCheckChords,
   setlists,
 }: AddSongDialogProps) {
   const { songs } = useSongs();
@@ -90,6 +125,7 @@ export function AddSongDialog({
     songs.find((song) => song.id === selectedSongInModal?.id) ?? selectedSongInModal;
 
   const readCharts = useReadCharts();
+  const { notice, pick } = useSongNotice(selectedSong ?? NO_SONG, addSongForm.key);
 
   const handleKeyChange = (key: string) => {
     setAddSongForm((prev) => ({ ...prev, key }));
@@ -170,16 +206,19 @@ export function AddSongDialog({
       setShowNotes(false);
       onOpenChange(false);
 
-      const selectedKeyLabel = `Key ${addSongForm.key}`;
+      const readiness = computeRowReadiness(newSong);
+      const hasChordsToCheck = readiness.kind === "ready" && Boolean(readiness.checkCount);
 
       // Success toast with optional action to upload a file if missing
       const hasChart = files.length > 0;
       toast.success("Song added", {
         description: hasChart
-          ? `${song.title} was added in ${selectedKeyLabel}.`
-          : `${song.title} was added in ${selectedKeyLabel}. It has no chart yet. Upload one now or later from the song page.`,
+          ? `${song.title} is in ${addSongForm.key}.${describeNextStep(newSong)}`
+          : `${song.title} is in ${addSongForm.key}. It has no chart yet. Upload one now or later from the song page.`,
         action: hasChart
-          ? undefined
+          ? hasChordsToCheck
+            ? { label: "Check", onClick: () => onCheckChords(song.id) }
+            : undefined
           : {
               label: "Upload chart",
               onClick: () => navigate({ to: "/song/$id", params: { id: song.id } }),
@@ -208,11 +247,15 @@ export function AddSongDialog({
         onOpenChange(open);
       }}
     >
-      <DialogContent className="sm:max-w-md w-[95vw] sm:w-full overflow-y-auto max-h-[90vh] p-4">
+      <DialogContent
+        className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto"
+        // A tap beside the dialog is easy to make by accident, and would drop the picked song or what was typed.
+        onInteractOutside={(eventArgs) =>
+          (addSongForm.songId || activeTab === "create") && eventArgs.preventDefault()
+        }
+      >
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold">
-            Add song to setlist
-          </DialogTitle>
+          <DialogTitle>Add song to setlist</DialogTitle>
         </DialogHeader>
         <Tabs
           value={activeTab}
@@ -296,12 +339,15 @@ export function AddSongDialog({
           <TabsContent value="existing">
             <div className="space-y-4">
               <div className="space-y-2 flex flex-col gap-2">
-                <Label className="text-sm font-medium">Select song</Label>
+                <Label>Song</Label>
                 <SongSearchCombobox
                   songs={songsNotInSetlist}
                   value={addSongForm.songId}
                   onSelect={(songId) => {
                     const selected = songs.find((s) => s.id === songId);
+
+                    // A message from the last song added would lie over the Add button.
+                    toast.dismiss();
                     setSelectedSongInModal(selected || null);
                     setAddSongForm((prev) => ({
                       ...prev,
@@ -319,17 +365,24 @@ export function AddSongDialog({
               </div>
               {selectedSong && (
                 <div className="flex flex-col gap-3">
-                  <Label className="text-sm font-medium">Key</Label>
-                  <KeyChips
-                    selectedKey={addSongForm.key}
-                    onSelect={handleKeyChange}
-                    chartCounts={countChartsByKey(selectedSong.keyedFiles)}
-                  />
+                  <Label>Key</Label>
                   <SuggestedKeys
                     songId={addSongForm.songId}
                     setlists={setlists}
                     selectedKey={addSongForm.key}
                     onSelectKey={handleKeyChange}
+                  />
+                  <KeyPicker
+                    selectedKey={addSongForm.key}
+                    onSelect={handleKeyChange}
+                    uploadedKeys={listUploadedKeys(selectedSong.keyedFiles)}
+                    doubtfulKeys={pick.files.flatMap(listDoubtfulKeys)}
+                    detail={
+                      notice?.wait
+                        ? notice.text
+                        : describeSongKey(selectedSong, addSongForm.key)
+                    }
+                    isWaiting={Boolean(notice?.wait)}
                   />
                   <FileSection
                     selectedSong={selectedSong}
@@ -340,11 +393,10 @@ export function AddSongDialog({
               {addSongForm.songId && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium">Section order</Label>
+                    <Label>Section order</Label>
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 px-2 text-xs"
                       onClick={() =>
                         setAddSongForm((prev) => ({
                           ...prev,
@@ -373,11 +425,10 @@ export function AddSongDialog({
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm font-medium">Notes</Label>
+                  <Label>Notes</Label>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 px-2 text-xs"
                     onClick={() => setShowNotes((v) => !v)}
                   >
                     {showNotes ? "Hide" : "Add notes"}
@@ -408,29 +459,29 @@ export function AddSongDialog({
         </Tabs>
 
         {activeTab === "existing" && (
-          <DialogFooter className="sticky -bottom-4 -mx-4 -mb-4 border-t border-hairline bg-surface-overlay px-4 py-3">
+          <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 flex-row justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
             <Button
-              variant="outline"
+              variant="ghost"
               onClick={() => {
                 resetState();
                 onOpenChange(false);
               }}
-              className="px-4"
             >
               Cancel
             </Button>
+            {/* The likely answer to an open question is the one gold button then. */}
             <Button
+              variant={pick.files.some(needsKeyAnswer) ? "outline" : "default"}
               onClick={handleAddNewSong}
-              className="px-4"
               disabled={isAddingSong || !selectedSongInModal || !addSongForm.key}
             >
               {isAddingSong ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Adding...
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Adding
                 </>
               ) : (
-                "Add song"
+                addSongForm.key ? `Add in ${addSongForm.key}` : "Add song"
               )}
             </Button>
           </DialogFooter>

@@ -1,4 +1,4 @@
-type ServiceErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid" | "conflict";
+type ServiceErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid" | "conflict" | "busy";
 
 class ServiceError extends Error {
   code: ServiceErrorCode;

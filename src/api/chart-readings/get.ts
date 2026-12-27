@@ -12,7 +12,7 @@ const NO_READINGS: ReadonlyMap<string, ChartReading> = new Map();
 function useGetChartReadings({ songFileIds }: { songFileIds: string[] }) {
   // A file that was only just picked has a made-up id until its song is saved.
   const savedIds = [...new Set(songFileIds)].filter(canHoldInk).sort();
-  const { data, isPending, isError } = useQuery({
+  const { data, isFetching, isError } = useQuery({
     queryKey: chartReadingKeys.list(savedIds),
     queryFn: () => listChartReadingsFn({ data: { songFileIds: savedIds } }),
     enabled: savedIds.length > 0,
@@ -21,11 +21,19 @@ function useGetChartReadings({ songFileIds }: { songFileIds: string[] }) {
     placeholderData: (previous) => previous,
   });
   const readingsByFileId = useMemo(
-    () => (data ? new Map(data.map((reading) => [reading.songFileId, reading])) : NO_READINGS),
+    () =>
+      data
+        ? new Map(
+            // One that is not finished has no chords yet, which would pass for a chart without any.
+            data
+              .filter(({ status }) => status !== "reading" && status !== "failed")
+              .map((reading) => [reading.songFileId, reading]),
+          )
+        : NO_READINGS,
     [data],
   );
 
-  return { readingsByFileId, isPending: isPending && savedIds.length > 0, isError };
+  return { readingsByFileId, isFetching, isError };
 }
 
 export { useGetChartReadings };

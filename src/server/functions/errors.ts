@@ -11,6 +11,7 @@ const STATUS_BY_CODE: Record<ServerFnErrorCode, number> = {
   not_found: 404,
   invalid: 400,
   conflict: 409,
+  busy: 503,
   internal: 500,
 };
 

@@ -75,8 +75,11 @@ interface SetlistSongRowProps {
   onEdit: (song: SetlistSong) => void;
   onRemove: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
+  onCheckChords?: (songId: string) => void;
   isOverlay?: boolean;
   rowState: RowState;
+  /** The key and capo this person plays, when it isn't the team's. */
+  ownShape?: string;
 }
 
 const SetlistSongRow = React.memo(function SetlistSongRow({
@@ -86,8 +89,10 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onEdit,
   onRemove,
   onResolveBlocker = () => {},
+  onCheckChords,
   isOverlay = false,
   rowState,
+  ownShape,
 }: SetlistSongRowProps) {
   const [showRemoveDialog, setShowRemoveDialog] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -165,7 +170,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         layout
         transition={{ duration: 0.15, ease: [0.25, 1, 0.5, 1] }}
         className={cn(
-          "group relative flex items-center gap-3 border-b border-hairline px-2 py-3",
+          "group relative flex items-center gap-2 border-b border-hairline px-2 py-3 sm:gap-3",
           "transition-colors duration-fast ease-out-quart",
           "hover:bg-surface-elevated",
           isDragging && "opacity-40",
@@ -192,7 +197,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         </button>
 
         {/* Position number (mono) */}
-        <span className="text-mono text-fg-dim w-6 text-right shrink-0">
+        <span className="text-mono text-fg-dim w-4 text-right sm:w-6 shrink-0">
           {index + 1}
         </span>
 
@@ -212,6 +217,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
             ) : null}
           </div>
           <SetlistRowMemo memo={rowState.memo} />
+          {ownShape ? <p className="text-label text-fg-muted">You play {ownShape}</p> : null}
           {song.notes ? (
             <div className="mt-1 flex items-start gap-1.5">
               <StickyNoteIcon
@@ -230,6 +236,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           <SetlistRowChip
             state={rowState.readiness}
             onResolveBlocker={(target) => onResolveBlocker(song.id, target)}
+            onCheckChords={() => onCheckChords?.(song.songId)}
           />
         </div>
 
@@ -371,7 +378,11 @@ interface SetlistSongListProps {
   rowsBySetlistSongId?: ReadonlyMap<string, RowState>;
   /** Says, by song id, which keys changed since this person last looked. */
   keyChangeNotices?: ReadonlyMap<string, string>;
+  /** The keys and capos this person plays in place of the team's, by song id. */
+  ownShapes?: ReadonlyMap<string, string>;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
+  /** Opens the chords to check on a song's chart. */
+  onCheckChords?: (songId: string) => void;
 }
 
 const NO_NOTICES: ReadonlyMap<string, string> = new Map();
@@ -391,7 +402,9 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onAdd,
   rowsBySetlistSongId = new Map(),
   keyChangeNotices = NO_NOTICES,
+  ownShapes,
   onResolveBlocker = () => {},
+  onCheckChords,
 }: SetlistSongListProps) {
   if (songs.length === 0) {
     return (
@@ -429,6 +442,8 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onEdit={onEdit}
               onRemove={onRemove}
               onResolveBlocker={onResolveBlocker}
+              onCheckChords={onCheckChords}
+              ownShape={ownShapes?.get(song.songId)}
               rowState={withKeyChange(rowState, keyChangeNotices.get(song.songId))}
             />
           );

@@ -1,7 +1,8 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { KeyedSongFiles, Song, SongFile } from '@/types';
 import type { ChartReading, ChartReadingSummary } from '@/types/chart-reading';
 
@@ -34,11 +35,11 @@ vi.mock('@/api/chart-readings/get', () => ({
 const readChart = vi.hoisted(() => vi.fn());
 const setChartKey = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/chart-reading/read-chart', () => ({ readChart }));
+vi.mock('@/lib/chart-reading/read-chart', () => ({ hurryCharts: vi.fn(), readChart }));
 
 vi.mock('@/api/chart-readings/put', () => ({
   useSetChartKey: () => ({ mutate: setChartKey, isPending: false }),
-  useEditChartChords: () => ({ mutate: vi.fn(), isPending: false }),
+  useEditChartChords: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 const inkSummaries = new Map<string, { strokeCount: number; setlistCount: number }>();
@@ -103,6 +104,12 @@ function makeSong(keyedFiles: KeyedSongFiles, id = 'song-1'): Song {
     updatedAt: '',
     keyedFiles,
   };
+}
+
+/** Picks an item from the menu of the only chart. */
+async function pickFromMenu(name: string) {
+  await userEvent.click(screen.getByRole('button', { name: /^More for/ }));
+  await userEvent.click(await screen.findByRole('menuitem', { name }));
 }
 
 function renderManager(song: Song) {
@@ -180,7 +187,7 @@ describe('SongFileManager', () => {
           status: 'ready',
           key: 'G',
           unsureCount: 0,
-          needsKeyCheck: false,
+          misprintCount: 0,
           ...reading,
         },
       };
@@ -191,7 +198,7 @@ describe('SongFileManager', () => {
         songFileId: SAVED_FILE_ID,
         status: 'ready',
         unsureCount: 0,
-        needsKeyCheck: false,
+        misprintCount: 0,
         pages: [
           {
             page: 1,
@@ -220,33 +227,55 @@ describe('SongFileManager', () => {
       fireEvent.click(screen.getByRole('button', { name: 'A' }));
       expect(screen.getByText('A/C#')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'G, 1 chart' }));
+      fireEvent.click(screen.getByRole('button', { name: 'G, original' }));
       expect(screen.queryByText('A/C#')).not.toBeInTheDocument();
     });
 
-    it('should offer no other key while a chord still has to be checked', () => {
+    it('should move a chart with unsure chords, mark them, and offer to check them', () => {
       readChords();
-      renderManager(makeSong({ G: [makeReadFile({ status: 'review', unsureCount: 2 })] }));
+      readings.get(SAVED_FILE_ID)!.pages[0].chords[0].isSure = false;
+      renderManager(makeSong({ G: [makeReadFile({ status: 'review', unsureCount: 1 })] }));
 
-      expect(screen.getByText('2 chords to check before its key can change')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Check' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+
+      expect(screen.getByText('A/C#?')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Check' })).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'A' })).not.toBeInTheDocument();
     });
 
-    it.each([
-      [undefined, 'Read chords'],
-      [{ status: 'failed' }, 'Try again'],
-    ] as const)('should read a chart that is %o when asked to', async (reading, label) => {
-      renderManager(makeSong({ G: [makeReadFile(reading)] }));
+    it('should not move a chart while nobody knows which key is on the page', () => {
+      readChords();
+      renderManager(
+        makeSong({ G: [makeReadFile({ status: 'review', key: 'D' })] })
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'A' }));
 
-      fireEvent.click(screen.getByRole('button', { name: label }));
+      expect(screen.queryByText('A/C#')).not.toBeInTheDocument();
+      expect(screen.getByText(/your answer is for the whole team/i)).toBeInTheDocument();
+    });
+
+    it('should read the open chart before anyone picks a key', async () => {
+      const fileId = 'a1b0a0ae-0f6c-4d0e-9d0a-6a1f2f1c7b11';
+
+      renderManager(makeSong({ G: [{ ...makeReadFile(), id: fileId }] }));
 
       await waitFor(() =>
         expect(readChart).toHaveBeenCalledWith(
-          expect.objectContaining({ id: SAVED_FILE_ID }),
+          expect.objectContaining({ id: fileId }),
           expect.anything()
         )
       );
+    });
+
+    it('should offer another try when a chart could not be read', async () => {
+      renderManager(makeSong({ G: [makeReadFile({ status: 'failed' })] }));
+
+      expect(readChart).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+
+      await waitFor(() => expect(readChart).toHaveBeenCalledTimes(1));
+      fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(readChart).toHaveBeenCalledTimes(2));
     });
 
     it('should read an unread chart once when keys are tapped, and say it is changing', async () => {
@@ -264,10 +293,8 @@ describe('SongFileManager', () => {
     it('should offer the key on the page when a chart was saved under one that cannot be right', () => {
       renderManager(makeSong({ B: [makeReadFile({ key: 'C' })] }));
 
-      expect(
-        screen.getByText('Saved as written in B, but the page looks like C')
-      ).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: "It's in C" }));
+      expect(screen.getByText(/Saved as B, but its chords look like C\./)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: "Page is in C" }));
 
       expect(setChartKey).toHaveBeenCalledWith(
         { songFileId: SAVED_FILE_ID, musicalKey: 'C' },
@@ -275,14 +302,64 @@ describe('SongFileManager', () => {
       );
     });
 
-    it('should let a person set the key of a chart that has none', () => {
-      renderManager({ ...makeSong({}), files: [makeReadFile({ status: 'sheet_music' })] });
+    it('should ask again before it keeps a key the chords do not look like', () => {
+      renderManager(makeSong({ E: [makeReadFile({ key: 'D' })] }));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Set key' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Page is in E' }));
+
+      expect(setChartKey).not.toHaveBeenCalled();
+      expect(screen.getByText(/Keep E anyway\?/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Page is in D' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Keep E' }));
+
+      expect(setChartKey).toHaveBeenCalledWith(
+        { songFileId: SAVED_FILE_ID, musicalKey: 'E', isOverruling: true },
+        expect.anything()
+      );
+    });
+
+    it('should ask again when the chords turn up while the page key is being picked', () => {
+      const { rerender } = renderManager({
+        ...makeSong({}),
+        files: [makeReadFile({ status: 'sheet_music', key: undefined })],
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set page key' }));
+      rerender(
+        <SongFileManager
+          song={makeSong({ E: [makeReadFile({ key: 'E', readKey: 'E' })] })}
+          onFilesChange={vi.fn()}
+        />
+      );
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'G' }));
+
+      expect(setChartKey).not.toHaveBeenCalled();
+      expect(screen.getByText(/Keep G anyway\?/)).toBeInTheDocument();
+    });
+
+    it('should not argue for a key that a person decided on against the chords', async () => {
+      renderManager(makeSong({ G: [makeReadFile({ key: 'G', readKey: 'D' })] }));
+
+      await pickFromMenu('Change page key');
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'D' })
+      );
+
+      expect(setChartKey).toHaveBeenCalledWith(
+        { songFileId: SAVED_FILE_ID, musicalKey: 'D', isOverruling: false },
+        expect.anything()
+      );
+    });
+
+    it('should let a person set the key of a chart that has none', () => {
+      renderManager({ ...makeSong({}), files: [makeReadFile({ status: 'sheet_music', key: undefined })] });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set page key' }));
       fireEvent.click(screen.getAllByRole('button', { name: 'D' }).at(-1) as HTMLElement);
 
       expect(setChartKey).toHaveBeenCalledWith(
-        { songFileId: SAVED_FILE_ID, musicalKey: 'D' },
+        { songFileId: SAVED_FILE_ID, musicalKey: 'D', isOverruling: false },
         expect.anything()
       );
     });
@@ -307,24 +384,24 @@ describe('SongFileManager', () => {
   });
 
   describe('deleting a chart', () => {
-    it('should read as before when the file has no markings', () => {
+    it('should read as before when the file has no markings', async () => {
       inkSummaries.set(SAVED_FILE_ID, { strokeCount: 0, setlistCount: 0 });
       renderManager(makeSong({ G: [{ ...makeFile('g.png'), id: SAVED_FILE_ID }] }));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
+      await pickFromMenu('Delete');
 
-      expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent(
         /^Remove file\?Permanently delete g\.png from this song\. This cannot be undone\.Cancel/
       );
     });
 
-    it('should say that markings go with the file, and for how many setlists', () => {
+    it('should say that markings go with the file, and for how many setlists', async () => {
       inkSummaries.set(SAVED_FILE_ID, { strokeCount: 14, setlistCount: 2 });
       renderManager(makeSong({ G: [{ ...makeFile('g.png'), id: SAVED_FILE_ID }] }));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
+      await pickFromMenu('Delete');
 
-      expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      expect(await screen.findByRole('alertdialog')).toHaveTextContent(
         "This cannot be undone. It has markings, including some for 2 setlists. They'll be deleted too."
       );
     });
@@ -368,7 +445,7 @@ describe('SongFileManager', () => {
 
       const outgoingImage = screen.getByAltText('g.png');
 
-      fireEvent.click(screen.getByRole('button', { name: 'E, 1 chart' }));
+      fireEvent.click(screen.getByRole('button', { name: 'E, original' }));
 
       const incomingImage = screen.getByAltText('e.png');
 

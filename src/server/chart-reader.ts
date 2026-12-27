@@ -3,7 +3,14 @@ import { z } from "zod";
 
 type PageImage = { width: number; height: number; jpeg: Uint8Array };
 type PixelBox = [left: number, top: number, right: number, bottom: number];
-type FoundChord = { chord: string; box: PixelBox; erase: PixelBox[]; isSure: boolean };
+type FoundChord = {
+  chord: string;
+  box: PixelBox;
+  erase: PixelBox[];
+  isSure: boolean;
+  /** What the page says, for a chord that was moved because the handwriting skipped it. */
+  printed?: string;
+};
 type PageFindings = {
   kind: "chords" | "sheet_music" | "no_chords";
   key: string;
@@ -40,10 +47,11 @@ Give for each chord:
 - "box": [left, top, right, bottom] in pixels of this image, tight around where the chord is printed, raised letters included. A slash chord is one chord with one box.
 - "erase": boxes for other ink that shows the same chord and must be covered too, such as the handwritten letter next to a printed chord. Usually empty.
 - "sure": false when a person should check the chord.
+- "printed": empty, except for a skipped chord as described below.
 
 Handwriting wins. Many charts are printed in one key with new chords written over or beside the printed ones. A printed chord and the handwriting that replaces it are ONE entry: "chord" is what the handwriting says, "box" is the printed chord, and "erase" holds the handwriting. The new chord is not always the same distance from the printed one, so read what is written. Handwriting with no printed chord beside it is its own entry, boxed where it is written. A chord that is scribbled out with nothing written in its place is not played, so leave it out.
 
-If the handwriting moved most of the chart to a new key but skipped a printed chord, move that chord the same distance as the rest, and set "sure" to false.
+If the handwriting moved most of the chart to a new key but skipped a printed chord, move that chord the same distance as the rest, set "sure" to false, and give the name that is on the page in "printed".
 
 "key" is the key the chords are in after all of that, judged from the chords and not from a title or label. Use a minor key only when the song clearly rests on its minor chord.
 
@@ -62,12 +70,13 @@ const FINDINGS_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["chord", "box", "erase", "sure"],
+        required: ["chord", "box", "erase", "sure", "printed"],
         properties: {
           chord: { type: "string" },
           box: BOX_SCHEMA,
           erase: { type: "array", items: BOX_SCHEMA },
           sure: { type: "boolean" },
+          printed: { type: "string" },
         },
       },
     },
@@ -84,6 +93,7 @@ const findingsSchema = z.object({
       box: boxSchema,
       erase: z.array(boxSchema),
       sure: z.boolean(),
+      printed: z.string(),
     }),
   ),
 });
@@ -135,11 +145,12 @@ async function findChords(
     findings: {
       kind: parsed.kind,
       key: parsed.key,
-      chords: parsed.chords.map(({ chord, box, erase, sure }) => ({
+      chords: parsed.chords.map(({ chord, box, erase, sure, printed }) => ({
         chord,
         box,
         erase,
         isSure: sure,
+        ...(printed && printed !== chord ? { printed } : {}),
       })),
     },
   };

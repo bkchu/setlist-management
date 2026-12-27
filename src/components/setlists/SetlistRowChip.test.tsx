@@ -32,8 +32,23 @@ describe('SetlistRowChip', () => {
     expect(onResolve).toHaveBeenCalledWith('add-chart');
   });
 
-  it('does not render ready chip as a button', () => {
-    render(<SetlistRowChip state={{ kind: 'ready', key: 'E' }} onResolveBlocker={vi.fn()} />);
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  it('should open the song from its key and the chords from what is left to check', async () => {
+    const onResolve = vi.fn();
+    const onCheckChords = vi.fn();
+    render(
+      <SetlistRowChip
+        state={{ kind: 'ready', key: 'E', checkCount: 4 }}
+        onResolveBlocker={onResolve}
+        onCheckChords={onCheckChords}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Check 4 chords' }));
+    expect(onCheckChords).toHaveBeenCalledOnce();
+    expect(onResolve).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: /key e/i }));
+    expect(onResolve).toHaveBeenCalledWith('pick-key');
+    expect(onCheckChords).toHaveBeenCalledOnce();
   });
 });

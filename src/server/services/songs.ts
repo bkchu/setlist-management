@@ -5,7 +5,7 @@ import { getStorage } from "@/server/storage";
 import type { KeyedSongFiles, SectionOrder, Song, SongFile } from "@/types";
 import { isUuid, requireMembership, requireRowMembership } from "./access";
 import type { Actor } from "./access";
-import { toReadingSummary } from "./chart-reading-summary";
+import { readingSummaryColumns, toReadingSummary } from "./chart-reading-summary";
 import type { ReadingSummaryRow } from "./chart-reading-summary";
 import { ServiceError } from "./errors";
 import { isUploadPath } from "./song-files";
@@ -124,13 +124,7 @@ async function loadSongFileRows(
   const rows = await database
     .select({
       file: songFiles,
-      reading: {
-        status: chartReadings.status,
-        musicalKey: chartReadings.musicalKey,
-        unsureCount: chartReadings.unsureCount,
-        needsKeyCheck: chartReadings.needsKeyCheck,
-        startedAt: chartReadings.startedAt,
-      },
+      reading: readingSummaryColumns,
     })
     .from(songFiles)
     .leftJoin(chartReadings, eq(chartReadings.songFileId, songFiles.id))

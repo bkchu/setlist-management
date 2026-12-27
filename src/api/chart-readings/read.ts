@@ -26,9 +26,17 @@ function readUploadedCharts(queryClient: QueryClient, song: Song, paths: string[
   );
 
   charts.forEach((chart) => {
-    readAndRefresh(queryClient, chart).catch((error: unknown) => {
-      console.error("Could not read an uploaded chart", error);
-    });
+    // Goes through the same list as a reading someone asks for, so no screen starts a second one.
+    queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: readChartMutationKey,
+        mutationFn: (uploadedChart: ReadableChart) => readAndRefresh(queryClient, uploadedChart),
+      })
+      .execute(chart)
+      .catch((error: unknown) => {
+        console.error("Could not read an uploaded chart", error);
+      });
   });
 }
 

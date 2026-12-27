@@ -1,5 +1,6 @@
 import { MAX_NOTES_LENGTH } from "@/lib/limits";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -14,8 +15,10 @@ import { Textarea } from "@/components/ui/textarea";
 import type { SetlistSongChanges } from "@/api/setlists/put";
 import { FileSection } from "@/components/setlists/FileSection";
 import { useReadCharts } from "@/hooks/use-read-charts";
+import { useSongNotice } from "@/hooks/use-song-notice";
 import { useSongs } from "@/hooks/use-songs";
-import { pickCharts } from "@/lib/chords/chart-key";
+import { listDoubtfulKeys, needsKeyAnswer, pickCharts } from "@/lib/chords/chart-key";
+import { describeSongKey, describeTeamChange } from "@/lib/chords/chart-notice";
 import {
   normalizeSectionOrder,
   SetlistSong,
@@ -25,11 +28,15 @@ import {
   Loader2Icon,
   StickyNoteIcon,
 } from "lucide-react";
-import { KeyChips, countChartsByKey } from "@/components/songs/key-chips";
+import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
+
+const NO_SONG = {};
 
 interface EditSongDialogProps {
   editingSong: SetlistSong | null;
+  /** A key to start with in place of the saved one, for someone who came to give the team the key they are looking at. */
+  suggestedKey?: string;
   onOpenChange: (isOpen: boolean) => void;
   /** Gets only the fields that were edited; the dialog stays open when it rejects. */
   onSave: (setlistSongId: string, changes: SetlistSongChanges) => Promise<void>;
@@ -59,6 +66,7 @@ function getChanges(
 
 export function EditSongDialog({
   editingSong,
+  suggestedKey,
   onOpenChange,
   onSave,
 }: EditSongDialogProps) {
@@ -72,18 +80,21 @@ export function EditSongDialog({
 
   useEffect(() => {
     if (editingSong) {
+      // A message from the last save would lie over the Save button.
+      toast.dismiss();
+
       const opened = {
         ...editingSong,
         sectionOrder: normalizeSectionOrder(editingSong.sectionOrder),
       };
 
       setOpenedSong(opened);
-      setEditableSong(opened);
+      setEditableSong({ ...opened, key: suggestedKey || opened.key });
     } else {
       setOpenedSong(null);
       setEditableSong(null);
     }
-  }, [editingSong]);
+  }, [editingSong, suggestedKey]);
 
   const handleSave = async () => {
     if (openedSong && editableSong?.id) {
@@ -138,15 +149,32 @@ export function EditSongDialog({
     ? songs.find((s) => s.id === editingSong.songId)
     : null;
 
+  const chartSong = songInDb ?? editingSong?.song ?? NO_SONG;
+  const { notice, pick } = useSongNotice(chartSong, editableSong?.key ?? "");
+  const hasChanges = Boolean(
+    openedSong && editableSong && Object.keys(getChanges(openedSong, editableSong)).length > 0,
+  );
+  const hasNewKey = Boolean(editableSong?.key) && editableSong?.key !== openedSong?.key;
+
+  /** Says what the picked key does to the team's, or how far the team's is from the chart. */
+  const describePickedKey = () =>
+    openedSong?.key && editableSong?.key && hasNewKey
+      ? describeTeamChange(openedSong.key, editableSong.key)
+      : describeSongKey(chartSong, editableSong?.key ?? "");
+
   return (
     <Dialog open={!!editingSong} onOpenChange={(open) => onOpenChange(open)}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto"
+        // A tap beside the dialog is easy to make by accident, and would drop what was changed.
+        onInteractOutside={(eventArgs) => hasChanges && eventArgs.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle className="truncate">
             {editingSong?.song.title || "Edit song"}
           </DialogTitle>
-          <DialogDescription className="truncate">
-            {editingSong?.song.artist || "Update key and notes for this setlist."}
+          <DialogDescription>
+            Changes here are for the whole team.
           </DialogDescription>
         </DialogHeader>
 
@@ -154,15 +182,18 @@ export function EditSongDialog({
           <div className="flex min-w-0 flex-col gap-5">
             <div className="flex flex-col gap-2">
               <Label>Key</Label>
-              <KeyChips
+              <KeyPicker
                 selectedKey={editableSong.key ?? ""}
                 onSelect={handleKeyChange}
-                chartCounts={countChartsByKey(songInDb?.keyedFiles)}
+                uploadedKeys={listUploadedKeys(songInDb?.keyedFiles)}
+                teamKey={openedSong?.key || undefined}
+                isForTeam
+                doubtfulKeys={pick.files.flatMap(listDoubtfulKeys)}
+                detail={
+                  notice?.wait ? notice.text : describePickedKey()
+                }
+                isWaiting={Boolean(notice?.wait)}
               />
-              <p className="text-label text-fg-dim">
-                The team sees the new key once you save. A dot marks the keys a chart was
-                uploaded in.
-              </p>
             </div>
 
             <FileSection
@@ -184,7 +215,7 @@ export function EditSongDialog({
                   }
                   onClick={handleResetSectionOrder}
                 >
-                  Reset to default
+                  Use default
                 </Button>
               </div>
               <SectionOrderEditor
@@ -212,13 +243,18 @@ export function EditSongDialog({
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-1.5 pt-2">
+            <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
               <DialogClose asChild>
                 <Button type="button" variant="ghost" disabled={isSaving}>
                   Cancel
                 </Button>
               </DialogClose>
-              <Button onClick={handleSave} disabled={isSaving}>
+              {/* The likely answer to an open question is the one gold button then. */}
+              <Button
+                variant={pick.files.some(needsKeyAnswer) ? "outline" : "default"}
+                onClick={handleSave}
+                disabled={isSaving}
+              >
                 {isSaving ? (
                   <>
                     <Loader2Icon
@@ -228,7 +264,7 @@ export function EditSongDialog({
                     Saving
                   </>
                 ) : (
-                  "Save changes"
+                  hasNewKey ? `Save in ${editableSong.key}` : "Save changes"
                 )}
               </Button>
             </div>

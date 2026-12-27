@@ -1,5 +1,7 @@
-import { describeKeyChange } from "@/lib/chords/chart-copy";
+import { describeKeyChange } from "@/lib/chords/chart-notice";
+import { isSameKey } from "@/lib/chords/chord";
 
+/** `key` is the same as `teamKey` for someone who chose to stay in the team's key. */
 type OwnKey = { key: string; teamKey: string };
 /** What this device remembers about one setlist, by song id: the team keys already seen and the person's own keys. */
 type SetlistKeyMemory = { seen: Record<string, string>; own: Record<string, OwnKey> };
@@ -37,7 +39,12 @@ function noteFirstKeys(memory: SetlistKeyMemory, teamKeys: TeamKeys): SetlistKey
     : { ...memory, seen: { ...memory.seen, ...Object.fromEntries(added) } };
 }
 
-/** Returns the person's own key for a song, or undefined once the team's key has changed since they picked it. */
+/** Tells whether two team keys are the same one; a song may have none, and that is the same as none. */
+function isSameTeamKey(first: string, second: string | undefined): boolean {
+  return first === (second ?? "") || isSameKey(first, second ?? "");
+}
+
+/** Returns the person's own key for a song, which may be the team's under another name, or undefined once the team's key has changed since they picked it. */
 function getOwnKey(
   memory: SetlistKeyMemory,
   songId: string,
@@ -45,7 +52,24 @@ function getOwnKey(
 ): string | undefined {
   const own = memory.own[songId];
 
-  return own && own.teamKey === teamKey ? own.key : undefined;
+  // The leader may write the same key another way, Gb for F#, which takes nothing away from anyone.
+  return own &&
+    isSameTeamKey(own.teamKey, teamKey) &&
+    own.key !== own.teamKey &&
+    own.key !== teamKey
+    ? own.key
+    : undefined;
+}
+
+/** Tells whether someone already chose a key for a song in this setlist, their own or the team's. */
+function hasChosenKey(
+  memory: SetlistKeyMemory,
+  songId: string,
+  teamKey: string | undefined,
+): boolean {
+  const own = memory.own[songId];
+
+  return Boolean(own && isSameTeamKey(own.teamKey, teamKey));
 }
 
 /** Drops the person's own key for a song. */
@@ -60,12 +84,28 @@ function describeChange(
   teamKey: string | undefined,
 ): string | undefined {
   const seenKey = memory.seen[songId];
-  const change = seenKey && teamKey ? describeKeyChange(seenKey, teamKey) : undefined;
 
-  return change && memory.own[songId] ? `${change}. Your own key was cleared` : change;
+  return seenKey && teamKey ? describeKeyChange(seenKey, teamKey) : undefined;
 }
 
-/** Forgets the notice for a song, because its chart is open in the team's current key. */
+/** Returns the own key a person loses because the team's key changed, so they can be offered it back. */
+function getDroppedKey(
+  memory: SetlistKeyMemory,
+  songId: string,
+  teamKey: string | undefined,
+): string | undefined {
+  const own = memory.own[songId];
+
+  return own &&
+    teamKey &&
+    !isSameKey(own.teamKey, teamKey) &&
+    !isSameKey(own.key, own.teamKey) &&
+    !isSameKey(own.key, teamKey)
+    ? own.key
+    : undefined;
+}
+
+/** Forgets the notice for a song and the own key it cost, because its chart is open in the team's current key. */
 function markSeen(
   memory: SetlistKeyMemory,
   songId: string,
@@ -77,27 +117,27 @@ function markSeen(
 
   return {
     seen: { ...memory.seen, [songId]: teamKey },
-    own: getOwnKey(memory, songId, teamKey) ? memory.own : withoutOwnKey(memory.own, songId),
+    own: hasChosenKey(memory, songId, teamKey) ? memory.own : withoutOwnKey(memory.own, songId),
   };
 }
 
-/** Sets the person's own key for a song; leaving it out, or picking the team's key, goes back to the team. */
+/** Sets the person's own key for a song; leaving it out, or picking the team's key, stays with the team in this setlist. Either way they have answered for the team's current key. */
 function setOwnKey(
   memory: SetlistKeyMemory,
   songId: string,
   { key, teamKey }: { key?: string; teamKey: string },
 ): SetlistKeyMemory {
-  const own = withoutOwnKey(memory.own, songId);
-
   return {
-    ...memory,
-    own: key && key !== teamKey ? { ...own, [songId]: { key, teamKey } } : own,
+    seen: teamKey ? { ...memory.seen, [songId]: teamKey } : memory.seen,
+    own: { ...memory.own, [songId]: { key: key || teamKey, teamKey } },
   };
 }
 
 export {
   describeChange,
+  getDroppedKey,
   getOwnKey,
+  hasChosenKey,
   markSeen,
   noteFirstKeys,
   readSetlistKeys,

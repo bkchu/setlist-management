@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { ReactNode } from "react";
 import { Document, Page } from "react-pdf";
 import { isImage, isPDF } from "@/lib/utils";
@@ -13,6 +14,8 @@ interface ChartPageProps {
   pdfWidth: number;
   imageClassName?: string;
   onPageCount?: (pageCount: number) => void;
+  /** Gets a picture of a PDF page once it is drawn, for showing parts of it up close. */
+  onPicture?: (url: string) => void;
 }
 
 /** Shows one page of an image or PDF chart with something drawn over it, or nothing for other kinds of file. */
@@ -24,7 +27,10 @@ function ChartPage({
   pdfWidth,
   imageClassName,
   onPageCount,
+  onPicture,
 }: ChartPageProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
   if (isImage(name)) {
     return (
       <div className="relative h-fit w-fit max-w-full">
@@ -41,6 +47,12 @@ function ChartPage({
           <Page
             pageNumber={pageNumber}
             width={pdfWidth}
+            canvasRef={canvasRef}
+            onRenderSuccess={() => {
+              if (onPicture && canvasRef.current) {
+                onPicture(canvasRef.current.toDataURL("image/jpeg", 0.85));
+              }
+            }}
             renderTextLayer={false}
             renderAnnotationLayer={false}
           />

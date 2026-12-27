@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { KeyedSongFiles, SongFile } from "@/types";
 import type { ChartReadingStatus } from "@/types/chart-reading";
-import { canChangeKey, isMisfiled, listCharts, pickCharts, toChartLabel } from "./chart-key";
+import {
+  listCharts,
+  listChartsToReadAhead,
+  isMovable,
+  listDoubtfulKeys,
+  needsKeyAnswer,
+  pickCharts,
+  toChartLabel,
+} from "./chart-key";
 
 let fileCount = 0;
 
@@ -16,7 +24,7 @@ function makeFile(name: string, status?: ChartReadingStatus): SongFile {
     size: 1,
     createdAt: new Date(fileCount * 1000).toISOString(),
     updatedAt: new Date(fileCount * 1000).toISOString(),
-    ...(status ? { reading: { status, unsureCount: 0, needsKeyCheck: false } } : {}),
+    ...(status ? { reading: { status, unsureCount: 0, misprintCount: 0 } } : {}),
   };
 }
 
@@ -56,7 +64,7 @@ describe("pickCharts", () => {
     expect(pick.shift).toEqual({ from: "D", to: "E" });
   });
 
-  it.each(["review", "failed", "reading", "sheet_music"] as const)(
+  it.each(["failed", "reading", "sheet_music"] as const)(
     "should show the chart as uploaded and in the wrong key when one of its pages is %s",
     (status) => {
       const keyedFiles = { G: [makeFile("page-1", "ready"), makeFile("page-2", status)] };
@@ -67,6 +75,23 @@ describe("pickCharts", () => {
       expect(pick.isWrongKey).toBe(true);
     },
   );
+
+  it("should move a chart with unsure chords, but not one whose own key is in doubt", () => {
+    const unsure = makeFile("unsure", "review");
+    const doubtful: SongFile = {
+      ...makeFile("doubtful"),
+      reading: { status: "review", key: "D", unsureCount: 0, misprintCount: 0 },
+    };
+
+    expect(pickCharts({ keyedFiles: { G: [unsure] } }, "E").shift).toEqual({ from: "G", to: "E" });
+
+    const pick = pickCharts({ keyedFiles: { A: [makeFile("a.jpg")], G: [doubtful] } }, "E");
+
+    expect(namesOf(pick.files)).toEqual(["doubtful"]);
+    expect(pick).toMatchObject({ isWrongKey: true });
+    expect(pick.shift).toBeUndefined();
+    expect(pick.unread).toBeUndefined();
+  });
 
   it("should fall back to charts nobody named a key for", () => {
     const pick = pickCharts({ files: [makeFile("sheet", "sheet_music")], keyedFiles: {} }, "E");
@@ -116,31 +141,54 @@ describe("pickCharts for charts nobody has read", () => {
   });
 });
 
-describe("canChangeKey", () => {
-  it("should be true for one unread chart, and false for sheet music", () => {
-    expect(canChangeKey({ keyedFiles: { G: [makeFile("g.jpg")] } })).toBe(true);
-    expect(canChangeKey({ keyedFiles: { G: [makeFile("g.jpg", "sheet_music")] } })).toBe(false);
+describe("listChartsToReadAhead", () => {
+  it("should list the pages nobody has read, leaving out a page that failed", () => {
+    const pages = [makeFile("1.jpg"), makeFile("2.jpg", "failed"), makeFile("3.jpg", "ready")];
+
+    expect(namesOf(listChartsToReadAhead({ keyedFiles: { G: pages } }))).toEqual(["1.jpg"]);
+  });
+
+  it("should list nothing when another chart of the song can move already", () => {
+    const keyedFiles = { G: [makeFile("g.jpg")], D: [makeFile("d.jpg", "ready")] };
+
+    expect(listChartsToReadAhead({ keyedFiles })).toEqual([]);
   });
 });
 
-describe("isMisfiled", () => {
+describe("needsKeyAnswer", () => {
   const makeRead = (musicalKey: string, key: string): SongFile => ({
     ...makeFile("chart.jpg"),
     musicalKey,
-    reading: { status: "ready", key, unsureCount: 0, needsKeyCheck: false },
+    reading: { status: "ready", key, unsureCount: 0, misprintCount: 0 },
   });
 
-  it("should flag chords in C on a chart filed under B", () => {
-    expect(isMisfiled(makeRead("B", "C"))).toBe(true);
-  });
+  it.each(["Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B", "C", "Db"])(
+    "should ask about chords in D that are saved as %s, and not move them until then",
+    (musicalKey) => {
+      const file = makeRead(musicalKey, "D");
+
+      expect(needsKeyAnswer(file)).toBe(true);
+      expect(isMovable(file)).toBe(false);
+      expect(pickCharts({ keyedFiles: { [musicalKey]: [file] } }, "A").shift).toBeUndefined();
+    },
+  );
 
   it.each([
     ["C", "C"],
     ["E", "Em"],
     ["C", "Am"],
-    ["A", "G"],
-  ])("should accept a chart filed under %s with chords in %s", (musicalKey, key) => {
-    expect(isMisfiled(makeRead(musicalKey, key))).toBe(false);
+  ])("should accept a chart saved as %s with chords in %s", (musicalKey, key) => {
+    expect(needsKeyAnswer(makeRead(musicalKey, key))).toBe(false);
+  });
+});
+
+describe("listDoubtfulKeys", () => {
+  it("should name both keys until someone says which one the page is in", () => {
+    const file = { ...makeFile("page", "review"), musicalKey: "D" };
+    const reading = { ...file.reading!, key: "Em" };
+
+    expect(listDoubtfulKeys({ ...file, reading })).toEqual(["D", "E"]);
+    expect(listDoubtfulKeys(file)).toEqual([]);
   });
 });
 

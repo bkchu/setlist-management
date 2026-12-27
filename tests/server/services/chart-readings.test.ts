@@ -78,6 +78,7 @@ describe("chart readings", () => {
 
   beforeEach(async () => {
     await context.database.delete(chartReadingCalls);
+    await context.database.delete(chartReadings);
     findChords.mockReset();
     findChords.mockImplementation(async () => ({
       findings: createFindings(),
@@ -103,10 +104,27 @@ describe("chart readings", () => {
     return { songId: song.id, file };
   }
 
+  /** Creates a song with a few pages, filed under a key when one is given. */
+  async function createPages(
+    title: string,
+    names: string[],
+    musicalKey?: string,
+  ): Promise<{ songId: string; files: SongFile[] }> {
+    const files = names.map((name) => createUploadedFile(home.organizationId, name));
+    const song = await createSong(context.database, home.owner, {
+      organizationId: home.organizationId,
+      title,
+      ...(musicalKey ? { keyedFiles: { [musicalKey]: files } } : { files }),
+    });
+
+    return { songId: song.id, files };
+  }
+
   async function readChart(file: SongFile, ...pages: PageFindings[]): Promise<void> {
     const { runId } = await startChartReading(context.database, member, {
       songFileId: file.id,
       pageCount: Math.max(1, pages.length),
+      isRetry: true,
     });
 
     for (const [index, findings] of pages.entries()) {
@@ -138,11 +156,12 @@ describe("chart readings", () => {
     expect(song.keyedFiles?.D?.[0].reading).toEqual({
       status: "ready",
       key: "D",
+      readKey: "D",
       unsureCount: 0,
-      needsKeyCheck: false,
+      misprintCount: 0,
     });
     expect(reading.pages[0].chords[0].box).toEqual([100, 200, 180, 240]);
-    expect(reading.pages[0].chords[1].erase).toEqual([[540, 190, 600, 250]]);
+    expect(reading.pages[0].chords[1].erase).toEqual([[532, 182, 608, 258]]);
   });
 
   it("should sample the paper and ink colors around a chord", async () => {
@@ -288,7 +307,163 @@ describe("chart readings", () => {
     ).rejects.toMatchObject({ code: "invalid" });
   });
 
-  it("should ask which key is right when the chords do not match the filed key, and carry the answer to setlists", async () => {
+  it("should put chords back the way they were when an answer is undone, a removed one included", async () => {
+    const { file } = await createChart();
+
+    await readChart(file, createFindings());
+
+    const before = (await findReading(file)).pages[0].chords;
+
+    await editChartChords(context.database, member, {
+      songFileId: file.id,
+      edits: [
+        { type: "rename", id: before[0].id, chord: "Bm" },
+        { type: "remove", id: before[1].id },
+      ],
+    });
+    await editChartChords(context.database, member, {
+      songFileId: file.id,
+      edits: [
+        { type: "restore", page: 1, chord: before[0], left: { chord: "Bm", isSure: true } },
+        { type: "restore", page: 1, chord: before[1] },
+      ],
+    });
+
+    expect((await findReading(file)).pages[0].chords).toEqual(before);
+    await expect(
+      editChartChords(context.database, member, {
+        songFileId: file.id,
+        edits: [{ type: "restore", page: 1, chord: { ...before[0], box: [5, 5, 5, 5] } }],
+      }),
+    ).rejects.toMatchObject({ code: "invalid" });
+  });
+
+  it("should keep what someone else made of a chord when an older answer is undone", async () => {
+    const { file } = await createChart();
+
+    await readChart(file, createFindings());
+
+    const before = (await findReading(file)).pages[0].chords;
+
+    await editChartChords(context.database, member, {
+      songFileId: file.id,
+      edits: [
+        { type: "rename", id: before[0].id, chord: "G" },
+        { type: "remove", id: before[1].id },
+      ],
+    });
+    await editChartChords(context.database, member, {
+      songFileId: file.id,
+      edits: [
+        { type: "restore", page: 1, chord: before[0], left: { chord: "Bm", isSure: true } },
+        { type: "restore", page: 1, chord: before[1], left: { chord: "A/C#", isSure: true } },
+      ],
+    });
+
+    expect((await findReading(file)).pages[0].chords.map(({ chord }) => chord)).toEqual(["G"]);
+  });
+
+  it("should settle a page read in the minor key and one with only lyrics along with the page that was asked about", async () => {
+    const { songId, files } = await createPages("Two readings", ["one.jpg", "two.jpg", "lyrics.jpg"], "G");
+
+    await readChart(files[0], createFindings({ key: "D" }));
+    await readChart(files[1], createFindings({ key: "Bm" }));
+    await readChart(files[2], createFindings({ kind: "no_chords", key: undefined, chords: [] }));
+    await setChartKey(context.database, member, { songFileId: files[0].id, musicalKey: "D" });
+
+    const { keyedFiles } = await getSong(context.database, member, { songId });
+
+    expect(keyedFiles?.D).toHaveLength(3);
+    expect(keyedFiles?.G ?? []).toHaveLength(0);
+  });
+
+  it("should give both pages of sheet music the key someone names for one", async () => {
+    const { songId, files } = await createPages("Hymn", ["one.jpg", "two.jpg"]);
+
+    for (const file of files) {
+      await readChart(file, createFindings({ kind: "sheet_music", key: undefined, chords: [] }));
+    }
+
+    await setChartKey(context.database, member, { songFileId: files[0].id, musicalKey: "F" });
+
+    const { keyedFiles } = await getSong(context.database, member, { songId });
+
+    expect(keyedFiles?.F).toHaveLength(2);
+  });
+
+  it.each([
+    ["before", ["lyrics.jpg", "chords.jpg"]],
+    ["after", ["chords.jpg", "lyrics.jpg"]],
+  ])("should file a page with only lyrics with the chords when it is read %s them", async (_when, order) => {
+    const { songId, files } = await createPages("Lyrics page", order);
+
+    for (const file of files) {
+      await readChart(
+        file,
+        file.name === "lyrics.jpg"
+          ? createFindings({ kind: "no_chords", key: undefined, chords: [] })
+          : createFindings(),
+      );
+    }
+
+    const { keyedFiles } = await getSong(context.database, member, { songId });
+
+    expect(keyedFiles?.D).toHaveLength(2);
+  });
+
+  it("should settle every page of a song that asks the same question about its key", async () => {
+    const files = ["one.jpg", "two.jpg", "other.jpg"].map((name) =>
+      createUploadedFile(home.organizationId, name),
+    );
+    const song = await createSong(context.database, home.owner, {
+      organizationId: home.organizationId,
+      title: "Two pages",
+      keyedFiles: { G: files },
+    });
+
+    await readChart(files[0], createFindings({ key: "D" }));
+    await readChart(files[1], createFindings({ key: "D" }));
+    await readChart(files[2], createFindings({ key: "F" }));
+    await setChartKey(context.database, member, { songFileId: files[0].id, musicalKey: "D" });
+
+    const { keyedFiles } = await getSong(context.database, member, { songId: song.id });
+
+    expect(keyedFiles?.D?.map(({ id }) => id).sort()).toEqual([files[0].id, files[1].id].sort());
+    expect(keyedFiles?.D?.every(({ reading }) => reading?.key === "D")).toBe(true);
+    expect(keyedFiles?.G?.[0]).toMatchObject({ id: files[2].id, reading: { key: "F" } });
+  });
+
+  it.each([
+    ["never read", undefined],
+    ["sheet music", createFindings({ kind: "sheet_music", key: undefined, chords: [] })],
+  ])("should move a page that is %s along with the page whose key was wrong", async (_state, findings) => {
+    const { songId, files } = await createPages("Second page", ["one.jpg", "two.jpg"], "G");
+
+    if (findings) {
+      await readChart(files[1], findings);
+    }
+
+    await readChart(files[0], createFindings({ key: "D" }));
+    await setChartKey(context.database, member, { songFileId: files[0].id, musicalKey: "D" });
+
+    expect((await getSong(context.database, member, { songId })).keyedFiles?.D).toHaveLength(2);
+  });
+
+  it("should leave a page whose own chords are in the old key where it is", async () => {
+    const { songId, files } = await createPages("Two keys", ["one.jpg", "two.jpg", "lyrics.jpg"], "G");
+
+    await readChart(files[0], createFindings({ key: "D" }));
+    await readChart(files[1], createFindings({ key: "G" }));
+    await readChart(files[2], createFindings({ kind: "no_chords", key: undefined, chords: [] }));
+    await setChartKey(context.database, member, { songFileId: files[0].id, musicalKey: "D" });
+
+    const { keyedFiles } = await getSong(context.database, member, { songId });
+
+    expect(keyedFiles?.D).toHaveLength(1);
+    expect(keyedFiles?.G).toHaveLength(2);
+  });
+
+  it("should ask which key is right when the chords do not match the filed key, and leave the team's keys alone", async () => {
     const { songId, file } = await createChart("G");
     const created = await createSetlist(context.database, member, {
       organizationId: home.organizationId,
@@ -301,27 +476,56 @@ describe("chart readings", () => {
     });
 
     await readChart(file, createFindings({ key: "D" }));
-    expect(await findReading(file)).toMatchObject({ status: "review", needsKeyCheck: true });
+    expect(await findReading(file)).toMatchObject({ status: "review", key: "D" });
 
     await setChartKey(context.database, member, { songFileId: file.id, musicalKey: "D" });
 
     const song = await getSong(context.database, member, { songId });
     const updated = await getSetlist(context.database, member, { setlistId: setlist.id });
 
-    expect(song.keyedFiles?.D?.[0].reading).toMatchObject({ status: "ready", needsKeyCheck: false });
-    expect(updated.songs[0].key).toBe("D");
-    expect(updated.updatedAt > setlist.updatedAt).toBe(true);
+    expect(song.keyedFiles?.D?.[0].reading).toMatchObject({ status: "ready", key: "D" });
+    expect(updated.songs[0].key).toBe("G");
+    expect(updated.updatedAt).toBe(setlist.updatedAt);
   });
 
-  it("should leave setlists alone when the filed key was right", async () => {
+  it("should give the person the last word on the key, and find the read one again when they correct it", async () => {
     const { songId, file } = await createChart("G");
 
     await readChart(file, createFindings({ key: "D" }));
-    await setChartKey(context.database, member, { songFileId: file.id, musicalKey: "G" });
+    // The doubt only shows once this chart's chords are known on the person's device.
+    await expect(
+      setChartKey(context.database, member, { songFileId: file.id, musicalKey: "G" }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    await setChartKey(context.database, member, {
+      songFileId: file.id,
+      musicalKey: "G",
+      isOverruling: true,
+    });
 
-    const song = await getSong(context.database, member, { songId });
+    const kept = await getSong(context.database, member, { songId });
 
-    expect(song.keyedFiles?.G?.[0].reading).toMatchObject({ status: "ready", needsKeyCheck: false });
+    expect(kept.keyedFiles?.G?.[0].reading).toMatchObject({
+      status: "ready",
+      key: "G",
+      readKey: "D",
+    });
+
+    await setChartKey(context.database, member, { songFileId: file.id, musicalKey: "D" });
+
+    const corrected = await getSong(context.database, member, { songId });
+
+    expect(corrected.keyedFiles?.D?.[0].reading).toMatchObject({ status: "ready", key: "D" });
+  });
+
+  it("should move sheet music along with another page of it that was saved under the wrong key", async () => {
+    const { songId, files } = await createPages("Score", ["one.jpg", "two.jpg"], "G");
+    const notes = createFindings({ kind: "sheet_music", key: undefined, chords: [] });
+
+    await readChart(files[0], notes);
+    await readChart(files[1], notes);
+    await setChartKey(context.database, member, { songFileId: files[0].id, musicalKey: "D" });
+
+    expect((await getSong(context.database, member, { songId })).keyedFiles?.D).toHaveLength(2);
   });
 
   it("should mark the chart failed when the reader fails, and read it on the next try", async () => {
@@ -342,8 +546,65 @@ describe("chart readings", () => {
     ).rejects.toThrow("overloaded");
     expect((await findReading(file)).status).toBe("failed");
 
+    // Reading ahead never pays for a failed chart again. Only a person's tap does.
+    await expect(
+      startChartReading(context.database, member, { songFileId: file.id, pageCount: 1 }),
+    ).rejects.toMatchObject({ code: "conflict" });
     await readChart(file, createFindings());
     expect((await findReading(file)).status).toBe("ready");
+  });
+
+  it("should never read a finished chart again, so nobody's fixes are lost", async () => {
+    const { file } = await createChart();
+
+    await readChart(file, createFindings());
+
+    const [first] = (await findReading(file)).pages[0].chords;
+
+    await editChartChords(context.database, member, {
+      songFileId: file.id,
+      edits: [{ type: "rename", id: first.id, chord: "Bm" }],
+    });
+    await expect(
+      startChartReading(context.database, member, {
+        songFileId: file.id,
+        pageCount: 1,
+        isRetry: true,
+      }),
+    ).rejects.toMatchObject({ code: "conflict" });
+    expect((await findReading(file)).pages[0].chords[0].chord).toBe("Bm");
+  });
+
+  it("should keep what the page prints for a chord left in another key, and count it until someone answers", async () => {
+    const { songId, file } = await createChart();
+
+    await readChart(
+      file,
+      createFindings({
+        chords: [
+          { chord: "A", box: [50, 100, 90, 120], erase: [], isSure: true, printed: "G" },
+          { chord: "D", box: [100, 100, 140, 120], erase: [], isSure: false },
+        ],
+      }),
+    );
+
+    const asked = await findReading(file);
+    const song = await getSong(context.database, member, { songId });
+
+    expect(asked).toMatchObject({ status: "review", unsureCount: 2, misprintCount: 1 });
+    expect(song.keyedFiles?.D?.[0].reading).toMatchObject({ unsureCount: 2, misprintCount: 1 });
+
+    const [leftOver] = asked.pages[0].chords;
+
+    await editChartChords(context.database, member, {
+      songFileId: file.id,
+      edits: [{ type: "confirm", id: leftOver.id }],
+    });
+
+    const answered = await findReading(file);
+
+    expect(answered).toMatchObject({ unsureCount: 1, misprintCount: 0 });
+    expect(answered.pages[0].chords[0]).toMatchObject({ chord: "A", isSure: true, printed: "G" });
   });
 
   it("should drop pages and failures from an older try", async () => {
@@ -353,6 +614,9 @@ describe("chart readings", () => {
       pageCount: 1,
     });
 
+    await context.database
+      .update(chartReadings)
+      .set({ updatedAt: new Date(Date.now() - 6 * 60 * 1000) });
     await readChart(file, createFindings());
     await failChartReading(context.database, member, { songFileId: file.id, runId: older.runId });
 
@@ -367,15 +631,89 @@ describe("chart readings", () => {
     ).rejects.toMatchObject({ code: "conflict" });
   });
 
+  it("should refuse to read a chart twice at once", async () => {
+    const { file } = await createChart();
+    const input = { songFileId: file.id, pageCount: 1 };
+
+    await startChartReading(context.database, member, input);
+
+    await expect(startChartReading(context.database, member, input)).rejects.toMatchObject({
+      code: "conflict",
+    });
+  });
+
   it("should count a reading that stopped halfway as failed after a few minutes", async () => {
     const { file } = await createChart();
 
     await startChartReading(context.database, member, { songFileId: file.id, pageCount: 1 });
     await context.database
       .update(chartReadings)
-      .set({ startedAt: new Date(Date.now() - 6 * 60 * 1000) });
+      .set({ updatedAt: new Date(Date.now() - 6 * 60 * 1000) });
 
     expect((await findReading(file)).status).toBe("failed");
+  });
+
+  it("should still count a stopped reading as failed after someone sets the page's key", async () => {
+    const { file } = await createChart("G");
+
+    await startChartReading(context.database, member, { songFileId: file.id, pageCount: 1 });
+    await context.database
+      .update(chartReadings)
+      .set({ updatedAt: new Date(Date.now() - 6 * 60 * 1000) });
+    await setChartKey(context.database, member, { songFileId: file.id, musicalKey: "A" });
+
+    expect((await findReading(file)).status).toBe("failed");
+  });
+
+  it("should give a long chart more time with every page that comes in", async () => {
+    const { file } = await createChart();
+    const { runId } = await startChartReading(context.database, member, {
+      songFileId: file.id,
+      pageCount: 2,
+    });
+    const longAgo = new Date(Date.now() - 6 * 60 * 1000);
+
+    await context.database.update(chartReadings).set({ startedAt: longAgo, updatedAt: longAgo });
+    await readChartPage(context.database, member, {
+      songFileId: file.id,
+      runId,
+      page: 1,
+      jpeg: pageJpeg,
+    });
+
+    expect((await findReading(file)).status).toBe("reading");
+  });
+
+  it("should read at most three of a team's charts at once unless a person asks", async () => {
+    for (let started = 0; started < 3; started += 1) {
+      const { file } = await createChart();
+
+      await startChartReading(context.database, member, { songFileId: file.id, pageCount: 1 });
+    }
+
+    const { file } = await createChart();
+    const input = { songFileId: file.id, pageCount: 1 };
+
+    await expect(startChartReading(context.database, member, input)).rejects.toMatchObject({
+      code: "busy",
+    });
+    await expect(
+      startChartReading(context.database, member, { ...input, isRetry: true }),
+    ).resolves.toMatchObject({ runId: expect.any(String) });
+  });
+
+  it("should not take the key named for a page without chords as one its chords are in", async () => {
+    const { songId, file } = await createChart("G");
+
+    await readChart(file, createFindings({ kind: "no_chords", key: "C", chords: [] }));
+    await editChartChords(context.database, member, {
+      songFileId: file.id,
+      edits: [{ type: "add", page: 1, chord: "G", box: [10, 10, 40, 30] }],
+    });
+
+    const { keyedFiles } = await getSong(context.database, member, { songId });
+
+    expect(keyedFiles?.G?.[0].reading?.readKey).toBeUndefined();
   });
 
   it("should stop at the daily limit, which deleting the song does not reset", async () => {

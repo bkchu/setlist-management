@@ -1,8 +1,47 @@
 import { format, startOfDay } from 'date-fns';
-import { listCharts, pickCharts } from '@/lib/chords/chart-key';
-import type { MusicalKey, SetlistSong } from '@/types/song';
-import type { RowMemo, RowReadiness, SetlistAppearance } from '@/types/setlist-readiness';
+import {
+  isMovable,
+  isReadingStatus,
+  listCharts,
+  needsKeyAnswer,
+  pickCharts,
+} from '@/lib/chords/chart-key';
+import type { ChartPick } from '@/lib/chords/chart-key';
+import type { MusicalKey, SetlistSong, SongFile } from '@/types/song';
+import type {
+  ChartToCheck,
+  RowMemo,
+  RowReadiness,
+  SetlistAppearance,
+  SetlistNextStep,
+  SetlistSummary,
+} from '@/types/setlist-readiness';
 import type { Setlist } from '@/types/setlist';
+
+/** Counts the chords on a chart that may be wrong the way it is shown; in its own key only the ones the page itself has wrong. */
+function countChecks(file: SongFile, shift: ChartPick['shift']): number {
+  const { reading } = file;
+
+  // Nobody can answer for a chart that has sheet music on another page.
+  return isMovable(file) ? ((shift ? reading?.unsureCount : reading?.misprintCount) ?? 0) : 0;
+}
+
+/** Lists the charts of a setlist's songs that have chords to check, in the order they are played. */
+function listChartsToCheck(setlistSongs: readonly SetlistSong[]): ChartToCheck[] {
+  return setlistSongs.flatMap((setlistSong) => {
+    const readiness = computeRowReadiness(setlistSong);
+
+    if (readiness.kind !== 'ready' || !readiness.checkCount) {
+      return [];
+    }
+
+    const { files, shift } = pickCharts(setlistSong.song, setlistSong.key);
+
+    return files
+      .filter((file) => countChecks(file, shift) > 0)
+      .map((file) => ({ songId: setlistSong.songId, fileId: file.id }));
+  });
+}
 
 function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
   if (!setlistSong.key) {
@@ -10,24 +49,59 @@ function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
   }
 
   const key = setlistSong.key as MusicalKey;
-  const { files, isWrongKey } = pickCharts(setlistSong.song, key);
+  const { files, shift, isWrongKey } = pickCharts(setlistSong.song, key);
 
   if (files.length === 0) {
     return { kind: 'no-chart', key };
   }
 
-  if (!isWrongKey) {
-    return { kind: 'ready', key };
+  // Even in the asked key a chart may be saved wrong, and then the whole page is in another one.
+  if (files.some(needsKeyAnswer)) {
+    return { kind: 'which-key', key };
   }
 
-  return listCharts(setlistSong.song).some((file) => file.reading?.status === 'reading')
-    ? { kind: 'reading', key }
+  if (!isWrongKey) {
+    const checkCount = files.reduce((count, file) => count + countChecks(file, shift), 0);
+
+    return checkCount > 0 ? { kind: 'ready', key, checkCount } : { kind: 'ready', key };
+  }
+
+  if (listCharts(setlistSong.song).some(isReadingStatus)) {
+    return { kind: 'reading', key };
+  }
+
+  return files.some((file) => file.reading && !file.musicalKey)
+    ? { kind: 'which-key', key }
     : { kind: 'wrong-key', key };
 }
 
 /** Tells whether a row needs someone to pick a key or fix its chart; a chart being read only needs a moment. */
 function isBlocked(readiness: RowReadiness): boolean {
   return readiness.kind !== 'ready' && readiness.kind !== 'reading';
+}
+
+/** Picks the one button of a setlist page that stands out. */
+function getNextStep({
+  songCount,
+  needsAttention,
+  toCheck,
+  countdown,
+}: SetlistSummary): SetlistNextStep {
+  if (songCount === 0) {
+    return 'add-song';
+  }
+
+  // On the day itself people come to play, whatever is left to do.
+  if (countdown?.kind === 'today') {
+    return 'open-charts';
+  }
+
+  // A song nobody can play is worse than one with a few chords in doubt.
+  if (needsAttention > 0) {
+    return 'fix-song';
+  }
+
+  return toCheck > 0 ? 'check-chords' : 'open-charts';
 }
 
 function countSongsNeedingAttention(setlistSongs: readonly SetlistSong[]): number {
@@ -142,5 +216,7 @@ export {
   computeRowReadiness,
   countSongsNeedingAttention,
   formatMemoDate,
+  getNextStep,
   isBlocked,
+  listChartsToCheck,
 };

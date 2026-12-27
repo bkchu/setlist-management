@@ -11,24 +11,29 @@ import {
 import type { SetlistSongChanges } from "@/api/setlists/put";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
-import { useReadCharts } from "@/hooks/use-read-charts";
+import { useReadAhead, useReadCharts } from "@/hooks/use-read-charts";
 import { useSetlistKeys } from "@/hooks/use-setlist-keys";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
-import { pickCharts } from "@/lib/chords/chart-key";
+import { isUnread, listCharts, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
+import { isSameKey } from "@/lib/chords/chord";
+import { describeShape } from "@/lib/chords/chart-notice";
+import { getNextStep, isBlocked, listChartsToCheck } from "@/lib/setlist-readiness";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
 import { isConflictError } from "@/lib/server-fn-error";
-import { SetlistSong, Setlist, Song } from "@/types";
-import type { CountdownLabel } from "@/types/setlist-readiness";
+import { SetlistSong, Setlist, Song, SongFile } from "@/types";
+import { startOfDay } from "date-fns";
+import type { ChartToCheck, CountdownLabel } from "@/types/setlist-readiness";
 import {
   GripVertical,
   Pencil as EditIcon,
 } from "lucide-react";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import React from "react";
 import { AddSongDialog } from "@/components/setlists/AddSongDialog";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
+import { SetlistChordCheck } from "@/components/setlists/setlist-chord-check";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
 import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
 import { FileViewer } from "@/components/setlists/FileViewer";
@@ -67,6 +72,22 @@ const MAX_COUNTDOWN_DAYS = 60;
 /** Says why a save failed: the server's reason when someone else changed the setlist, else the given message. */
 function showSaveError(error: unknown, fallback: string) {
   toast.error(isConflictError(error) ? error.message : fallback);
+}
+
+/** Lists the charts a coming setlist needs in another key, so they are ready before anyone opens them. */
+function listUnreadForSetlist(setlist: Setlist | undefined): SongFile[] {
+  if (!setlist || new Date(setlist.date) < startOfDay(new Date())) {
+    return [];
+  }
+
+  return setlist.songs.flatMap(({ song, key }) => {
+    // A chart in the team's key is read too: it may be saved wrong, and someone with a capo wants another key.
+    const files = [...pickCharts(song, key).files, ...listChartsToReadAhead(song)];
+
+    return [...new Map(files.map((file) => [file.id, file])).values()].filter(
+      (file) => isUnread(file) && !file.reading
+    );
+  });
 }
 
 /** Moves one song a step up or down, or leaves the list alone at either end. */
@@ -181,9 +202,37 @@ export function SetlistPage() {
   const [showCarousel, setShowCarousel] = useState(false);
   const [editingSong, setEditingSong] = useState<SetlistSong | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** Set by whoever leaves the viewer to change a song's team key, so they come back to the same chart. */
+  const [teamKeyEdit, setTeamKeyEdit] = useState<{ songId: string; suggestedKey?: string }>();
+  const [viewerSongId, setViewerSongId] = useState<string>();
+  const [chartsToCheck, setChartsToCheck] = useState<ChartToCheck[]>([]);
+  const [checkPosition, setCheckPosition] = useState(0);
+  // One that someone deletes meanwhile is passed over.
+  const remainingCharts = chartsToCheck.flatMap(({ songId, fileId }, position) => {
+    const setlistSong = setlist?.songs.find((song) => song.songId === songId);
+    const file =
+      setlistSong && listCharts(setlistSong.song).find(({ id: chartId }) => chartId === fileId);
 
-  const { teamKeys, getViewedKey, pickOwnKey, markKeySeen, changeNotices } =
-    useSetlistKeys(setlist);
+    return file ? [{ setlistSong, file, position }] : [];
+  });
+  const chartToCheck = remainingCharts.find(({ position }) => position >= checkPosition);
+  const nextChartToCheck = remainingCharts.find(
+    ({ position }) => chartToCheck && position > chartToCheck.position,
+  );
+  // The message about an added song keeps the callback from before that song was in the setlist.
+  const setlistSongsRef = useRef(setlist?.songs);
+
+  setlistSongsRef.current = setlist?.songs;
+
+  const {
+    teamKeys,
+    droppedKeys,
+    lastOwnKeys,
+    getViewedKey,
+    pickOwnKey,
+    markKeySeen,
+    changeNotices,
+  } = useSetlistKeys(setlist);
   const readCharts = useReadCharts();
   const handlePickKey = useCallback(
     (songId: string, key: string | undefined) => {
@@ -197,10 +246,53 @@ export function SetlistPage() {
     },
     [songs, pickOwnKey, readCharts, teamKeys]
   );
-  const viewerKeys = useMemo(
-    () => ({ teamKeys, onPickKey: handlePickKey, changeNotices, onSongShown: markKeySeen }),
-    [teamKeys, handlePickKey, changeNotices, markKeySeen]
+  const handleEditTeamKey = useCallback(
+    (songId: string, suggestedKey: string | undefined) => {
+      setTeamKeyEdit({ songId, suggestedKey });
+      setShowCarousel(false);
+      // Radix leaves the page unclickable when one dialog opens in the same tick another one closes.
+      setTimeout(
+        () => setEditingSong(setlist?.songs.find((song) => song.songId === songId) ?? null),
+        0
+      );
+    },
+    [setlist]
   );
+  const ownShapes = useMemo(
+    () =>
+      new Map(
+        Object.entries(teamKeys).flatMap(([songId, teamKey]) => {
+          const viewedKey = getViewedKey(songId);
+
+          return teamKey && !isSameKey(viewedKey, teamKey)
+            ? [[songId, describeShape(teamKey, viewedKey)] as const]
+            : [];
+        })
+      ),
+    [teamKeys, getViewedKey]
+  );
+  const viewerKeys = useMemo(
+    () => ({
+      teamKeys,
+      onPickKey: handlePickKey,
+      onEditTeamKey: handleEditTeamKey,
+      changeNotices,
+      droppedKeys,
+      lastOwnKeys,
+      onSongShown: markKeySeen,
+    }),
+    [
+      teamKeys,
+      handlePickKey,
+      handleEditTeamKey,
+      changeNotices,
+      droppedKeys,
+      lastOwnKeys,
+      markKeySeen,
+    ]
+  );
+
+  useReadAhead(useMemo(() => listUnreadForSetlist(setlist), [setlist]));
 
   const songsNotInSetlist = useMemo(
     () =>
@@ -489,9 +581,25 @@ export function SetlistPage() {
     setShowCarousel(open);
   }, []);
 
-  const handleCloseEditDialog = useCallback((isOpen: boolean) => {
-    if (!isOpen) setEditingSong(null);
-  }, []);
+  const handleCloseEditDialog = useCallback(
+    (isOpen: boolean) => {
+      if (isOpen) {
+        return;
+      }
+
+      setEditingSong(null);
+
+      if (teamKeyEdit) {
+        setTeamKeyEdit(undefined);
+        // Radix leaves the page unclickable when one dialog opens in the same tick another one closes.
+        setTimeout(() => {
+          setViewerSongId(teamKeyEdit.songId);
+          setShowCarousel(true);
+        }, 0);
+      }
+    },
+    [teamKeyEdit]
+  );
 
   const handleShowAddModal = useCallback(() => {
     setShowAddSongModal(true);
@@ -521,7 +629,30 @@ export function SetlistPage() {
   const chartsDisabled =
     hasNoChart || isFileSlidesLoading || flattenedSlides.length === 0;
 
+  /** Goes through the charts that have chords to check, from the given song on. */
+  const handleCheckChords = useCallback((songId?: string) => {
+    const charts = listChartsToCheck(setlistSongsRef.current ?? []);
+    const start = Math.max(0, charts.findIndex((chart) => chart.songId === songId));
+
+    setCheckPosition(0);
+    setChartsToCheck([...charts.slice(start), ...charts.slice(0, start)]);
+  }, []);
+
+  const handleCloseCheck = useCallback(() => setChartsToCheck([]), []);
+
+  /** Opens the first song that can't be played yet. */
+  const handleResolveFirst = () => {
+    setEditingSong(
+      setlist?.songs.find(({ id: setlistSongId }) => {
+        const row = readiness.rowsBySetlistSongId.get(setlistSongId);
+
+        return row && isBlocked(row.readiness);
+      }) ?? null
+    );
+  };
+
   const handleOpenCharts = useCallback(() => {
+    setViewerSongId(undefined);
     setShowCarousel(true);
   }, []);
 
@@ -584,6 +715,12 @@ export function SetlistPage() {
         back={{ to: "/setlists", label: "Setlists" }}
       >
         <Button
+          // Only one button on the page is the next thing to do.
+          variant={
+            getNextStep(readiness.summary) === "open-charts" && !chartsDisabled
+              ? "default"
+              : "outline"
+          }
           className="hidden md:inline-flex"
           onClick={handleOpenCharts}
           disabled={chartsDisabled}
@@ -610,6 +747,7 @@ export function SetlistPage() {
           isOpen={showCarousel}
           onOpenChange={handleShowCarousel}
           slides={flattenedSlides}
+          initialSongId={viewerSongId}
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
           setlistId={setlist.id}
           keys={viewerKeys}
@@ -622,14 +760,33 @@ export function SetlistPage() {
         setlist={setlist}
         songsNotInSetlist={songsNotInSetlist}
         onSongAdded={handleAddNewSong}
+        onCheckChords={handleCheckChords}
         setlists={setlistArray}
       />
 
       <EditSongDialog
         editingSong={editingSong}
+        suggestedKey={teamKeyEdit?.suggestedKey}
         onOpenChange={handleCloseEditDialog}
         onSave={handleSaveSong}
       />
+
+      {chartToCheck ? (
+        <SetlistChordCheck
+          song={chartToCheck.setlistSong.song}
+          file={chartToCheck.file}
+          teamKey={chartToCheck.setlistSong.key ?? ""}
+          progress={
+            remainingCharts.length > 1
+              ? `${remainingCharts.indexOf(chartToCheck) + 1} of ${remainingCharts.length}`
+              : undefined
+          }
+          onNext={
+            nextChartToCheck ? () => setCheckPosition(nextChartToCheck.position) : undefined
+          }
+          onClose={handleCloseCheck}
+        />
+      ) : null}
 
       <SetlistForm
         open={isEditingMetadata}
@@ -645,6 +802,8 @@ export function SetlistPage() {
             onOpenCharts={handleOpenCharts}
             chartsDisabled={chartsDisabled}
             onAddSong={handleShowAddModal}
+            onCheckChords={() => handleCheckChords()}
+            onResolveFirst={handleResolveFirst}
           />
 
           <div className="mt-3">
@@ -667,6 +826,8 @@ export function SetlistPage() {
                 onAdd={handleShowAddModal}
                 rowsBySetlistSongId={readiness.rowsBySetlistSongId}
                 keyChangeNotices={changeNotices}
+                ownShapes={ownShapes}
+                onCheckChords={handleCheckChords}
                 onResolveBlocker={handleResolveBlocker}
               />
             </SortableContext>

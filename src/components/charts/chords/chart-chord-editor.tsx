@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useGetChartReadings } from "@/api/chart-readings/get";
-import { useEditChartChords, useSetChartKey } from "@/api/chart-readings/put";
+import { useEditChartChords, usePendingChordEdits } from "@/api/chart-readings/put";
 import { ChartPage } from "@/components/charts/chart-page";
-import { KeyChips } from "@/components/songs/key-chips";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,172 +11,130 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { toChartLabel } from "@/lib/chords/chart-key";
-import { isChord } from "@/lib/chords/chord";
+import type { KeyShift } from "@/lib/chords/chord";
+import { listUndoEdits } from "@/lib/chords/put-chord-back";
+import type { RestoreEdit } from "@/lib/chords/put-chord-back";
 import { pluralize } from "@/lib/pluralize";
+import { useIsOnline } from "@/hooks/use-is-online";
+import { cn, isImage } from "@/lib/utils";
 import type { SongFile } from "@/types";
 import type { ChartBox, ChartChord, ChartChordEdit } from "@/types/chart-reading";
+import { ChordFix, ChordQuestion } from "./chord-check";
 import { ChordPicker } from "./chord-picker";
 
 interface ChartChordEditorProps {
-  file: SongFile;
+  file: Pick<SongFile, "id" | "name">;
   url: string;
+  /** The move the chart is shown with behind this screen, to say what an answer turns into. */
+  shift?: KeyShift;
   onClose: () => void;
+  songTitle?: string;
+  /** Says which of several charts this is. */
+  progress?: string;
+  /** Goes on to the next chart that has chords to check; missing on the last one. */
+  onNext?: () => void;
+  /** Where to put the screen in the page, for a viewer that may be fullscreen. */
+  container?: HTMLElement | null;
 }
 
 type PlacedChord = { page: number; box: ChartBox };
+/** One answer, with what it takes to undo it. */
+type Answer = {
+  before: RestoreEdit[];
+  skippedIds: string[];
+  /** It settled a whole question, not one chord out of several. */
+  isWhole: boolean;
+};
 
 const MAX_PAGE_WIDTH = 800;
+const MAX_SUGGESTIONS = 8;
 
-/** Asks which key a chart is written in when its name and its chords disagree, and lets a person change it later. */
-function ChartKeyQuestion({ file }: { file: SongFile }) {
-  const [isPicking, setIsPicking] = useState(false);
-  const { mutate: saveKey, isPending } = useSetChartKey();
-  const isAsking = Boolean(file.reading?.needsKeyCheck);
-  const readKey = file.reading?.key ? toChartLabel(file.reading.key) : null;
+/** Groups the unsure chords into questions: one for all that were left in another key, then one for each name. */
+function groupUnsure(chords: ChartChord[], isOneByOne: boolean): ChartChord[][] {
+  const unsure = chords.filter((chord) => !chord.isSure);
+  const leftOver = unsure.filter((chord) => chord.printed);
+  const groups = new Map<string, ChartChord[]>();
 
-  const handlePick = (musicalKey: string) => {
-    saveKey(
-      { songFileId: file.id, musicalKey },
-      {
-        onSuccess: () => setIsPicking(false),
-        onError: () => toast.error("Couldn't save the key"),
-      },
-    );
-  };
+  unsure
+    .filter((chord) => isOneByOne || !chord.printed)
+    .forEach((chord) => {
+      const name = chord.printed ? chord.id : chord.chord;
 
-  return (
-    <div className="flex flex-col gap-2 border-b border-hairline px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={isAsking ? "text-body text-honey" : "text-body text-fg-muted"}>
-          {isAsking
-            ? `This chart is filed under ${file.musicalKey}, but the chords on the page look like ${file.reading?.key}. Which key is the page written in?`
-            : `The page is written in ${file.musicalKey ?? "an unknown key"}`}
-        </p>
-        <div className="flex items-center gap-1.5">
-          {isAsking && readKey ? (
-            <Button type="button" disabled={isPending} onClick={() => handlePick(readKey)}>
-              {readKey}
-            </Button>
-          ) : null}
-          {isAsking && file.musicalKey ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isPending}
-              onClick={() => handlePick(file.musicalKey as string)}
-            >
-              {file.musicalKey}
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={isPicking}
-            onClick={() => setIsPicking((isOpen) => !isOpen)}
-          >
-            {isAsking ? "Another key" : "Not right?"}
-          </Button>
-        </div>
-      </div>
-      {isAsking ? (
-        <p className="text-label text-fg-dim">
-          This doesn&apos;t change the chords. Once you answer, you can show the chart in any key.
-          Setlists that use it as {file.musicalKey} follow your answer.
-        </p>
-      ) : null}
-      {isPicking && !isAsking ? (
-        <p className="text-label text-fg-dim">
-          Pick the key the page is written in. This doesn&apos;t change the chords. To see it in
-          another key, close this and tap a key above the chart.
-        </p>
-      ) : null}
-      {isPicking ? (
-        <KeyChips
-          selectedKey={file.musicalKey ?? ""}
-          onSelect={handlePick}
-          chartCounts={{}}
-          disabled={isPending}
-        />
-      ) : null}
-    </div>
-  );
+      groups.set(name, [...(groups.get(name) ?? []), chord]);
+    });
+
+  return [...(isOneByOne || leftOver.length === 0 ? [] : [leftOver]), ...groups.values()];
 }
 
-/** Edits one chord's name; the chord it opens with is only a suggestion until it is saved. */
-function ChordForm({
-  chord,
-  isNew,
-  onSave,
-  onRemove,
-  onCancel,
-}: {
-  chord: string;
-  isNew: boolean;
-  onSave: (chord: string) => void;
-  onRemove?: () => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState(chord);
-  const isValid = isChord(name);
-
-  const handleSubmit = (eventArgs: FormEvent) => {
-    eventArgs.preventDefault();
-
-    if (isValid) {
-      onSave(name.trim());
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          aria-label="Chord"
-          value={name}
-          maxLength={20}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="F#m7"
-          onChange={(eventArgs) => setName(eventArgs.target.value)}
-          className="w-32 font-mono"
-        />
-        <Button type="submit" disabled={!isValid}>
-          {isNew ? "Add" : name.trim() === chord ? "Looks right" : "Save"}
-        </Button>
-        {onRemove ? (
-          <Button type="button" variant="destructive" onClick={onRemove}>
-            Not a chord
-          </Button>
-        ) : null}
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-      {name && !isValid ? (
-        <p className="text-label text-coral">Write a chord such as G, F#m7 or D/F#.</p>
-      ) : null}
-    </form>
+/** Lists what a chord may be instead: what is printed there, then the chart's chords by how often they come. */
+function listSuggestions(chords: ChartChord[], without: ChartChord[]): string[] {
+  const printed = without.flatMap((chord) => chord.printed ?? []);
+  const counts = new Map<string, number>(
+    new Set(printed).size === 1 ? [[printed[0], Infinity]] : [],
   );
+
+  chords
+    .filter(({ chord, isSure }) => isSure && !without.some((other) => other.chord === chord))
+    .forEach(({ chord }) => counts.set(chord, (counts.get(chord) ?? 0) + 1));
+
+  return [...counts]
+    .sort(([, first], [, second]) => second - first)
+    .slice(0, MAX_SUGGESTIONS)
+    .map(([chord]) => chord);
 }
 
-/** Full-screen view of a chart with every chord that was found, to answer the unsure ones and fix or add others. */
-function ChartChordEditor({ file, url, onClose }: ChartChordEditorProps) {
+/** Full-screen view of a chart that asks about each unsure chord, then lets a person fix or add any other. */
+function ChartChordEditor({
+  file,
+  url,
+  shift,
+  onClose,
+  songTitle,
+  progress,
+  onNext,
+  container,
+}: ChartChordEditorProps) {
   const songFileIds = useMemo(() => [file.id], [file.id]);
   const { readingsByFileId } = useGetChartReadings({ songFileIds });
   const { mutateAsync: saveEdits } = useEditChartChords();
-  const [selectedId, setSelectedId] = useState<string>();
+  const pendingCount = usePendingChordEdits();
+  const isOnline = useIsOnline();
+  const [fixingIds, setFixingIds] = useState<string[]>([]);
+  const [skippedIds, setSkippedIds] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<Answer[]>([]);
+  const [isOneByOne, setIsOneByOne] = useState(false);
   const [isPlacing, setIsPlacing] = useState(false);
   const [placed, setPlaced] = useState<PlacedChord>();
+  const hasTypedRef = useRef(false);
+  const [pictures, setPictures] = useState<Record<number, string>>({});
   const [pageArea, setPageArea] = useState<HTMLDivElement | null>(null);
   const [pageWidth, setPageWidth] = useState(MAX_PAGE_WIDTH);
-  const pages = readingsByFileId.get(file.id)?.pages ?? [];
-  const chords = pages.flatMap((page) => page.chords);
-  const unsure = chords.filter((chord) => !chord.isSure);
-  const selected = chords.find((chord) => chord.id === selectedId);
+  const reading = readingsByFileId.get(file.id);
+  const pages = useMemo(() => reading?.pages ?? [], [reading]);
+  const chords = useMemo(() => pages.flatMap((page) => page.chords), [pages]);
+  // The screen keeps the name it opened with, even after the last question.
+  const [isCheck, setIsCheck] = useState(false);
+
+  if (!isCheck && chords.some(({ isSure }) => !isSure)) {
+    setIsCheck(true);
+  }
+
+  const questions = useMemo(
+    () =>
+      groupUnsure(
+        chords.filter(({ id }) => !skippedIds.includes(id)),
+        isOneByOne,
+      ),
+    [chords, skippedIds, isOneByOne],
+  );
+  const question = questions[0];
+  const askedCount = answers.filter(({ isWhole }) => isWhole).length;
+  const fixing = chords.filter((chord) => fixingIds.includes(chord.id));
+  const focused = fixing.length > 0 ? fixing : question;
+  const focusedIds = useMemo(
+    () => (focused ? new Set(focused.map(({ id }) => id)) : undefined),
+    [focused],
+  );
 
   useEffect(() => {
     if (!pageArea || typeof ResizeObserver === "undefined") {
@@ -194,47 +150,103 @@ function ChartChordEditor({ file, url, onClose }: ChartChordEditorProps) {
     return () => observer.disconnect();
   }, [pageArea]);
 
+  const getPageUrl = (chord: ChartChord) => {
+    const page = pages.find((candidate) => candidate.chords.some(({ id }) => id === chord.id));
+
+    return isImage(file.name) ? url : pictures[page?.page ?? 0];
+  };
+
   const save = useCallback(
-    (edits: ChartChordEdit[]) => {
+    (edits: ChartChordEdit[], saved?: Answer) => {
       // The callbacks of mutate only run for the last of several quick answers, so an earlier failure would go unsaid.
-      saveEdits({ songFileId: file.id, edits }).catch(() =>
-        toast.error("Couldn't save. Try again."),
-      );
+      saveEdits({ songFileId: file.id, edits }).catch(() => {
+        // Its question comes back, and an answer nobody has can't be taken back.
+        setAnswers((earlier) => earlier.filter((answered) => answered !== saved));
+        toast.error("Couldn't save. Try again.");
+      });
     },
     [saveEdits, file.id],
   );
 
   const stopPlacing = () => {
+    hasTypedRef.current = false;
     setIsPlacing(false);
     setPlaced(undefined);
   };
 
-  /** Goes on to the next chord to check, so a run of them takes one tap each. */
-  const selectNext = (answeredId: string) => {
-    const from = unsure.findIndex((chord) => chord.id === answeredId);
-    const next = unsure[from + 1] ?? unsure.find((chord) => chord.id !== answeredId);
-
-    setSelectedId(from === -1 ? undefined : next?.id);
+  const openFix = (chordIds: string[]) => {
+    hasTypedRef.current = false;
+    setFixingIds(chordIds);
   };
 
-  const handleSaveSelected = (chord: ChartChord, name: string) => {
-    save([
-      name === chord.chord
-        ? { type: "confirm", id: chord.id }
-        : { type: "rename", id: chord.id, chord: name },
-    ]);
-    selectNext(chord.id);
+  /** Saves an answer about some chords, or skips them when there is nothing to save, and remembers how they were. */
+  const answer = (answered: ChartChord[], edits: ChartChordEdit[]) => {
+    const ids = answered.map(({ id }) => id);
+    const isSkip = edits.length === 0;
+    const given: Answer = {
+      before: listUndoEdits(pages, edits),
+      skippedIds: isSkip ? ids : [],
+      isWhole: Boolean(question?.every(({ id }) => ids.includes(id))),
+    };
+
+    setAnswers((earlier) => [...earlier, given]);
+    setSkippedIds((skipped) => (isSkip ? [...skipped, ...ids] : skipped));
+    openFix([]);
+
+    if (!isSkip) {
+      save(edits, given);
+    }
+  };
+
+  const undoAnswer = () => {
+    const last = answers.at(-1);
+
+    if (!last) {
+      return;
+    }
+
+    setAnswers((earlier) => earlier.slice(0, -1));
+    setSkippedIds((skipped) => skipped.filter((id) => !last.skippedIds.includes(id)));
+    openFix([]);
+
+    if (last.before.length > 0) {
+      save(last.before);
+    }
+  };
+
+  /** Says what a tap does now, and who sees what was done. */
+  const describeRest = () => {
+    const unsureCount = chords.filter(({ isSure }) => !isSure).length;
+
+    if (unsureCount > 0) {
+      return `${pluralize(unsureCount, "chord")} still marked "?". Tap one to fix it.`;
+    }
+
+    if (pendingCount > 0) {
+      return isOnline
+        ? "Saving for the whole team."
+        : "You're offline, so this isn't saved yet. Keep the app open.";
+    }
+
+    return answers.length > 0
+      ? "Saved for the whole team. Tap a chord to change it."
+      : "Tap a chord to fix it.";
   };
 
   const renderControls = () => {
     if (placed) {
       return (
-        <ChordForm
+        <ChordFix
           key="placed"
-          chord=""
-          isNew
+          chords={[]}
+          suggestions={listSuggestions(chords, [])}
+          shift={shift}
+          getPageUrl={getPageUrl}
+          onType={(name) => (hasTypedRef.current = Boolean(name))}
           onSave={(chord) => {
             save([{ type: "add", chord, ...placed }]);
+            // The server names the new chord, so nothing before it can be taken back in the right order.
+            setAnswers([]);
             stopPlacing();
           }}
           onCancel={stopPlacing}
@@ -246,59 +258,99 @@ function ChartChordEditor({ file, url, onClose }: ChartChordEditorProps) {
       return (
         <div className="flex items-center justify-between gap-2">
           <p className="text-body text-fg">Tap the chart where the chord is.</p>
-          <Button type="button" variant="ghost" onClick={stopPlacing}>
+          <Button type="button" variant="ghost" className="h-11" onClick={stopPlacing}>
             Cancel
           </Button>
         </div>
       );
     }
 
-    if (selected) {
+    if (fixing.length > 0) {
       return (
-        <ChordForm
-          key={selected.id}
-          chord={selected.chord}
-          isNew={false}
-          onSave={(name) => handleSaveSelected(selected, name)}
-          onRemove={() => {
-            save([{ type: "remove", id: selected.id }]);
-            selectNext(selected.id);
-          }}
-          onCancel={() => setSelectedId(undefined)}
+        <ChordFix
+          key={fixingIds.join()}
+          chords={fixing}
+          suggestions={listSuggestions(chords, fixing)}
+          shift={shift}
+          getPageUrl={getPageUrl}
+          onType={(name) => (hasTypedRef.current = Boolean(name))}
+          onSave={(name) =>
+            answer(
+              fixing,
+              fixing.map(({ id }) => ({ type: "rename", id, chord: name })),
+            )
+          }
+          onRemove={() =>
+            answer(
+              fixing,
+              fixing.map(({ id }) => ({ type: "remove", id })),
+            )
+          }
+          onCancel={() => openFix([])}
+        />
+      );
+    }
+
+    if (question) {
+      return (
+        <ChordQuestion
+          chords={question}
+          pageKey={reading?.key}
+          shift={shift}
+          progress={
+            askedCount + questions.length > 1
+              ? `${askedCount + 1} of ${askedCount + questions.length}`
+              : undefined
+          }
+          getPageUrl={getPageUrl}
+          onConfirm={() =>
+            answer(
+              question,
+              question.map(({ id }) => ({ type: "confirm", id })),
+            )
+          }
+          onKeepPrinted={() =>
+            answer(
+              question,
+              question.map(({ id, chord, printed }) => ({
+                type: "rename",
+                id,
+                chord: printed ?? chord,
+              })),
+            )
+          }
+          onFix={(wrong) => openFix(wrong.map(({ id }) => id))}
+          onSkip={() => answer(question, [])}
+          onSplit={
+            question.length > 1 && question[0].printed ? () => setIsOneByOne(true) : undefined
+          }
+          onBack={answers.length > 0 ? undoAnswer : undefined}
         />
       );
     }
 
     return (
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-body text-fg-muted">
-          {unsure.length > 0
-            ? `${pluralize(unsure.length, "chord")} to check, in orange.`
-            : "Tap a chord to fix it."}
+        <p role="status" className="text-body text-fg-muted">
+          {describeRest()}
         </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" variant="ghost" onClick={() => setIsPlacing(true)}>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {answers.length > 0 ? (
+            <Button type="button" variant="outline" className="h-11" onClick={undoAnswer}>
+              Undo
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11"
+            onClick={() => setIsPlacing(true)}
+          >
             Add a chord
           </Button>
-          {unsure.length > 0 ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!unsure.some((chord) => isChord(chord.chord))}
-                onClick={() => save(unsure.map(({ id }) => ({ type: "confirm", id })))}
-              >
-                All look right
-              </Button>
-              <Button type="button" onClick={() => setSelectedId(unsure[0].id)}>
-                Check one by one
-              </Button>
-            </>
-          ) : (
-            <Button type="button" onClick={onClose}>
-              Done
-            </Button>
-          )}
+          <Button type="button" className="h-11" onClick={onNext ?? onClose}>
+            {onNext ? "Next chart" : "Done"}
+          </Button>
         </div>
       </div>
     );
@@ -306,12 +358,25 @@ function ChartChordEditor({ file, url, onClose }: ChartChordEditorProps) {
 
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="fixed inset-0 m-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      <DialogContent
+        container={container}
+        className={cn(
+          "fixed inset-0 z-70 m-0 flex w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-background p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]",
+          // The viewer is already as tall as the part of the screen the keyboard leaves free.
+          container ? "h-full" : "h-dvh",
+        )}
+      >
         <DialogHeader className="border-b border-hairline px-4 py-3 pr-14">
-          <DialogTitle>Chords on this chart</DialogTitle>
-          <DialogDescription className="truncate">{file.name}</DialogDescription>
+          <DialogTitle className="truncate">
+            {isCheck ? "Check chords" : "Fix chords"}
+            {songTitle ? <span className="text-fg-muted"> · {songTitle}</span> : null}
+          </DialogTitle>
+          <DialogDescription>
+            {progress
+              ? `Chart ${progress}. Changes here are for the whole team.`
+              : "Changes here are for the whole team."}
+          </DialogDescription>
         </DialogHeader>
-        <ChartKeyQuestion file={file} />
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-sunken p-3">
           <div ref={setPageArea} className="flex flex-col items-center gap-3">
             {pages.map(({ page, chords: pageChords }) => (
@@ -322,19 +387,24 @@ function ChartChordEditor({ file, url, onClose }: ChartChordEditorProps) {
                 pageNumber={page}
                 pdfWidth={pageWidth}
                 imageClassName="h-auto w-full max-w-[800px]"
+                onPicture={(picture) => setPictures((known) => ({ ...known, [page]: picture }))}
               >
                 <ChordPicker
                   chords={pageChords}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  onPlace={isPlacing ? (box) => setPlaced({ page, box }) : undefined}
+                  focusedIds={focusedIds}
+                  // A tap on empty paper is a slip, and so is one that would drop a name that is being typed.
+                  onSelect={(chordId) =>
+                    chordId && !placed && !hasTypedRef.current && openFix([chordId])
+                  }
+                  onPlace={isPlacing && !placed ? (box) => setPlaced({ page, box }) : undefined}
+                  placedBox={placed?.page === page ? placed.box : undefined}
                 />
               </ChartPage>
             ))}
           </div>
         </div>
         <div className="border-t border-hairline bg-surface-overlay px-4 py-3">
-          {renderControls()}
+          <div className="mx-auto max-w-[800px]">{renderControls()}</div>
         </div>
       </DialogContent>
     </Dialog>

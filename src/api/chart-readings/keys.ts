@@ -4,4 +4,6 @@ const chartReadingKeys = {
   list: (songFileIds: string[]) => [...chartReadingKeys.lists(), songFileIds] as const,
 };
 
-export { chartReadingKeys };
+const editChordsMutationKey = ["chart-readings", "edit-chords"];
+
+export { chartReadingKeys, editChordsMutationKey };

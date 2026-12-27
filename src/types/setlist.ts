@@ -1,6 +1,6 @@
 import type { KeyShift } from "@/lib/chords/chord";
 import type { ChartPageChords, ChartReadingSummary } from "./chart-reading";
-import { SectionOrder, SetlistSong } from "./song";
+import { SectionOrder, SetlistSong, SongFile } from "./song";
 
 export interface Setlist {
   id: string;
@@ -50,15 +50,21 @@ export interface FileWithUrl {
   /** How far the chart's chords are moved; missing when it is shown as uploaded. */
   shift?: KeyShift;
   isWrongKey?: boolean;
-  /** The song can be shown in other keys. */
-  canChangeKey?: boolean;
   chordPages?: ChartPageChords[];
   /** Its chords are being found right now. */
   isReadingChords?: boolean;
-  /** Reading its chords would let it be shown in the asked key. */
-  canReadChords?: boolean;
+  /** Every chart shown for this song in the asked key, this one included. */
+  charts?: SongFile[];
+  /** The charts to read before this song can be shown in the asked key. */
+  unreadCharts?: SongFile[];
+  /** The charts worth reading before this person picks another key. */
+  chartsToReadAhead?: SongFile[];
+  /** The keys the song has a chart in. */
+  uploadedKeys?: string[];
   /** The chart should be in another key, but its chords are not here yet. */
   isLoadingChords?: boolean;
+  /** The chart should be in another key, but fetching its chords went wrong. */
+  hasLoadFailed?: boolean;
   notes?: string;
   sectionOrder?: SectionOrder;
 }

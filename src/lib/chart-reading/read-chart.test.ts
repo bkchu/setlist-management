@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readChart } from "./read-chart";
+import { ServerFnError } from "@/lib/server-fn-error";
+import { hurryCharts, readChart } from "./read-chart";
 
 const server = vi.hoisted(() => ({
   startChartReadingFn: vi.fn(),
@@ -36,7 +37,7 @@ describe("readChart", () => {
 
     expect(onStarted).toHaveBeenCalledTimes(1);
     expect(server.startChartReadingFn).toHaveBeenCalledWith({
-      data: { songFileId: "file-1", pageCount: 2 },
+      data: { songFileId: "file-1", pageCount: 2, isRetry: false },
     });
     expect(
       server.readChartPageFn.mock.calls.map(([{ data }]) => [data.get("page"), data.get("runId")]),
@@ -71,5 +72,42 @@ describe("readChart", () => {
 
     expect(mostRunning).toBe(3);
     expect(server.readChartPageFn).toHaveBeenCalledTimes(14);
+  });
+
+  it("should read a waiting chart next once someone asks for it", async () => {
+    const readings = ["1", "2", "3", "4", "5", "6"].map((id) =>
+      readChart({ ...chart, id }, vi.fn()),
+    );
+
+    hurryCharts(["6"]);
+    await Promise.all(readings);
+
+    const started = server.startChartReadingFn.mock.calls.map(([{ data }]) => data);
+
+    expect(started.map(({ songFileId }) => songFileId)).toEqual(["1", "2", "3", "6", "4", "5"]);
+    expect(started[3].isRetry).toBe(true);
+  });
+
+  it("should try again later when the team's other devices keep the reader busy, or at once when someone asks", async () => {
+    vi.useFakeTimers();
+
+    const busy = new ServerFnError("busy", "Other charts are being read");
+
+    server.startChartReadingFn.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy);
+
+    const reading = readChart(chart, vi.fn());
+
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(server.startChartReadingFn).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(server.startChartReadingFn).toHaveBeenCalledTimes(2);
+
+    hurryCharts([chart.id]);
+    await reading;
+    vi.useRealTimers();
+
+    expect(server.startChartReadingFn).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(server.readChartPageFn).toHaveBeenCalledTimes(2);
   });
 });

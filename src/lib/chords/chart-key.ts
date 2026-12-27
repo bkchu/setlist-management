@@ -1,7 +1,7 @@
 import { AVAILABLE_KEYS } from "@/types";
 import type { MusicalKey, Song, SongFile } from "@/types";
 import { isImage, isPDF } from "@/lib/utils";
-import { getCapoFret, isLabelForKey, isSameKey } from "./chord";
+import { isLabelForKey, isSameKey } from "./chord";
 import type { KeyShift } from "./chord";
 
 type ChartPick = {
@@ -59,53 +59,70 @@ function groupChartsByKey(song: ChartSource): Array<{ key: string; files: SongFi
   return groups;
 }
 
-/** Tells whether a group of charts can be shown in any key: every page is read, and at least one has chords. */
-function canMove(files: SongFile[]): boolean {
-  return (
-    files.some((file) => file.reading?.status === "ready") &&
-    files.every((file) => ["ready", "no_chords"].includes(file.reading?.status ?? ""))
+/** Tells whether a read chart waits for someone to say which key is on the page: the one it is saved under is not the one its chords are in. Chords written for a capo are in the key of their shapes. */
+function needsKeyAnswer({
+  musicalKey,
+  reading,
+}: Pick<SongFile, "musicalKey" | "reading">): boolean {
+  const hasChords = reading?.status === "ready" || reading?.status === "review";
+
+  return Boolean(
+    hasChords && musicalKey && reading.key && !isLabelForKey(musicalKey, reading.key),
   );
 }
 
+/** Tells whether a chart's chords are found and measured from a key nobody doubts. A chord the reader was unsure of is drawn with a mark, but a doubtful key would make every chord wrong. */
+function isMovable(file: Pick<SongFile, "musicalKey" | "reading">): boolean {
+  const hasChords = file.reading?.status === "ready" || file.reading?.status === "review";
+
+  return hasChords && !needsKeyAnswer(file);
+}
+
+/** Tells whether nothing about a chart stops the pages beside it from being shown in another key. */
+function isSettled(file: SongFile): boolean {
+  return isMovable(file) || file.reading?.status === "no_chords";
+}
+
+/** Tells whether a group of charts can be shown in any key: every page is read, and at least one has chords. */
+function canMove(files: SongFile[]): boolean {
+  return files.some(isMovable) && files.every(isSettled);
+}
+
 /** Tells whether a chart's chords can still be read: nobody has, or the last try failed. */
-function isUnread(file: SongFile): boolean {
+function isUnread(file: Pick<SongFile, "name" | "reading">): boolean {
   const status = file.reading?.status;
 
   return (!status || status === "failed") && (isImage(file.name) || isPDF(file.name));
 }
 
+/** Tells whether some device is finding a chart's chords right now. */
+function isReadingStatus({ reading }: Pick<SongFile, "reading">): boolean {
+  return reading?.status === "reading";
+}
+
 /** Tells whether a group of charts may be shown in any key once the rest of it is read. */
 function canMoveOnceRead(files: SongFile[]): boolean {
-  const isPending = (file: SongFile) => isUnread(file) || file.reading?.status === "reading";
+  const isPending = (file: SongFile) => isUnread(file) || isReadingStatus(file);
 
-  return (
-    files.some(isPending) &&
-    files.every(
-      (file) => isPending(file) || ["ready", "no_chords"].includes(file.reading?.status ?? ""),
-    )
-  );
+  return files.some(isPending) && files.every((file) => isPending(file) || isSettled(file));
 }
 
-/** Tells whether a read chart is filed under a key its chords can't belong to, not even as shapes played with a capo. */
-function isMisfiled({ musicalKey, reading }: SongFile): boolean {
-  return Boolean(
-    musicalKey &&
-      reading?.status === "ready" &&
-      reading.key &&
-      !isLabelForKey(musicalKey, reading.key) &&
-      getCapoFret(musicalKey, reading.key) === undefined,
-  );
+/** Lists both keys a chart may be in while nobody has said which one it is. */
+function listDoubtfulKeys(file: Pick<SongFile, "musicalKey" | "reading">): string[] {
+  return needsKeyAnswer(file)
+    ? [file.musicalKey, toChartLabel(file.reading?.key ?? "")].filter((key) => key != null)
+    : [];
 }
 
-/** Tells whether a song can be shown in more than the one key its chart is written in. */
-function canChangeKey(song: ChartSource): boolean {
-  const groups = groupChartsByKey(song);
+/** Lists the charts to read before anyone picks a key, so the pick shows at once: none when a chart can move already, and never one whose last try failed. */
+function listChartsToReadAhead(song: ChartSource): SongFile[] {
+  const groups = [...groupChartsByKey(song).map((group) => group.files), song.files ?? []];
 
-  return (
-    groups.length > 1 ||
-    groups.some((group) => canMove(group.files) || canMoveOnceRead(group.files)) ||
-    canMoveOnceRead(song.files ?? [])
-  );
+  if (groups.some(canMove)) {
+    return [];
+  }
+
+  return (groups.find(canMoveOnceRead) ?? []).filter((file) => isUnread(file) && !file.reading);
 }
 
 /**
@@ -136,6 +153,15 @@ function pickCharts(song: ChartSource, key: string | undefined): ChartPick {
   );
   const readable = candidates.find(canMoveOnceRead);
 
+  // One answer unlocks a chart that is already read, which beats waiting for another one.
+  const asking = candidates.find(
+    (files) => files.some(needsKeyAnswer) && files.every((file) => needsKeyAnswer(file) || isSettled(file)),
+  );
+
+  if (asking) {
+    return { files: asking, isWrongKey: true };
+  }
+
   if (readable) {
     return { files: readable, isWrongKey: true, unread: readable.filter(isUnread) };
   }
@@ -146,11 +172,14 @@ function pickCharts(song: ChartSource, key: string | undefined): ChartPick {
 }
 
 export {
-  canChangeKey,
   groupChartsByKey,
-  isMisfiled,
+  isMovable,
+  isReadingStatus,
   isUnread,
   listCharts,
+  listChartsToReadAhead,
+  listDoubtfulKeys,
+  needsKeyAnswer,
   pickCharts,
   toChartLabel,
 };

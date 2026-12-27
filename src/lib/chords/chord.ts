@@ -7,6 +7,7 @@ const LETTER_SEMITONES = [0, 2, 4, 5, 7, 9, 11];
 const SEMITONES_PER_OCTAVE = 12;
 const FLAT_KEYS = ["F", "Bb", "Eb", "Ab", "Db", "Gb"];
 const HIGHEST_CAPO = 7;
+const OPEN_SHAPES = ["C", "A", "G", "E", "D"];
 const NOTE_PATTERN = "[A-G](?:#|b)?";
 const QUALITY_PATTERN =
   "(?:maj|min|dim|aug|sus|add|omit|no|m|M|Δ|°|ø|\\+|-|#|b|\\d|\\(|\\)|,| )*";
@@ -149,19 +150,36 @@ function transposeChord(text: string, { from, to }: KeyShift): string {
   return `${move(chord.root)}${chord.quality}${chord.bass ? `/${move(chord.bass)}` : ""}`;
 }
 
-/** Returns the fret a capo goes on so shapes in one key sound in the team's key, or undefined when that is no capo or too high to play. */
-function getCapoFret(teamKey: string, shapeKey: string): number | undefined {
+/** Counts the frets from shapes in one key up to the team's key, however high that is. */
+function countFrets(teamKey: string, shapeKey: string): number | undefined {
   const team = getKeySemitone(teamKey);
   const shape = getKeySemitone(shapeKey);
 
-  if (team === undefined || shape === undefined) {
-    return undefined;
-  }
-
-  const fret = (team - shape + SEMITONES_PER_OCTAVE) % SEMITONES_PER_OCTAVE;
-
-  return fret > 0 && fret <= HIGHEST_CAPO ? fret : undefined;
+  return team === undefined || shape === undefined
+    ? undefined
+    : (team - shape + SEMITONES_PER_OCTAVE) % SEMITONES_PER_OCTAVE;
 }
 
-export { getCapoFret, getKeySemitone, isChord, isLabelForKey, isSameKey, transposeChord };
+/** Tells whether a key's chords are the open shapes every guitarist knows. */
+function isOpenShape(key: string): boolean {
+  return OPEN_SHAPES.includes(key);
+}
+
+/** Returns the fret a capo goes on so shapes in one key sound in the team's key, or undefined when that is no capo or too high to play. */
+function getCapoFret(teamKey: string, shapeKey: string): number | undefined {
+  const fret = countFrets(teamKey, shapeKey);
+
+  return fret && fret > 0 && fret <= HIGHEST_CAPO ? fret : undefined;
+}
+
+export {
+  countFrets,
+  getCapoFret,
+  getKeySemitone,
+  isChord,
+  isLabelForKey,
+  isOpenShape,
+  isSameKey,
+  transposeChord,
+};
 export type { KeyShift };

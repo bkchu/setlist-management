@@ -151,7 +151,13 @@ function RootComponent() {
                 <SongProvider>
                   <SettingsProvider>
                     <AuthGate />
-                    <Toaster position="bottom-right" richColors />
+                    <Toaster
+                      position="bottom-right"
+                      richColors
+                      // Clear of the tab bar on a phone and of the Quick access button elsewhere.
+                      offset={{ bottom: 76, right: 24 }}
+                      mobileOffset={{ bottom: "calc(76px + env(safe-area-inset-bottom))" }}
+                    />
                   </SettingsProvider>
                 </SongProvider>
               </AuthProvider>

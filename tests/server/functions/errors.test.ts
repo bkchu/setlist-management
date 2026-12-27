@@ -82,10 +82,10 @@ describe("toServerFnError", () => {
 describe("getErrorStatus", () => {
   it("should give each code its own HTTP status", () => {
     const statuses = (
-      ["unauthorized", "forbidden", "not_found", "invalid", "conflict", "internal"] as const
+      ["unauthorized", "forbidden", "not_found", "invalid", "conflict", "busy", "internal"] as const
     ).map((code) => getErrorStatus(new ServerFnError(code, "message")));
 
-    expect(statuses).toEqual([401, 403, 404, 400, 409, 500]);
+    expect(statuses).toEqual([401, 403, 404, 400, 409, 503, 500]);
   });
 });
 
