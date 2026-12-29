@@ -225,8 +225,8 @@ function ChartChordEditor({
     }
 
     return answers.length > 0
-      ? "Saved. Tap a box to change its chord."
-      : "Tap a box to fix its chord.";
+      ? "Saved for everyone. Tap any chord to change it."
+      : "Tap a chord to change it.";
   };
 
   const renderControls = () => {

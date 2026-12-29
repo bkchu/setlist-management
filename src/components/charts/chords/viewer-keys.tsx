@@ -240,7 +240,7 @@ function ViewerKeys({
               />
             </>
           ) : null}
-          <div className="flex items-center gap-1 border-t border-hairline pt-3">
+          <div className="flex items-center gap-1">
             {canShowOriginal ? (
               <Button
                 type="button"

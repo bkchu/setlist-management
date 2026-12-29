@@ -232,8 +232,8 @@ export function FileViewer({
   const fixedReason = currentSlide
     ? getFixedReason(currentSlide.charts ?? [], currentSlide.uploadedKeys ?? [])
     : undefined;
-  // A chart nobody can move leaves no capo to pick.
-  const isCapoOpen = Boolean(currentDropped) && !fixedReason;
+  // A chart nobody can move leaves no capo to pick, and neither does a key that needs none.
+  const isCapoOpen = Boolean(currentDropped?.fret) && !fixedReason;
 
   // Someone with a capo wants another key even when the chart is in the team's.
   useReadAhead((isOpen && keys ? currentSlide?.chartsToReadAhead : undefined) ?? NO_CHARTS);
@@ -254,7 +254,7 @@ export function FileViewer({
     } else {
       // The team went back to the old key, so there is nothing to tell anymore.
       setShownChange((change) =>
-        change?.dropped || change?.teamKey !== currentTeamKey ? undefined : change,
+        change?.dropped?.fret || change?.teamKey !== currentTeamKey ? undefined : change,
       );
     }
 

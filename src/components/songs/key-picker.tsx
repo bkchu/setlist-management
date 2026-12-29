@@ -202,6 +202,9 @@ function KeyTryout({
             {isAway ? `Back to ${homeKey}` : isOpen ? "Close" : "Preview another key"}
           </Button>
         ) : null}
+        {selectedKey && !detail ? (
+          <p className="flex-1 text-label text-fg-muted">Only you will see it.</p>
+        ) : null}
       </div>
       {isOpen ? (
         <KeyGrid

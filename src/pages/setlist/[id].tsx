@@ -16,8 +16,8 @@ import { useSetlistKeys } from "@/hooks/use-setlist-keys";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { isUnread, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
-import { describeOwnChart } from "@/lib/chords/chart-notice";
-import { isBlocked } from "@/lib/setlist-readiness";
+import { describeOwnChart, describeOwnKeyChange } from "@/lib/chords/chart-notice";
+import { isSameKey } from "@/lib/chords/chord";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
 import { isConflictError } from "@/lib/server-fn-error";
@@ -33,6 +33,7 @@ import React from "react";
 import { AddSongDialog } from "@/components/setlists/AddSongDialog";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
+import type { KeyChangeLine } from "@/components/setlists/SetlistSongList";
 import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
 import { FileViewer } from "@/components/setlists/FileViewer";
 import { Header } from "@/components/layout/header";
@@ -66,8 +67,6 @@ import {
 } from "@dnd-kit/sortable";
 
 const MAX_COUNTDOWN_DAYS = 60;
-// Long enough to see the key in the list, think twice and reach for the way back.
-const UNDO_TOAST_MS = 8000;
 
 /** Says why a save failed: the server's reason when someone else changed the setlist, else the given message. */
 function showSaveError(error: unknown, fallback: string) {
@@ -229,6 +228,18 @@ export function SetlistPage() {
       ),
     [keyChanges, teamKeys]
   );
+  const keyChangeLines = useMemo(
+    () =>
+      new Map<string, KeyChangeLine>(
+        Object.entries(teamKeys).flatMap(([songId, key]) => {
+          const undoKey = undoKeys.get(songId);
+          const text = undoKey ? describeOwnKeyChange(undoKey, key) : changeNotices.get(songId);
+
+          return text ? [[songId, { text, undoKey, isNews: !undoKey }] as const] : [];
+        })
+      ),
+    [teamKeys, undoKeys, changeNotices]
+  );
   const readCharts = useReadCharts();
   const handlePickKey = useCallback(
     (songId: string, key: string | undefined) => {
@@ -322,7 +333,12 @@ export function SetlistPage() {
           void handleUndoTeamKey(songId, key);
         }
       },
-      changeNotices,
+      changeNotices: new Map(
+        [...changeNotices].map(([songId, text]) => [
+          songId,
+          keyChangeLines.get(songId)?.text ?? text,
+        ])
+      ),
       droppedCapos,
       lastOwnKeys,
       onSongShown: markKeySeen,
@@ -335,6 +351,7 @@ export function SetlistPage() {
       undoKeys,
       handleUndoTeamKey,
       changeNotices,
+      keyChangeLines,
       droppedCapos,
       lastOwnKeys,
       markKeySeen,
@@ -493,38 +510,33 @@ export function SetlistPage() {
         await updateSetlistSong({ id: setlist.id, setlistSongId, changes });
 
         const setlistSong = setlist.songs.find((song) => song.id === setlistSongId);
-
-        if (!setlistSong || !changes.key) {
-          toast.success("Song saved");
-          return;
-        }
-
-        const { songId, song, key: oldKey = "" } = setlistSong;
         const { key } = changes;
 
-        setKeyChanges((earlier) => ({ ...earlier, [songId]: { from: oldKey, to: key } }));
+        // The song's row or its open chart says that the key changed, and has the way back.
+        if (!setlistSong?.key || !key || isSameKey(setlistSong.key, key)) {
+          toast.success("Song saved");
+        }
 
-        // Back in the viewer, the chart itself says what changed and has the way back.
-        if (editScope?.returnSongId) {
+        if (!setlistSong || !key) {
           return;
         }
 
-        markKeyChanged(songId, key);
-        toast.success(`${song.title} is in ${key} for everyone`, {
-          duration: UNDO_TOAST_MS,
-          action: oldKey
-            ? {
-                label: `Back to ${oldKey}`,
-                onClick: () => void handleUndoTeamKey(songId, oldKey),
-              }
-            : undefined,
-        });
+        const { songId, key: oldKey = "" } = setlistSong;
+
+        setKeyChanges((earlier) => ({
+          ...earlier,
+          [songId]: { from: isSameKey(oldKey, key) ? "" : oldKey, to: key },
+        }));
+
+        if (!editScope?.returnSongId) {
+          markKeyChanged(songId, key);
+        }
       } catch (error) {
         showSaveError(error, "Couldn't save the song. Try again.");
         throw error;
       }
     },
-    [setlist, updateSetlistSong, markKeyChanged, handleUndoTeamKey, editScope]
+    [setlist, updateSetlistSong, markKeyChanged, editScope]
   );
 
   // Rethrows so the dialog stays open and does not report the song as added.
@@ -700,20 +712,6 @@ export function SetlistPage() {
   const chartsDisabled =
     hasNoChart || isFileSlidesLoading || flattenedSlides.length === 0;
 
-  /** Opens the first song that can't be played yet. */
-  const handleResolveFirst = () => {
-    const first = setlist?.songs.find(({ id: setlistSongId }) => {
-      const row = readiness.rowsBySetlistSongId.get(setlistSongId);
-
-      return row && isBlocked(row.readiness);
-    });
-
-    if (first) {
-      setEditScope({ part: first.key ? "chart" : "key" });
-      setEditingSong(first);
-    }
-  };
-
   const handleOpenCharts = useCallback(() => {
     setViewerSongId(undefined);
     setShowCarousel(true);
@@ -842,7 +840,6 @@ export function SetlistPage() {
             onOpenCharts={handleOpenCharts}
             chartsDisabled={chartsDisabled}
             onAddSong={handleShowAddModal}
-            onResolveFirst={handleResolveFirst}
           />
 
           <div className="mt-3">
@@ -864,7 +861,8 @@ export function SetlistPage() {
                 onRemove={handleRemoveSong}
                 onAdd={handleShowAddModal}
                 rowsBySetlistSongId={readiness.rowsBySetlistSongId}
-                keyChangeNotices={changeNotices}
+                keyChanges={keyChangeLines}
+                onUndoKey={handleUndoTeamKey}
                 ownCharts={ownCharts}
                 onUseTeamKey={handleUseTeamKey}
                 onResolveBlocker={handleResolveBlocker}

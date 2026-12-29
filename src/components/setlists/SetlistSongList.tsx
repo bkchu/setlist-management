@@ -43,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
 import type { RowState } from "@/types/setlist-readiness";
 import { SetlistRowBlocker, SetlistRowKey } from "./SetlistRowChip";
+import { SetlistRowLine } from "./setlist-row-line";
 import { SetlistRowMemo } from "./SetlistRowMemo";
 
 /**
@@ -77,10 +78,22 @@ interface SetlistSongRowProps {
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
   isOverlay?: boolean;
   rowState: RowState;
+  /** The last change of the team's key. */
+  keyChange?: KeyChangeLine;
+  /** Gives everyone the key back that the song had before this person changed it. */
+  onUndoKey?: (songId: string, key: string) => void;
   /** Says how this person's chart differs from the team's, when it does. */
   ownChart?: OwnChart;
   onUseTeamKey?: (songId: string) => void;
 }
+
+type KeyChangeLine = {
+  text: string;
+  /** Someone else made it since this person last looked. */
+  isNews: boolean;
+  /** The key from before, when it is this person's to give back. */
+  undoKey?: string;
+};
 
 const SetlistSongRow = React.memo(function SetlistSongRow({
   song,
@@ -91,6 +104,8 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onResolveBlocker = () => {},
   isOverlay = false,
   rowState,
+  keyChange,
+  onUndoKey,
   ownChart,
   onUseTeamKey,
 }: SetlistSongRowProps) {
@@ -171,8 +186,8 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         transition={{ duration: 0.15, ease: [0.25, 1, 0.5, 1] }}
         className={cn(
           "group relative border-b border-hairline px-2 py-3 sm:flex sm:items-center sm:gap-3",
-          // On a phone the lines under the title run below the key as well, or each would break in two.
-          "max-sm:grid max-sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] max-sm:items-center max-sm:gap-x-2",
+          // On a phone the longer lines run below the key as well, or each would break in two.
+          "max-sm:grid max-sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-2",
           "transition-colors duration-fast ease-out-quart",
           "hover:bg-surface-elevated",
           isDragging && "opacity-40",
@@ -204,48 +219,50 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         </span>
 
         {/* Title + meta */}
-        <div className="min-w-0 flex-1 max-sm:contents sm:flex sm:flex-col">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <span
-              title={song.song.title}
-              className="min-w-0 text-title text-fg max-sm:line-clamp-2 sm:block sm:truncate"
-            >
-              {song.song.title}
-            </span>
-            {song.song.artist ? (
-              <span className="text-label text-fg-muted truncate hidden sm:inline">
-                · {song.song.artist}
+        <div className="min-w-0 flex-1 max-sm:contents sm:flex sm:flex-col sm:gap-1.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <span
+                title={song.song.title}
+                className="min-w-0 text-title text-fg max-sm:line-clamp-2 sm:block sm:truncate"
+              >
+                {song.song.title}
               </span>
-            ) : null}
-          </div>
-          <div className="flex min-w-0 flex-col gap-1 empty:hidden max-sm:col-start-3 max-sm:-col-end-1 max-sm:row-start-2 sm:mt-0.5">
+              {song.song.artist ? (
+                <span className="text-label text-fg-muted truncate hidden sm:inline">
+                  · {song.song.artist}
+                </span>
+              ) : null}
+            </div>
             <SetlistRowBlocker
               state={rowState.readiness}
               onFixChart={() => onResolveBlocker(song.id, "add-chart")}
             />
             <SetlistRowMemo memo={rowState.memo} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2 empty:hidden max-sm:col-start-3 max-sm:-col-end-1 max-sm:row-start-2">
+            {keyChange ? (
+              <SetlistRowLine
+                text={keyChange.text}
+                isNews={keyChange.isNews}
+                undoLabel={
+                  keyChange.undoKey ? `Back to ${keyChange.undoKey} for everyone` : undefined
+                }
+                onUndo={() => keyChange.undoKey && onUndoKey?.(song.songId, keyChange.undoKey)}
+              />
+            ) : null}
             {ownChart ? (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <p className="text-pretty text-label text-fg">{ownChart.text}</p>
-                {onUseTeamKey ? (
-                  <button
-                    type="button"
-                    onClick={() => onUseTeamKey(song.songId)}
-                    // Reaches 44px for a finger without making the row taller.
-                    className="relative whitespace-nowrap rounded-sm border border-hairline px-2 py-0.5 text-label text-fg transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:border-hairline-strong hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
-                  >
-                    {ownChart.undoLabel}
-                  </button>
-                ) : null}
-              </div>
+              <SetlistRowLine
+                text={ownChart.text}
+                undoLabel={ownChart.undoLabel}
+                onUndo={() => onUseTeamKey?.(song.songId)}
+              />
             ) : null}
             {song.notes ? (
-              <div className="flex items-start gap-2">
-                <span className="shrink-0 text-label text-fg-dim">Notes</span>
-                <p className="text-label text-fg-muted line-clamp-2 whitespace-pre-line wrap-anywhere">
-                  {song.notes.trim()}
-                </p>
-              </div>
+              <p className="line-clamp-2 whitespace-pre-line text-body leading-snug text-fg-muted wrap-anywhere">
+                <span className="text-fg-dim">Notes </span>
+                {song.notes.trim()}
+              </p>
             ) : null}
           </div>
         </div>
@@ -393,22 +410,14 @@ interface SetlistSongListProps {
   onRemove: (songId: string) => void;
   onAdd?: () => void;
   rowsBySetlistSongId?: ReadonlyMap<string, RowState>;
-  /** Says, by song id, which keys changed since this person last looked. */
-  keyChangeNotices?: ReadonlyMap<string, string>;
+  /** The last change of each song's key, by song id. */
+  keyChanges?: ReadonlyMap<string, KeyChangeLine>;
+  onUndoKey?: (songId: string, key: string) => void;
   /** Says how this person's charts differ from the team's, by song id. */
   ownCharts?: ReadonlyMap<string, OwnChart>;
   /** Puts a person's own chart back in the team's key. */
   onUseTeamKey?: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
-}
-
-const NO_NOTICES: ReadonlyMap<string, string> = new Map();
-
-/** Puts a key change someone has not seen yet in place of the line about the last time the song was played. */
-function withKeyChange(rowState: RowState, notice: string | undefined): RowState {
-  return notice
-    ? { ...rowState, memo: { kind: "headsup", text: notice } }
-    : rowState;
 }
 
 export const SetlistSongList = React.memo(function SetlistSongList({
@@ -418,7 +427,8 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onRemove,
   onAdd,
   rowsBySetlistSongId = new Map(),
-  keyChangeNotices = NO_NOTICES,
+  keyChanges,
+  onUndoKey,
   ownCharts,
   onUseTeamKey,
   onResolveBlocker = () => {},
@@ -459,9 +469,11 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onEdit={onEdit}
               onRemove={onRemove}
               onResolveBlocker={onResolveBlocker}
+              keyChange={keyChanges?.get(song.songId)}
+              onUndoKey={onUndoKey}
               ownChart={ownCharts?.get(song.songId)}
               onUseTeamKey={onUseTeamKey}
-              rowState={withKeyChange(rowState, keyChangeNotices.get(song.songId))}
+              rowState={rowState}
             />
           );
         })}
@@ -470,3 +482,5 @@ export const SetlistSongList = React.memo(function SetlistSongList({
     </div>
   );
 });
+
+export type { KeyChangeLine };

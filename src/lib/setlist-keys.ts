@@ -84,11 +84,6 @@ function hasChosenKey(
   return Boolean(own && isSameTeamKey(own.teamKey, teamKey));
 }
 
-/** Drops the person's own key for a song. */
-function withoutOwnKey(own: SetlistKeyMemory["own"], songId: string): SetlistKeyMemory["own"] {
-  return Object.fromEntries(Object.entries(own).filter(([ownSongId]) => ownSongId !== songId));
-}
-
 /** Words the notice for a song whose team key changed since this device last showed its chart. */
 function describeChange(
   memory: SetlistKeyMemory,
@@ -100,7 +95,7 @@ function describeChange(
   return seenKey && teamKey ? describeKeyChange(seenKey, teamKey) : undefined;
 }
 
-/** Finds the capo that fits the team's new key for someone who lost theirs to it: with the same shapes, else on the lowest fret that gives open ones. */
+/** Finds the capo that fits the team's new key for someone who lost theirs to it and has not seen that yet: with the same shapes, else on the lowest fret that gives open ones. */
 function getDroppedCapo(
   memory: SetlistKeyMemory,
   songId: string,
@@ -111,6 +106,7 @@ function getDroppedCapo(
   if (
     !own ||
     !teamKey ||
+    memory.seen[songId] === teamKey ||
     !getCapoFret(own.teamKey, own.key) ||
     isSameKey(own.teamKey, teamKey)
   ) {
@@ -128,7 +124,7 @@ function getDroppedCapo(
   return lowest && { fret: lowest.fret, shapeKey: lowest.key };
 }
 
-/** Forgets the notice for a song and the own key it cost, because its chart is open in the team's current key. */
+/** Forgets the notice for a song, because its chart is open in the team's current key. The own key it cost stays, so it is back when the team's old key is. */
 function markSeen(
   memory: SetlistKeyMemory,
   songId: string,
@@ -138,10 +134,7 @@ function markSeen(
     return memory;
   }
 
-  return {
-    seen: { ...memory.seen, [songId]: teamKey },
-    own: hasChosenKey(memory, songId, teamKey) ? memory.own : withoutOwnKey(memory.own, songId),
-  };
+  return { ...memory, seen: { ...memory.seen, [songId]: teamKey } };
 }
 
 /** Sets the person's own key for a song; leaving it out, or picking the team's key, stays with the team in this setlist. Either way they have answered for the team's current key. */

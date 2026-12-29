@@ -109,14 +109,10 @@ function describeDoubt(
   if (printed) {
     const oldKey = pageKey ? findLeftOverKey(chords, pageKey) : undefined;
     const isOne = chords.length === 1;
-
-    const leftOver = [
-      isOne ? "this chord was" : `these ${chords.length} chords were`,
-      `left in ${oldKey ?? "another key"}.`,
-    ].join(" ");
+    const leftOver = `${isOne ? "this chord is" : "these are"} still in ${oldKey ?? "another key"}.`;
 
     return pageKey
-      ? `This is the original chart, in ${pageKey}, but ${leftOver}`
+      ? `The original chart is in ${pageKey}, but ${leftOver}`
       : `${leftOver.charAt(0).toUpperCase()}${leftOver.slice(1)}`;
   }
 

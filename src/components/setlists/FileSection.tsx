@@ -105,7 +105,7 @@ function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps)
             size="sm"
             onClick={() => setShowUploader((isShown) => !isShown)}
           >
-            {showUploader ? "Cancel" : "Add another chart"}
+            {showUploader ? "Cancel" : "Add chart"}
           </Button>
         </div>
       )}

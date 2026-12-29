@@ -52,6 +52,14 @@ function getTeamShift(slide: SlideItem, teamKey: string | undefined): KeyShift |
     : undefined;
 }
 
+/** Offers to play with a capo or without one, in the words of the panel that offers the same. */
+function offerCapo(fret: number, shapeKey: string): NoticeAction[] {
+  return [
+    { type: "keep-team-key", label: "No capo" },
+    { type: "keep-own-key", label: `Capo ${fret}`, detail: `${shapeKey} shapes`, key: shapeKey },
+  ];
+}
+
 /** Offers the key a person last played this song in, when a capo still gets them from there to the team's. */
 function offerLastKey(
   { keyInfo }: SlideItem,
@@ -63,36 +71,31 @@ function offerLastKey(
 
   return lastOwnKey && isOnTeamKey && fret
     ? {
-        text: `Last time you used a capo and ${lastOwnKey} shapes.`,
-        actions: [
-          { type: "keep-own-key", label: `Use capo ${fret}`, key: lastOwnKey },
-          { type: "keep-team-key", label: "No capo" },
-        ],
+        text: "Last time you used a capo. Use it again?\nOnly your chart changes.",
+        actions: offerCapo(fret, lastOwnKey),
       }
     : undefined;
 }
 
-/** Tells someone what to do with their capo now that the team's key changed under it. */
-function offerDroppedCapo({ fret, shapeKey }: DroppedCapo): ChartNotice {
-  if (!fret) {
-    return {
-      text: `Take your capo off and play the same ${shapeKey} shapes.`,
-      actions: [{ type: "keep-team-key", label: "OK" }],
-    };
-  }
+/** Asks someone where their capo goes now that the team's key changed under it, or tells them they need none. */
+function offerDroppedCapo({ fret, shapeKey }: DroppedCapo, teamKey: string): ChartNotice {
+  return fret
+    ? {
+        text: `Pick your capo for ${teamKey}. Only your chart changes.`,
+        actions: offerCapo(fret, shapeKey),
+      }
+    : { text: `Take your capo off and play the same ${shapeKey} shapes.`, actions: [] };
+}
 
-  return {
-    text: `Take your capo off, or move it to ${fret} for ${shapeKey} shapes.`,
-    actions: [
-      { type: "keep-own-key", label: `Use capo ${fret}`, key: shapeKey },
-      { type: "keep-team-key", label: "No capo" },
-    ],
-  };
+/** Tells whether the app doubts any chord of a slide, so there is something to compare with the original. */
+function hasDoubts({ reading }: SlideItem): boolean {
+  return Boolean(reading?.unsureCount || reading?.misprintCount);
 }
 
 /** Names the chart as it was uploaded, with the way back to what this person had on screen and to the chords that look different from it. */
 function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartNotice {
-  const check: NoticeAction[] = isMovable(slide) ? [{ type: "check", label: "Check chords" }] : [];
+  const check: NoticeAction[] =
+    isMovable(slide) && hasDoubts(slide) ? [{ type: "check", label: "Check chords" }] : [];
 
   if (!isMoved(slide)) {
     return {
@@ -104,7 +107,12 @@ function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartN
   const fret = teamKey && slide.keyInfo ? getCapoFret(teamKey, slide.keyInfo) : undefined;
 
   return {
-    text: `This is the original chart, in ${slide.musicalKey}.`,
+    text: [
+      `This is the original chart, in ${slide.musicalKey}.`,
+      teamKey && `The team plays in ${teamKey}.`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
     actions: [
       { type: "hide-original", label: fret ? `Back to capo ${fret}` : `Back to ${slide.keyInfo}` },
       ...check,
@@ -123,7 +131,7 @@ function wordForPlayer(
         notice: {
           ...notice,
           text: describeStuckForPlayer(chart.musicalKey, teamKey),
-          actions: [{ type: "add-chart", label: "Add one for everyone" }],
+          actions: [{ type: "add-chart", label: `Add a chart in ${teamKey}` }],
         },
       }
     : { chart, notice };
@@ -178,8 +186,8 @@ function getViewerNotice({
 
   // What to do with a capo comes first, except while the chart is on its way or can't follow.
   const capo =
-    change.dropped && (!found || canWait(found.notice))
-      ? offerDroppedCapo(change.dropped)
+    change.dropped && teamKey && (!found || canWait(found.notice))
+      ? offerDroppedCapo(change.dropped, teamKey)
       : undefined;
   const rest = capo ?? found?.notice;
 
@@ -187,10 +195,10 @@ function getViewerNotice({
     chart: found?.chart ?? slide,
     notice: {
       ...rest,
-      text: [change.text, rest?.text].filter(Boolean).join(" "),
+      text: [change.text, rest?.text].filter(Boolean).join("\n"),
       actions: [
         ...(rest?.actions ?? []),
-        ...(undoKey ? [{ type: "undo-key", label: `Back to ${undoKey}` } as const] : []),
+        ...(undoKey ? [{ type: "undo-key", label: `Back to ${undoKey} for everyone` } as const] : []),
       ],
     },
   };

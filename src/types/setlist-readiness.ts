@@ -12,9 +12,7 @@ export type RowReadiness =
 export type RowMemo =
   | { kind: 'none' }
   /** Where the song was last, which is only good to know. */
-  | { kind: 'neutral'; text: string; variant?: 'new-song' }
-  /** Something changed since this person last looked. */
-  | { kind: 'headsup'; text: string };
+  | { kind: 'neutral'; text: string; variant?: 'new-song' };
 
 export interface RowState {
   readiness: RowReadiness;

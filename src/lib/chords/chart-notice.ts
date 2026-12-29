@@ -22,13 +22,14 @@ type NoticeAction =
   | { type: "hide-original"; label: string }
   /** Plays without a capo. */
   | { type: "keep-team-key"; label: string }
-  | { type: "keep-own-key"; label: string; key: string }
+  | { type: "keep-own-key"; label: string; detail: string; key: string }
   /** Gives everyone the key back that this person just changed. */
   | { type: "undo-key"; label: string }
   /** Opens where the song gets another chart. */
   | { type: "add-chart"; label: string };
 type KeyDoubt = { text: string; confirmLabel: string };
 type ChartNotice = {
+  /** What to do about it goes on a line of its own, after what is the case. */
   text: string;
   /** The first one is the likely answer. */
   actions: NoticeAction[];
@@ -95,16 +96,16 @@ function describeStuckChart({ musicalKey, reading }: NoticeChart, askedKey: stri
   return reading?.status === "no_chords" ? reason : `${reason} Check that this one is in ${askedKey}.`;
 }
 
-/** Tells a player about a chart nobody can move, and who can play from it anyway. */
+/** Tells a player about a chart nobody can move, and what they can play from meanwhile. */
 function describeStuckForPlayer(chartKey: string, teamKey: string): string {
   const fret = getCapoFret(teamKey, chartKey);
   const problem = `This chart is in ${chartKey} and can't change to ${teamKey}.`;
 
-  return `${problem} ${fret ? `Guitars can use capo ${fret}, others need` : "The team needs"} one in ${teamKey}.`;
+  return `${problem}\n${fret ? `On guitar, use capo ${fret}. Everyone else` : "Everyone"} needs a chart in ${teamKey}.`;
 }
 
-/** Says what the marks on the page mean, and that someone can do something about them. */
-const UNSURE_TEXT = 'Chords marked "?" are guesses. You can fix them for everyone.';
+/** Says what the marks on the page mean. */
+const UNSURE_TEXT = 'Chords marked "?" may be wrong.';
 
 /** Tells whether the last try to read a chart went wrong. */
 function hasFailed(chart: NoticeChart): boolean {
@@ -248,7 +249,7 @@ function describeSongKey(song: ChartSource, key: string): string {
 
   return isSameKey(writtenKey, key)
     ? `The chart is in ${writtenKey}.`
-    : `The chart is in ${writtenKey}. Everyone sees it in ${key}.`;
+    : `The original chart is in ${writtenKey}. Everyone will see it in ${key}.`;
 }
 
 /** Says what a new key means for everyone, before it is saved. */
@@ -262,7 +263,7 @@ function describeTeamChange(oldKey: string, newKey: string): string {
 
 /** Says that a chart is shown in another key than its own, to one person only. */
 function describePreview(chartKey: string, shownKey: string): string {
-  return `The chart is in ${chartKey}. Only you see it in ${shownKey}. Nothing is saved.`;
+  return `The original chart is in ${chartKey}. Only you see it in ${shownKey}, and only for now.`;
 }
 
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */
@@ -272,6 +273,11 @@ function describeKeyChange(oldKey: string, newKey: string): string | undefined {
     : `The team's key changed from ${oldKey} to ${newKey}.`;
 }
 
+/** Tells someone about the change of the team's key they made. */
+function describeOwnKeyChange(oldKey: string, newKey: string): string {
+  return `You changed the key from ${oldKey} to ${newKey}.`;
+}
+
 type OwnChart = {
   /** Says that it was this person's doing, and when. */
   text: string;
@@ -279,15 +285,15 @@ type OwnChart = {
   undoLabel: string;
 };
 
-/** Says how long ago someone picked something, in words that start a sentence. */
+/** Names a day the way people say it, to follow what happened then. */
 function describeDay(date: Date, now: Date): string {
   if (isSameDay(date, now)) {
-    return "Today you";
+    return "today";
   }
 
   return isSameDay(date, subDays(now, 1))
-    ? "Yesterday you"
-    : `On ${formatDayWithYear(date, "MMM d", now)} you`;
+    ? "yesterday"
+    : `on ${formatDayWithYear(date, "MMM d", now)}`;
 }
 
 /** Tells someone on the setlist about the capo they picked, and how to undo it; nothing for someone who plays what the team plays. */
@@ -296,11 +302,11 @@ function describeOwnChart(
   now = new Date(),
 ): OwnChart | undefined {
   const fret = getCapoFret(teamKey, key);
-  const you = pickedAt ? describeDay(new Date(pickedAt), now) : "You";
+  const day = pickedAt ? ` ${describeDay(new Date(pickedAt), now)}` : "";
 
   return fret
     ? {
-        text: `${you} picked capo ${fret} (${key} shapes), only for yourself.`,
+        text: `You picked capo ${fret} (${key} shapes) for yourself${day}.`,
         undoLabel: "Remove capo",
       }
     : undefined;
@@ -310,6 +316,7 @@ export {
   describeKeyChange,
   describeKeyDoubt,
   describeOwnChart,
+  describeOwnKeyChange,
   describePreview,
   describeSongKey,
   describeStuckForPlayer,

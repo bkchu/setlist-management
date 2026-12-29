@@ -68,7 +68,7 @@ function ChartNoticeLine({
       <p
         role={notice.wait ? undefined : "status"}
         className={cn(
-          "flex min-w-40 flex-1 items-center gap-2 text-pretty text-body leading-snug text-fg",
+          "flex min-w-40 flex-1 items-center gap-2 text-body leading-snug text-fg",
           isNarrow && actions.length > 1 && "min-w-full",
         )}
       >
@@ -78,7 +78,7 @@ function ChartNoticeLine({
             strokeWidth={1.75}
           />
         ) : null}
-        {text}
+        <span className="min-w-0 flex-1 whitespace-pre-line text-pretty">{text}</span>
       </p>
       {actions.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -87,10 +87,13 @@ function ChartNoticeLine({
               key={action.label}
               type="button"
               variant="outline"
-              className="h-11"
+              className={cn("h-11", "detail" in action && "flex-col gap-0 leading-tight")}
               onClick={() => handleAction(action)}
             >
               {action.label}
+              {"detail" in action ? (
+                <span className="text-label leading-tight text-fg-muted">{action.detail}</span>
+              ) : null}
             </Button>
           ))}
         </div>

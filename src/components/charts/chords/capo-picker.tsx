@@ -28,8 +28,8 @@ function CapoPicker({ teamKey, shownKey, onPick, children }: CapoPickerProps) {
   return (
     <div className="flex flex-col gap-2 border-t border-hairline pt-3">
       <div>
-        <p className="text-body leading-snug text-fg">Your capo</p>
-        <p className="text-label text-fg-muted">Only your chart changes</p>
+        <p className="text-body leading-snug text-fg">Your chart</p>
+        <p className="text-label text-fg-muted">Only you see what you pick here</p>
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Your capo">
         {[{ key: undefined, fret: 0 }, ...options].map(({ key, fret }) => {

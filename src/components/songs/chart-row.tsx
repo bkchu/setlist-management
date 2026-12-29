@@ -32,8 +32,8 @@ interface ChartRowProps {
   onDelete: () => void;
 }
 
-// Kept visible when a long name is cut, so versions and extensions stay readable.
-const FILE_NAME_TAIL = 14;
+// Kept visible when a long name is cut, so versions stay readable.
+const FILE_NAME_TAIL = 10;
 
 /** Names what there is to do about a chart's chords, or returns undefined when nobody can work on them. */
 function getChordsLabel(file: SongFile): string | undefined {
@@ -62,6 +62,8 @@ function ChartRow({
   // The open chart says below that its key is being found.
   const keyLabel = file.musicalKey ? "Chart in" : isReading ? (isOpen ? "" : "Finding key") : "No key";
 
+  const name = file.name.replace(/\.[a-z]+$/i, "");
+
   // Radix leaves the page unclickable when a dialog opens in the same tick its dropdown menu closes.
   const afterMenu = (action: () => void) => () => {
     setTimeout(action, 0);
@@ -88,14 +90,14 @@ function ChartRow({
           strokeWidth={1.75}
         />
         {keyLabel ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-label text-fg-muted">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-body font-medium text-fg">
             {keyLabel}
-            {file.musicalKey ? <span className="font-mono text-fg">{file.musicalKey}</span> : null}
+            {file.musicalKey ? <span className="font-mono">{file.musicalKey}</span> : null}
           </span>
         ) : null}
-        <span title={file.name} className="flex min-w-0 text-body text-fg">
-          <span className="truncate">{file.name.slice(0, -FILE_NAME_TAIL)}</span>
-          <span className="shrink-0 whitespace-pre">{file.name.slice(-FILE_NAME_TAIL)}</span>
+        <span title={file.name} className="flex min-w-0 text-body text-fg-muted">
+          <span className="truncate">{name.slice(0, -FILE_NAME_TAIL)}</span>
+          <span className="shrink-0 whitespace-pre">{name.slice(-FILE_NAME_TAIL)}</span>
         </span>
       </button>
 

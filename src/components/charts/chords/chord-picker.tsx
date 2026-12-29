@@ -35,6 +35,19 @@ function isOverlapping(first: ChartBox, second: ChartBox): boolean {
   );
 }
 
+/** Finds the box around a chord and the ink beside it that says the same. */
+function getOuterBox({ box, erase }: ChartChord): ChartBox {
+  return erase.reduce<ChartBox>(
+    (outer, ink) => [
+      Math.min(outer[0], ink[0]),
+      Math.min(outer[1], ink[1]),
+      Math.max(outer[2], ink[2]),
+      Math.max(outer[3], ink[3]),
+    ],
+    box,
+  );
+}
+
 /** Finds a free spot for a chord's name on its own line, where it covers no lyric; under the chord when both sides are taken. */
 function placeName({ chord, box }: ChartChord, taken: ChartBox[]): ChartBox {
   const [left, top, right, bottom] = box;
@@ -69,7 +82,7 @@ function placeNames(named: ChartChord[], chords: ChartChord[]): Map<string, Char
   return spots;
 }
 
-/** Outlines every chord found on a page, names the ones nobody is sure of, and picks the one nearest to a tap. */
+/** Outlines the chords found on a page, or only the ones being asked about, names the ones nobody is sure of, and picks the one nearest to a tap. */
 function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: ChordPickerProps) {
   const { svgRef, pageHeight } = usePageHeight();
   const firstFocusedRef = useRef<SVGGElement>(null);
@@ -118,12 +131,13 @@ function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: Chord
     >
       {chords.map((found) => {
         const { id, chord, isSure } = found;
-        const [left, top, printedRight, bottom] = found.box;
+        const [left, top, printedRight, bottom] = isSure ? getOuterBox(found) : found.box;
         const right = Math.max(printedRight, nameEnds.get(id) ?? 0);
         const nameSpot = nameSpots.get(id);
         const isFocused = Boolean(focusedIds?.has(id));
         const isBackground = Boolean(focusedIds) && !isFocused;
-        const color = isFocused || !isSure ? "#c2410c" : "#15803d";
+        const isDoubted = isFocused || !isSure;
+        const color = isDoubted ? "#c2410c" : "#78716c";
 
         return (
           <g
@@ -133,7 +147,7 @@ function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: Chord
             tabIndex={0}
             aria-label={isSure ? chord : `${chord}, to check`}
             aria-pressed={isFocused}
-            opacity={isBackground ? 0.35 : 1}
+            className={isBackground ? "opacity-0 focus-visible:opacity-100" : undefined}
             onKeyDown={(eventArgs) => {
               if (eventArgs.key === "Enter" || eventArgs.key === " ") {
                 eventArgs.preventDefault();
@@ -148,9 +162,10 @@ function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: Chord
               height={bottom - top + 2 * OUTLINE_GAP}
               rx={3}
               fill={color}
-              fillOpacity={isFocused || !isSure ? 0.2 : 0.06}
+              fillOpacity={isDoubted ? 0.2 : 0}
               stroke={color}
-              strokeWidth={isFocused || !isSure ? 2.5 : 1.2}
+              strokeOpacity={isDoubted ? 1 : 0.55}
+              strokeWidth={isDoubted ? 2.5 : 1}
             />
             {nameSpot ? (
               <text
