@@ -1,34 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  ChevronDownIcon,
-  FileImageIcon,
-  Loader2Icon,
-  Music2Icon,
-  PencilIcon,
-  UsersIcon,
-} from "lucide-react";
+import { ChevronDownIcon, FileImageIcon, Music2Icon, PencilIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { KeyGrid, KeyStepper } from "@/components/songs/key-picker";
+import { KeyDetail, KeyGrid } from "@/components/songs/key-picker";
 import { Button } from "@/components/ui/button";
 import type { usePenTap } from "@/components/charts/ink/use-pen-tap";
+import { describePreview } from "@/lib/chords/chart-notice";
 import { getCapoFret, isSameKey } from "@/lib/chords/chord";
-import { describePreview, listPitches } from "@/lib/chords/key-steps";
+import { listPitches } from "@/lib/chords/key-steps";
 import { cn } from "@/lib/utils";
 import { CapoPicker } from "./capo-picker";
 
 interface ViewerKeysProps {
   /** The key that is really on screen; empty when nobody has said. */
   keyOnScreen: string;
-  /** The keys the page may be in while nobody has said which one it is; none once that is settled. */
-  doubtfulKeys: string[];
   /** The key this person asked for, or else the team's. */
   askedKey: string;
   /** The key the team plays the song in; missing where no setlist sets one. */
   teamKey?: string;
   /** The key the chart was uploaded in. */
   originalKey?: string;
-  uploadedKeys: string[];
   /** The chart is on its way from the key on screen to the asked one. */
   isChanging: boolean;
   /** Says what the picked key is waiting for, in place of what it means. */
@@ -39,61 +30,47 @@ interface ViewerKeysProps {
   onOpenChange: (isOpen: boolean) => void;
   /** Gets no key to go back to the team's. */
   onPickKey: (key: string | undefined) => void;
-  /** Opens where the team's key is changed, with a key to start from when someone means the one they are looking at; missing where no setlist sets one. */
-  onEditTeamKey?: (suggestedKey: string | undefined) => void;
+  /** Opens where the team's key is changed; missing where no setlist sets one. */
+  onEditTeamKey?: () => void;
   /** Missing while nothing is drawn over the page. */
   original?: { isShown: boolean; onShow: () => void };
   /** Missing while the chart has no chords to work on. */
   chords?: { label: string; hasUnsure: boolean; onOpen: () => void };
   /** What the chart has to say; the panel covers the bar that says it otherwise. */
   notice?: ReactNode;
-  /** The chart has something to say, and the bar that says it is put away. */
+  /** The chart has something to ask, and the bar that asks it is put away. */
   isNoticeResting?: boolean;
+  /** Called with how much room the key takes along the bottom, which its capo and the key's own letters change. */
+  onTileWidthChange?: (width: number) => void;
   penTap: ReturnType<typeof usePenTap>;
 }
 
 const TILE =
   "inline-flex min-w-[68px] items-center justify-center rounded-xl border bg-surface-overlay shadow-ambient-modal transition-transform duration-fast ease-out-quart active:scale-[0.96] motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** The parts of the panel that stay away until someone asks for them; one at a time, so it never grows over the chart. */
-type Section = "keys" | "more";
-type PickInput = Pick<ViewerKeysProps, "askedKey" | "teamKey" | "originalKey" | "keyOnScreen">;
-type MoreItemProps = { icon: LucideIcon; label: string; onClick: () => void };
-type SectionButtonProps = {
+type PickInput = Pick<ViewerKeysProps, "askedKey" | "teamKey" | "keyOnScreen">;
+type MoreItemProps = {
+  icon: LucideIcon;
   label: string;
-  isOpen: boolean;
-  /** Something in there is waiting for an answer. */
-  hasNews?: boolean;
+  /** Says whose chart it touches. */
+  scope: string;
   onClick: () => void;
 };
 
-/** Says what the picked key means, or that the page is not in it; nothing while the page shows what the team plays. */
-function describePick({
-  askedKey,
-  teamKey,
-  originalKey,
-  keyOnScreen,
-}: PickInput): string | undefined {
+/** Says what to do with a picked capo, or that the page is not in the asked key; nothing while the page shows what the team plays. */
+function describePick({ askedKey, teamKey, keyOnScreen }: PickInput): string | undefined {
   if (keyOnScreen && !isSameKey(keyOnScreen, askedKey)) {
     return `The chart is still in ${keyOnScreen}.`;
   }
 
-  if (!teamKey) {
-    return describePreview(originalKey, askedKey);
-  }
-
-  if (isSameKey(askedKey, teamKey)) {
-    return undefined;
-  }
-
-  const fret = getCapoFret(teamKey, askedKey);
+  const fret = teamKey ? getCapoFret(teamKey, askedKey) : undefined;
 
   return fret
     ? `Put the capo on fret ${fret} and play what you see. It sounds in ${teamKey}.`
-    : `You switched your chart to ${askedKey}.`;
+    : undefined;
 }
 
-/** Says how the chords on the page differ from the song's key, or nothing when they don't. */
+/** Says how the chords on the page differ from the team's key, or nothing when they don't. */
 function getPageNote({
   askedKey,
   teamKey,
@@ -103,19 +80,15 @@ function getPageNote({
     return undefined;
   }
 
-  if (!isSameKey(keyOnScreen, askedKey)) {
-    return { title: `Chart in ${keyOnScreen}` };
-  }
-
-  const fret = getCapoFret(teamKey, keyOnScreen);
+  const fret = isSameKey(keyOnScreen, askedKey) ? getCapoFret(teamKey, keyOnScreen) : undefined;
 
   return fret
     ? { title: `Capo ${fret}`, detail: `${keyOnScreen} shapes` }
-    : { title: `Shown in ${keyOnScreen}`, detail: "You changed it" };
+    : { title: `Chart in ${keyOnScreen}` };
 }
 
 /** One line of the "More" list. */
-function MoreItem({ icon: Icon, label, onClick }: MoreItemProps) {
+function MoreItem({ icon: Icon, label, scope, onClick }: MoreItemProps) {
   return (
     <button
       type="button"
@@ -124,41 +97,17 @@ function MoreItem({ icon: Icon, label, onClick }: MoreItemProps) {
     >
       <Icon className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={1.75} />
       {label}
+      <span className="ml-auto text-label text-fg-muted">{scope}</span>
     </button>
   );
 }
 
-/** Opens and closes one part of the key panel. */
-function SectionButton({ label, isOpen, hasNews, onClick }: SectionButtonProps) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      aria-expanded={isOpen}
-      className={cn("relative h-11 gap-1.5 px-3 max-[559px]:gap-1 max-[559px]:px-2!", isOpen && "bg-surface-elevated text-fg")}
-      onClick={onClick}
-    >
-      {label}
-      {hasNews ? <span aria-hidden className="absolute right-1 top-2 h-1.5 w-1.5 rounded-full bg-coral" /> : null}
-      <ChevronDownIcon
-        className={cn(
-          "h-3.5 w-3.5 text-fg-muted transition-transform duration-fast ease-out-quart motion-reduce:transition-none",
-          isOpen && "rotate-180",
-        )}
-        strokeWidth={1.75}
-      />
-    </Button>
-  );
-}
-
-/** The key at the bottom left of the chart viewer, and the panel to pick one only this person sees. */
+/** The key at the bottom left of the chart viewer, and the panel behind it: the team's key, then this person's capo. */
 function ViewerKeys({
   keyOnScreen,
-  doubtfulKeys,
   askedKey,
   teamKey,
   originalKey,
-  uploadedKeys,
   isChanging,
   waitText,
   fixedReason,
@@ -170,6 +119,7 @@ function ViewerKeys({
   chords,
   notice,
   isNoticeResting,
+  onTileWidthChange,
   penTap,
 }: ViewerKeysProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -178,60 +128,39 @@ function ViewerKeys({
   const usesKeyboardRef = useRef(false);
   // Safari rings a button that gets the focus from a script, even after a tap.
   const [isFocusQuiet, setIsFocusQuiet] = useState(false);
-  const [openSection, setOpenSection] = useState<Section>();
-  const isInDoubt = doubtfulKeys.length > 0;
-  const isOwnKeyOnScreen =
-    Boolean(teamKey) &&
-    !isInDoubt &&
-    keyOnScreen === askedKey &&
-    !isSameKey(askedKey, teamKey ?? "");
-  const pageNote = isInDoubt
-    ? undefined
-    : teamKey && isChanging
-      ? { title: "Changing", detail: undefined }
-      : getPageNote({ askedKey, teamKey, originalKey, keyOnScreen });
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const pageNote = getPageNote({ askedKey, teamKey, keyOnScreen });
+  const hasOwnCapo =
+    Boolean(teamKey) && keyOnScreen === askedKey && !isSameKey(askedKey, teamKey ?? "");
   // A key that could not be shown must not look picked while the page is in another.
   const isStuck =
     !isChanging &&
-    !isInDoubt &&
     !original?.isShown &&
     Boolean(keyOnScreen) &&
     !isSameKey(keyOnScreen, askedKey);
   const litKey = isStuck ? keyOnScreen : askedKey;
-  // The large letter is always the song's key, whatever chords this person reads.
-  const songKey = keyOnScreen && teamKey ? teamKey : keyOnScreen;
-  const homeKey = teamKey ?? originalKey;
-  // "No capo" is the way back from a capo.
-  const isAway =
-    Boolean(homeKey) &&
-    !isInDoubt &&
-    !isSameKey(litKey, homeKey ?? "") &&
-    !(teamKey && getCapoFret(teamKey, litKey));
-  // With one key possible, or none settled yet, there is nothing to pick.
-  const canPick = !fixedReason && !isInDoubt;
+  // The large letter is always the team's key, whatever chords this person reads.
+  const songKey = teamKey ?? keyOnScreen;
+  const isAway = !teamKey && Boolean(originalKey) && !isSameKey(litKey, originalKey ?? "");
+  // With one key possible there is nothing to pick.
+  const canPick = !fixedReason;
   // Once it shows, the notice has the way back.
   const canShowOriginal = Boolean(original) && !original?.isShown;
-  const hasMore = Boolean(canShowOriginal || chords || (teamKey && canPick));
-  const isKeysOpen = openSection === "keys";
+  const hasMore = canShowOriginal || Boolean(chords);
   const meaning =
     waitText ??
     describePick({
       askedKey,
       teamKey,
-      originalKey,
       // Looking at the original is a choice, not a change that failed.
       keyOnScreen: original?.isShown ? askedKey : keyOnScreen,
     });
-  const keys = listPitches([litKey, teamKey, ...uploadedKeys]);
-
-  const toggleSection = (section: Section) =>
-    setOpenSection((current) => (current === section ? undefined : section));
 
   // The panel takes the button's place, so the keyboard would otherwise be left on nothing.
   useEffect(() => {
     if (isOpen) {
       // Every visit starts with the one thing most people came for.
-      setOpenSection(undefined);
+      setIsMoreOpen(false);
       panelRef.current?.focus({ preventScroll: true });
     } else if (wasOpenRef.current) {
       setIsFocusQuiet(!usesKeyboardRef.current);
@@ -240,6 +169,20 @@ function ViewerKeys({
 
     wasOpenRef.current = isOpen;
   }, [isOpen]);
+
+  useLayoutEffect(() => {
+    const tile = tileRef.current;
+
+    if (isOpen || !tile || !onTileWidthChange || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+
+    const observer = new ResizeObserver(() => onTileWidthChange(tile.offsetWidth));
+
+    observer.observe(tile, { box: "border-box" });
+
+    return () => observer.disconnect();
+  }, [isOpen, onTileWidthChange]);
 
   if (isOpen) {
     return (
@@ -258,9 +201,9 @@ function ViewerKeys({
             usesKeyboardRef.current = true;
           }}
           role="group"
-          aria-label="Change key"
+          aria-label={teamKey ? "Key and capo" : "Key"}
           tabIndex={-1}
-          className="absolute inset-x-2 bottom-3 z-60 flex flex-col gap-2 rounded-xl border border-hairline bg-surface-overlay p-3 shadow-ambient-modal outline-hidden animate-in fade-in-0 slide-in-from-bottom-2 duration-fast ease-out-quart motion-reduce:animate-none min-[560px]:right-auto min-[560px]:w-[460px]"
+          className="absolute inset-x-2 bottom-3 z-60 flex flex-col gap-3 rounded-xl border border-hairline bg-surface-overlay p-3 shadow-ambient-modal outline-hidden animate-in fade-in-0 slide-in-from-bottom-2 duration-fast ease-out-quart motion-reduce:animate-none min-[560px]:right-auto min-[560px]:w-[460px]"
           {...penTap}
         >
           {teamKey ? (
@@ -269,16 +212,16 @@ function ViewerKeys({
                 {teamKey}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-body leading-snug text-fg">Song key</p>
-                <p className="text-label text-fg-muted">The team plays in {teamKey}.</p>
+                <p className="text-body leading-snug text-fg">Team's key</p>
+                <p className="text-label text-fg-muted">The same for everyone</p>
               </div>
               {onEditTeamKey ? (
                 <Button
                   type="button"
                   variant="outline"
                   className="h-11 shrink-0"
-                  aria-label="Change the key for the whole team"
-                  onClick={() => onEditTeamKey(undefined)}
+                  aria-label="Change key for everyone"
+                  onClick={onEditTeamKey}
                 >
                   Change key
                 </Button>
@@ -286,69 +229,36 @@ function ViewerKeys({
             </div>
           ) : null}
           {notice}
-          {canPick || notice ? null : (
-            <p className="text-body text-fg">
-              {fixedReason ?? "First, set the key this chart is written in."}
-            </p>
-          )}
-          {teamKey && canPick ? (
-            <CapoPicker teamKey={teamKey} shownKey={litKey} onPick={onPickKey} />
+          {canPick || notice ? null : <p className="text-body text-fg">{fixedReason}</p>}
+          {canPick && teamKey ? (
+            <CapoPicker teamKey={teamKey} shownKey={isStuck ? "" : askedKey} onPick={onPickKey}>
+              {meaning ? <KeyDetail isWaiting={Boolean(waitText)}>{meaning}</KeyDetail> : null}
+            </CapoPicker>
           ) : null}
-          {canPick && teamKey && meaning && !isKeysOpen ? (
-            <p
-              // The seconds of a wait would interrupt a screen reader every time they change.
-              role={waitText ? undefined : "status"}
-              className="flex items-center gap-2 text-body leading-snug text-fg"
-            >
-              {waitText ? (
-                <Loader2Icon
-                  className="h-3.5 w-3.5 shrink-0 animate-spin text-honey motion-reduce:animate-none"
-                  strokeWidth={1.75}
-                />
-              ) : null}
-              {meaning}
-            </p>
+          {canPick && !teamKey ? (
+            <>
+              <KeyDetail isWaiting={Boolean(waitText)}>
+                {meaning ??
+                  (isAway
+                    ? describePreview(originalKey ?? "", litKey)
+                    : litKey
+                      ? `Written in ${litKey}. Tap a key to see it in that one.`
+                      : "Tap a key to see the chart in it.")}
+              </KeyDetail>
+              <KeyGrid
+                selectedKey={litKey}
+                onSelect={onPickKey}
+                keys={listPitches([litKey, originalKey])}
+              />
+            </>
           ) : null}
-          {canPick && (isKeysOpen || !teamKey) ? (
-            <KeyStepper
-              selectedKey={litKey}
-              onSelect={onPickKey}
-              keys={keys}
-              isWaiting={Boolean(waitText)}
-              detail={meaning ?? "Only you see changes here."}
-              list={
-                teamKey
-                  ? undefined
-                  : { isOpen: isKeysOpen, onToggle: () => toggleSection("keys") }
-              }
-            />
-          ) : null}
-          {canPick && isKeysOpen ? (
-            <KeyGrid
-              selectedKey={litKey}
-              onSelect={onPickKey}
-              keys={keys}
-              uploadedKeys={uploadedKeys}
-              teamKey={teamKey}
-            />
-          ) : null}
-          {canPick && isKeysOpen && teamKey && onEditTeamKey && !isSameKey(litKey, teamKey) ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 self-start"
-              onClick={() => onEditTeamKey(litKey)}
-            >
-              <UsersIcon className="h-4 w-4" strokeWidth={1.75} />
-              Change the whole team to {litKey}
-            </Button>
-          ) : null}
-          {openSection === "more" ? (
+          {isMoreOpen ? (
             <div className="flex flex-col border-t border-hairline pt-1">
               {canShowOriginal ? (
                 <MoreItem
                   icon={FileImageIcon}
                   label="Show the original chart"
+                  scope="Only you"
                   onClick={() => {
                     original?.onShow();
                     onOpenChange(false);
@@ -356,40 +266,57 @@ function ViewerKeys({
                 />
               ) : null}
               {chords ? (
-                <MoreItem icon={PencilIcon} label={chords.label} onClick={chords.onOpen} />
-              ) : null}
-              {teamKey && canPick ? (
                 <MoreItem
-                  icon={Music2Icon}
-                  label="See it in another key"
-                  onClick={() => setOpenSection("keys")}
+                  icon={PencilIcon}
+                  label={chords.label}
+                  scope="Everyone"
+                  onClick={chords.onOpen}
                 />
               ) : null}
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center gap-1 max-[559px]:gap-0.5">
+          <div className="flex items-center gap-1">
             {isAway && canPick ? (
               <Button
                 type="button"
-                variant="ghost"
-                className="h-11 px-3 max-[559px]:px-2!"
-                onClick={() => onPickKey(teamKey ? undefined : originalKey)}
+                variant="outline"
+                className="h-11 px-3"
+                onClick={() => onPickKey(originalKey)}
               >
-                Back to {homeKey}
+                Back to {originalKey}
               </Button>
             ) : null}
             {hasMore ? (
-              <SectionButton
-                label="More"
-                hasNews={chords?.hasUnsure}
-                isOpen={openSection === "more"}
-                onClick={() => toggleSection("more")}
-              />
+              <Button
+                type="button"
+                variant="ghost"
+                aria-expanded={isMoreOpen}
+                className={cn(
+                  "relative h-11 gap-1.5 px-3",
+                  isMoreOpen && "bg-surface-elevated text-fg",
+                )}
+                onClick={() => setIsMoreOpen((isShown) => !isShown)}
+              >
+                More
+                {chords?.hasUnsure ? (
+                  <span
+                    aria-hidden
+                    className="absolute right-1 top-2 h-1.5 w-1.5 rounded-full bg-coral"
+                  />
+                ) : null}
+                <ChevronDownIcon
+                  className={cn(
+                    "h-3.5 w-3.5 text-fg-muted transition-transform duration-fast ease-out-quart motion-reduce:transition-none",
+                    isMoreOpen && "rotate-180",
+                  )}
+                  strokeWidth={1.75}
+                />
+              </Button>
             ) : null}
             <Button
               type="button"
               variant="outline"
-              className="ml-auto h-11 max-[559px]:px-3!"
+              className="ml-auto h-11"
               onClick={() => onOpenChange(false)}
             >
               Done
@@ -406,11 +333,7 @@ function ViewerKeys({
         ref={tileRef}
         type="button"
         aria-label={[
-          isInDoubt
-            ? `Key not sure, ${doubtfulKeys.join(" or ")}`
-            : songKey
-              ? `Key ${songKey}`
-              : "Key",
+          songKey ? `${teamKey ? "Team's key" : "Key"} ${songKey}` : "Key",
           isChanging && !teamKey ? `changing to ${askedKey}` : "",
           pageNote?.title.replace(/^[A-Z]/, (letter) => letter.toLowerCase()),
           pageNote?.detail,
@@ -429,7 +352,7 @@ function ViewerKeys({
           TILE,
           isFocusQuiet && "focus-visible:ring-0 focus-visible:ring-offset-0",
           "relative min-h-[56px] gap-3 px-3 py-1.5",
-          isOwnKeyOnScreen ? "border-honey" : "border-hairline",
+          hasOwnCapo ? "border-honey" : "border-hairline",
         )}
       >
         {isNoticeResting ? (
@@ -439,24 +362,24 @@ function ViewerKeys({
           />
         ) : null}
         <span className="flex min-w-9 flex-col items-center gap-0.5 text-fg">
-          {isChanging && !teamKey && keyOnScreen && !isInDoubt ? (
+          {isChanging && !teamKey && keyOnScreen ? (
             <span className="font-mono text-title leading-tight">
               {keyOnScreen}→{askedKey}
             </span>
           ) : (
             <span className="font-mono text-3xl font-semibold leading-none tracking-normal">
-              {isInDoubt ? "?" : songKey || <Music2Icon className="h-5 w-5" strokeWidth={1.75} />}
+              {songKey || <Music2Icon className="h-5 w-5" strokeWidth={1.75} />}
             </span>
           )}
           <span className="whitespace-nowrap text-label leading-tight tracking-normal text-fg-muted">
-            {isInDoubt ? "Which key?" : "Key"}
+            {teamKey ? "Team's key" : "Key"}
           </span>
         </span>
         {pageNote ? (
           <span
             className={cn(
               "flex flex-col items-start gap-0.5 whitespace-nowrap border-l border-hairline pl-3 text-left tracking-normal",
-              isOwnKeyOnScreen ? "text-honey" : "text-fg",
+              hasOwnCapo ? "text-honey" : "text-fg",
             )}
           >
             <span className="text-title font-medium leading-tight">{pageNote.title}</span>

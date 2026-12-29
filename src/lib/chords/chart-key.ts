@@ -27,11 +27,34 @@ function toChartLabel(key: string): MusicalKey | null {
   );
 }
 
-/** Lists every chart of a song in the order they were added, whatever key each one is in. */
+/**
+ * Lists the keys the pages saved under one key are really written in: what their chords say wins over the label.
+ * Two pages of one song stay together, even when one reads as the minor key or has no chords of its own.
+ */
+function listWrittenKeys(label: string, files: readonly SongFile[]): string[] {
+  const readKeys = files.map(({ reading }) => reading?.key);
+  const otherKeys = readKeys.flatMap((key) => (key && !isLabelForKey(label, key) ? [key] : []));
+  const isLabelRight = readKeys.some((key) => key && isLabelForKey(label, key));
+  const sharedKey = otherKeys
+    .flatMap((key) => toChartLabel(key) ?? [])
+    .find((candidate) => otherKeys.every((key) => isLabelForKey(candidate, key)));
+
+  return readKeys.map((key) => {
+    if (key && !isLabelForKey(label, key)) {
+      return sharedKey ?? toChartLabel(key) ?? label;
+    }
+
+    return key || isLabelRight ? label : (sharedKey ?? label);
+  });
+}
+
+/** Lists every chart of a song in the order they were added, each with the key it is written in. */
 function listCharts(song: ChartSource): SongFile[] {
-  const keyed = Object.entries(song.keyedFiles ?? {}).flatMap(([musicalKey, files]) =>
-    (files ?? []).map((file) => ({ ...file, musicalKey })),
-  );
+  const keyed = Object.entries(song.keyedFiles ?? {}).flatMap(([label, files]) => {
+    const writtenKeys = listWrittenKeys(label, files ?? []);
+
+    return (files ?? []).map((file, index) => ({ ...file, musicalKey: writtenKeys[index] }));
+  });
 
   return [...keyed, ...(song.files ?? [])].sort((first, second) =>
     first.createdAt.localeCompare(second.createdAt),
@@ -59,23 +82,9 @@ function groupChartsByKey(song: ChartSource): Array<{ key: string; files: SongFi
   return groups;
 }
 
-/** Tells whether a read chart waits for someone to say which key is on the page: the one it is saved under is not the one its chords are in. Chords written for a capo are in the key of their shapes. */
-function needsKeyAnswer({
-  musicalKey,
-  reading,
-}: Pick<SongFile, "musicalKey" | "reading">): boolean {
-  const hasChords = reading?.status === "ready" || reading?.status === "review";
-
-  return Boolean(
-    hasChords && musicalKey && reading.key && !isLabelForKey(musicalKey, reading.key),
-  );
-}
-
-/** Tells whether a chart's chords are found and measured from a key nobody doubts. A chord the reader was unsure of is drawn with a mark, but a doubtful key would make every chord wrong. */
-function isMovable(file: Pick<SongFile, "musicalKey" | "reading">): boolean {
-  const hasChords = file.reading?.status === "ready" || file.reading?.status === "review";
-
-  return hasChords && !needsKeyAnswer(file);
+/** Tells whether a chart's chords are found, so it can be shown in any key. */
+function isMovable({ reading }: Pick<SongFile, "reading">): boolean {
+  return reading?.status === "ready" || reading?.status === "review";
 }
 
 /** Tells whether nothing about a chart stops the pages beside it from being shown in another key. */
@@ -105,13 +114,6 @@ function canMoveOnceRead(files: SongFile[]): boolean {
   const isPending = (file: SongFile) => isUnread(file) || isReadingStatus(file);
 
   return files.some(isPending) && files.every((file) => isPending(file) || isSettled(file));
-}
-
-/** Lists both keys a chart may be in while nobody has said which one it is. */
-function listDoubtfulKeys(file: Pick<SongFile, "musicalKey" | "reading">): string[] {
-  return needsKeyAnswer(file)
-    ? [file.musicalKey, toChartLabel(file.reading?.key ?? "")].filter((key) => key != null)
-    : [];
 }
 
 /** Lists the charts to read before anyone picks a key, so the pick shows at once: none when a chart can move already, and never one whose last try failed. */
@@ -153,22 +155,14 @@ function pickCharts(song: ChartSource, key: string | undefined): ChartPick {
   );
   const readable = candidates.find(canMoveOnceRead);
 
-  // One answer unlocks a chart that is already read, which beats waiting for another one.
-  const asking = candidates.find(
-    (files) => files.some(needsKeyAnswer) && files.every((file) => needsKeyAnswer(file) || isSettled(file)),
-  );
-
-  if (asking) {
-    return { files: asking, isWrongKey: true };
-  }
-
   if (readable) {
     return { files: readable, isWrongKey: true, unread: readable.filter(isUnread) };
   }
 
   const files = candidates[0] ?? [];
 
-  return { files, isWrongKey: files.length > 0 };
+  // Sheet music without a key may well be in the asked one; the person looking at it can tell, the app can't.
+  return { files, isWrongKey: files.some(({ musicalKey }) => musicalKey) };
 }
 
 export {
@@ -178,8 +172,6 @@ export {
   isUnread,
   listCharts,
   listChartsToReadAhead,
-  listDoubtfulKeys,
-  needsKeyAnswer,
   pickCharts,
   toChartLabel,
 };

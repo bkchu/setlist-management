@@ -1,16 +1,17 @@
 import { isMovable, isReadingStatus } from "@/lib/chords/chart-key";
-import { describeShape, findNoticedChart } from "@/lib/chords/chart-notice";
+import { describeStuckForPlayer, findNoticedChart } from "@/lib/chords/chart-notice";
 import type { ChartNotice } from "@/lib/chords/chart-notice";
 import { getCapoFret, isSameKey } from "@/lib/chords/chord";
 import type { KeyShift } from "@/lib/chords/chord";
+import type { DroppedCapo } from "@/lib/setlist-keys";
 import type { SlideItem, SongFile } from "@/types";
 import { isCorrected } from "./chord-layout";
 
 /** What changed about a song's team key since this person last looked. */
 type KeyChange = {
   text: string;
-  /** The own key they lose by it. */
-  droppedKey?: string;
+  /** The capo it cost them. */
+  dropped?: DroppedCapo;
 };
 type ViewerNoticeInput = {
   slide: SlideItem;
@@ -32,7 +33,6 @@ function isMoved(slide: SlideItem): boolean {
 function hasDrawnChords(slide: SlideItem): boolean {
   return (
     isMoved(slide) ||
-    // While its key is in doubt a chart stays untouched.
     (isMovable(slide) &&
       Boolean(slide.chordPages?.some((page) => page.chords.some(isCorrected))))
   );
@@ -41,15 +41,6 @@ function hasDrawnChords(slide: SlideItem): boolean {
 /** Names the key a musician really has in front of them, whichever one was asked for. */
 function getKeyOnScreen(slide: SlideItem, isOriginalShown: boolean): string {
   return isMoved(slide) && !isOriginalShown ? (slide.keyInfo ?? "") : (slide.musicalKey ?? "");
-}
-
-/** Tells whether the key on screen is not surely the team's; whoever reads another one has to know it, picked or not. */
-function isOffTeamKey(
-  keyOnScreen: string,
-  teamKey: string | undefined,
-  doubtfulKeys: string[],
-): boolean {
-  return Boolean(teamKey && (doubtfulKeys.length > 0 || !isSameKey(keyOnScreen, teamKey)));
 }
 
 /** Finds the move that shows a chart's chords as the team plays them, or none when that is how they are written. */
@@ -66,20 +57,63 @@ function offerLastKey(
   lastOwnKey: string | undefined,
 ): ChartNotice | undefined {
   const isOnTeamKey = Boolean(teamKey && keyInfo && isSameKey(teamKey, keyInfo));
+  const fret = teamKey && lastOwnKey ? getCapoFret(teamKey, lastOwnKey) : undefined;
 
-  return teamKey && lastOwnKey && isOnTeamKey && getCapoFret(teamKey, lastOwnKey)
+  return lastOwnKey && isOnTeamKey && fret
     ? {
-        text: `You've played this with ${lastOwnKey} shapes before.`,
+        text: `Last time you used a capo and ${lastOwnKey} shapes.`,
         actions: [
-          {
-            type: "keep-own-key",
-            label: `Play ${describeShape(teamKey, lastOwnKey)}`,
-            key: lastOwnKey,
-          },
+          { type: "keep-own-key", label: `Use capo ${fret}`, key: lastOwnKey },
           { type: "keep-team-key", label: "No capo" },
         ],
       }
     : undefined;
+}
+
+/** Asks someone what to do with the capo that no longer fits the team's key: the same shapes on another fret, else other shapes. */
+function offerDroppedCapo({ oldFret, shapeKey, fret }: DroppedCapo): ChartNotice {
+  return {
+    text: fret
+      ? `Move your capo from ${oldFret} to ${fret} to keep your ${shapeKey} shapes.`
+      : `Your capo on ${oldFret} doesn't fit anymore.`,
+    actions: [
+      fret
+        ? { type: "keep-own-key", label: `Move capo to ${fret}`, key: shapeKey }
+        : { type: "pick-capo", label: "Pick another capo" },
+      { type: "keep-team-key", label: "Remove capo" },
+    ],
+  };
+}
+
+/** Names the chart as it was uploaded, and the way back to what this person had on screen. */
+function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartNotice {
+  if (!isMoved(slide)) {
+    return {
+      text: "This is the original, without the fixed chords.",
+      actions: [{ type: "hide-original", label: "Show fixed chords" }],
+    };
+  }
+
+  const fret = teamKey && slide.keyInfo ? getCapoFret(teamKey, slide.keyInfo) : undefined;
+
+  return {
+    text: "This is the original chart.",
+    actions: [
+      { type: "hide-original", label: fret ? `Back to capo ${fret}` : `Back to ${slide.keyInfo}` },
+    ],
+  };
+}
+
+/** Words a chart that can't leave its key for the person who has to play from it. */
+function wordForPlayer({ chart, notice }: { chart: ShownChart; notice: ChartNotice }, teamKey: string): ViewerNotice {
+  return notice.isStuck && chart.musicalKey
+    ? { chart, notice: { ...notice, text: describeStuckForPlayer(chart.musicalKey, teamKey) } }
+    : { chart, notice };
+}
+
+/** Tells whether a notice only asks to look over chords, which can wait for anything about the key itself. */
+function canWait(notice: ChartNotice): boolean {
+  return !notice.wait && notice.actions.every(({ type }) => type === "check");
 }
 
 /** Tells whether a slide is about to show another key than the one on it now. */
@@ -102,78 +136,40 @@ function getViewerNotice({
   }
 
   if (isOriginalShown && hasDrawnChords(slide)) {
-    return {
-      chart: slide,
-      notice: isMoved(slide)
-        ? {
-            text: `This is the original chart, in ${slide.musicalKey}.`,
-            actions: [{ type: "hide-original", label: `Show in ${slide.keyInfo}` }],
-          }
-        : {
-            text: "This is the original chart, without the fixed chords.",
-            actions: [{ type: "hide-original", label: "Show fixed chords" }],
-          },
-    };
+    return { chart: slide, notice: describeOriginal(slide, teamKey) };
   }
 
   // A page that is fine by itself can still wait for the other page of its song.
   const others = slide.isWrongKey ? (slide.charts ?? []).filter(({ id }) => id !== slide.id) : [];
-  const found = findNoticedChart<ShownChart>([slide as ShownChart, ...others], {
+  const noticed = findNoticedChart<ShownChart>([slide as ShownChart, ...others], {
     askedKey: slide.keyInfo,
     isReading: isChangingKey(slide),
     hasLoadFailed: slide.hasLoadFailed,
     isWrongKey: slide.isWrongKey,
     isReadingPointless: !slide.unreadCharts?.length,
+    ownFret: teamKey && slide.keyInfo ? getCapoFret(teamKey, slide.keyInfo) : undefined,
   });
+  const found = teamKey && noticed ? wordForPlayer(noticed, teamKey) : noticed;
 
   if (!change) {
     const offer = offerLastKey(slide, teamKey, lastOwnKey);
 
-    if (!offer || !found) {
-      return offer ? { chart: slide, notice: offer } : found;
-    }
-
-    // Checking chords can wait; the key someone plays in can't, so both fit on one line.
-    return found.notice.actions.every(({ type }) => type === "check") && !found.notice.wait
-      ? {
-          chart: found.chart,
-          notice: {
-            text: `${found.notice.text} ${offer.text}`,
-            actions: [...found.notice.actions, ...offer.actions.slice(0, 1)],
-          },
-        }
-      : found;
+    return offer && (!found || canWait(found.notice)) ? { chart: slide, notice: offer } : found;
   }
 
-  const keepActions =
-    change.droppedKey && teamKey
-      ? [
-          {
-            type: "keep-own-key" as const,
-            label: getCapoFret(teamKey, change.droppedKey)
-              ? `Keep ${describeShape(teamKey, change.droppedKey)}`
-              : `Keep my chart in ${change.droppedKey}`,
-            key: change.droppedKey,
-          },
-          {
-            type: "keep-team-key" as const,
-            label: getCapoFret(teamKey, change.droppedKey) ? "No capo" : `Play in ${teamKey}`,
-          },
-        ]
-      : [];
-
-  const foundActions = found?.notice.actions ?? [];
-  // A question about the page's key comes first; everything else leaves room for the own key.
-  const isAsking = foundActions.some(({ type }) => type === "set-key" || type === "pick-page-key");
+  // What to do with a capo comes first, except while the chart is on its way or can't follow.
+  const capo =
+    change.dropped && (!found || canWait(found.notice))
+      ? offerDroppedCapo(change.dropped)
+      : undefined;
+  const rest = capo ?? found?.notice;
 
   return {
     chart: found?.chart ?? slide,
     notice: {
-      text: [`${change.text}.`, found?.notice.text].filter(Boolean).join(" "),
-      actions: isAsking
-        ? foundActions
-        : [...foundActions, ...keepActions.slice(0, foundActions.length > 0 ? 1 : 2)],
-      wait: found?.notice.wait,
+      ...rest,
+      text: [change.text, rest?.text].filter(Boolean).join(" "),
+      actions: rest?.actions ?? [],
     },
   };
 }
@@ -185,6 +181,5 @@ export {
   hasDrawnChords,
   isChangingKey,
   isMoved,
-  isOffTeamKey,
 };
 export type { KeyChange };

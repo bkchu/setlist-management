@@ -17,7 +17,7 @@ import { FileSection } from "@/components/setlists/FileSection";
 import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongNotice } from "@/hooks/use-song-notice";
 import { useSongs } from "@/hooks/use-songs";
-import { listDoubtfulKeys, needsKeyAnswer, pickCharts } from "@/lib/chords/chart-key";
+import { pickCharts } from "@/lib/chords/chart-key";
 import { describeSongKey, describeTeamChange } from "@/lib/chords/chart-notice";
 import {
   normalizeSectionOrder,
@@ -35,8 +35,8 @@ const NO_SONG = {};
 
 interface EditSongDialogProps {
   editingSong: SetlistSong | null;
-  /** A key to start with in place of the saved one, for someone who came to give the team the key they are looking at. */
-  suggestedKey?: string;
+  /** Shows only what someone came for: the key, or what keeps the song from being played. */
+  part?: "key" | "chart";
   onOpenChange: (isOpen: boolean) => void;
   /** Gets only the fields that were edited; the dialog stays open when it rejects. */
   onSave: (setlistSongId: string, changes: SetlistSongChanges) => Promise<void>;
@@ -66,7 +66,7 @@ function getChanges(
 
 export function EditSongDialog({
   editingSong,
-  suggestedKey,
+  part,
   onOpenChange,
   onSave,
 }: EditSongDialogProps) {
@@ -77,6 +77,8 @@ export function EditSongDialog({
   );
   const [openedSong, setOpenedSong] = useState<Partial<SetlistSong> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const isKeyOnly = part === "key";
+  const isChartOnly = part === "chart";
 
   useEffect(() => {
     if (editingSong) {
@@ -89,16 +91,16 @@ export function EditSongDialog({
       };
 
       setOpenedSong(opened);
-      setEditableSong({ ...opened, key: suggestedKey || opened.key });
+      setEditableSong(opened);
     } else {
       setOpenedSong(null);
       setEditableSong(null);
     }
-  }, [editingSong, suggestedKey]);
+  }, [editingSong]);
 
-  const handleSave = async () => {
+  const handleSave = async (extra: SetlistSongChanges = {}) => {
     if (openedSong && editableSong?.id) {
-      const changes = getChanges(openedSong, editableSong);
+      const changes = { ...getChanges(openedSong, editableSong), ...extra };
 
       if (Object.keys(changes).length === 0) {
         onOpenChange(false);
@@ -150,17 +152,42 @@ export function EditSongDialog({
     : null;
 
   const chartSong = songInDb ?? editingSong?.song ?? NO_SONG;
-  const { notice, pick } = useSongNotice(chartSong, editableSong?.key ?? "");
+  const { pick, notice } = useSongNotice(chartSong, editableSong?.key ?? "");
   const hasChanges = Boolean(
     openedSong && editableSong && Object.keys(getChanges(openedSong, editableSong)).length > 0,
   );
   const hasNewKey = Boolean(editableSong?.key) && editableSong?.key !== openedSong?.key;
+  // Until the chart is dealt with, the only buttons are the ones that do that.
+  const isChartOpen = isChartOnly && (pick.files.length === 0 || Boolean(notice?.isStuck));
 
-  /** Says what the picked key does to the team's, or how far the team's is from the chart. */
-  const describePickedKey = () =>
-    openedSong?.key && editableSong?.key && hasNewKey
-      ? describeTeamChange(openedSong.key, editableSong.key)
-      : describeSongKey(chartSong, editableSong?.key ?? "");
+  /** Says what the picked key does to the team's, or what the chart does in the one it has. */
+  const describePickedKey = () => {
+    if (openedSong?.key && editableSong?.key && hasNewKey) {
+      return describeTeamChange(openedSong.key, editableSong.key);
+    }
+
+    if (!isKeyOnly) {
+      return describeSongKey(chartSong, editableSong?.key ?? "");
+    }
+
+    return editableSong?.key && hasNewKey ? `The team's key will be ${editableSong.key}.` : "";
+  };
+
+  /** Names the key on the button that saves it, so the last tap holds no surprise. */
+  const getSaveLabel = () => {
+    if (isKeyOnly) {
+      const verb = openedSong?.key ? "Change" : "Set";
+
+      return hasNewKey ? `${verb} to ${editableSong?.key}` : `${verb} key`;
+    }
+
+    if (hasNewKey) {
+      return `Save in ${editableSong?.key}`;
+    }
+
+    // A chart is saved the moment it is added, so then there is nothing left to save.
+    return isChartOnly ? "Done" : "Save changes";
+  };
 
   return (
     <Dialog open={!!editingSong} onOpenChange={(open) => onOpenChange(open)}>
@@ -168,105 +195,128 @@ export function EditSongDialog({
         className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto"
         // A tap beside the dialog is easy to make by accident, and would drop what was changed.
         onInteractOutside={(eventArgs) => hasChanges && eventArgs.preventDefault()}
+        // One question has one way to leave it, and that is Cancel.
+        closeProps={isKeyOnly ? { className: "hidden" } : undefined}
       >
         <DialogHeader>
           <DialogTitle className="truncate">
-            {editingSong?.song.title || "Edit song"}
+            {isKeyOnly
+              ? `${openedSong?.key ? "Change" : "Set"} key for everyone`
+              : editingSong?.song.title || "Edit song"}
           </DialogTitle>
           <DialogDescription>
-            Changes here are for the whole team.
+            {isKeyOnly
+              ? `${editingSong?.song.title}, in this setlist.`
+              : `${isChartOnly ? `The team's key is ${openedSong?.key}. ` : ""}Changes here are for everyone.`}
           </DialogDescription>
         </DialogHeader>
 
         {editingSong && editableSong && (
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <Label>Key</Label>
-              <KeyPicker
-                selectedKey={editableSong.key ?? ""}
-                onSelect={handleKeyChange}
-                uploadedKeys={listUploadedKeys(songInDb?.keyedFiles)}
-                teamKey={openedSong?.key || undefined}
-                doubtfulKeys={pick.files.flatMap(listDoubtfulKeys)}
-                detail={
-                  notice?.wait ? notice.text : describePickedKey()
-                }
-                isWaiting={Boolean(notice?.wait)}
-              />
-            </div>
-
-            <FileSection
-              selectedSong={songInDb ?? editingSong.song}
-              selectedKey={editableSong.key ?? ""}
-            />
-
-            {/* Section order */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <Label>Section order</Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={
-                    !songInDb?.defaultSectionOrder ||
-                    songInDb.defaultSectionOrder.length === 0
+            {isChartOnly ? null : (
+              <div className="flex flex-col gap-2">
+                {isKeyOnly ? null : <Label>Team's key</Label>}
+                <KeyPicker
+                  selectedKey={editableSong.key ?? ""}
+                  onSelect={handleKeyChange}
+                  uploadedKeys={listUploadedKeys(songInDb?.keyedFiles)}
+                  currentKey={openedSong?.key || undefined}
+                  detail={
+                    notice?.wait && !isKeyOnly ? notice.text : describePickedKey()
                   }
-                  onClick={handleResetSectionOrder}
+                  isWaiting={Boolean(notice?.wait) && !isKeyOnly}
+                />
+              </div>
+            )}
+
+            {isKeyOnly ? null : (
+              <FileSection
+                selectedSong={songInDb ?? editingSong.song}
+                selectedKey={editableSong.key ?? ""}
+                onPickKey={(key) => {
+                  if (isChartOnly) {
+                    void handleSave({ key });
+                  } else {
+                    handleKeyChange(key);
+                  }
+                }}
+              />
+            )}
+
+            {part ? null : (
+              <>
+                {/* Section order */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Section order</Label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={
+                        !songInDb?.defaultSectionOrder ||
+                        songInDb.defaultSectionOrder.length === 0
+                      }
+                      onClick={handleResetSectionOrder}
+                    >
+                      Use default
+                    </Button>
+                  </div>
+                  <SectionOrderEditor
+                    value={editableSong.sectionOrder || []}
+                    onChange={handleSectionOrderChange}
+                    hideHeader
+                  />
+                </div>
+
+                {/* Notes */}
+                <div className="flex flex-col gap-2">
+                  <Label className="inline-flex items-center gap-2">
+                    <StickyNoteIcon className="h-3 w-3" strokeWidth={1.75} />
+                    Notes
+                  </Label>
+                  <Textarea
+                    maxLength={MAX_NOTES_LENGTH}
+                    value={editableSong.notes || ""}
+                    onChange={(eventArgs) => handleNotesChange(eventArgs.target.value)}
+                    placeholder="Skip verse 2, watch the tempo change"
+                    className="min-h-[80px] resize-none"
+                  />
+                  <p className="text-label text-fg-muted">
+                    Only for this setlist. They show with the chart.
+                  </p>
+                </div>
+              </>
+            )}
+
+            {isChartOpen ? null : (
+              <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
+                {isChartOnly ? null : (
+                  <DialogClose asChild>
+                    <Button type="button" variant="ghost" disabled={isSaving}>
+                      Cancel
+                    </Button>
+                  </DialogClose>
+                )}
+                <Button
+                  variant={isChartOnly ? "outline" : "default"}
+                  onClick={() => handleSave()}
+                  disabled={isSaving || (isKeyOnly && !hasNewKey)}
                 >
-                  Use default
+                  {isSaving ? (
+                    <>
+                      <Loader2Icon
+                        className="h-3 w-3 animate-spin"
+                        strokeWidth={1.75}
+                      />
+                      Saving
+                    </>
+                  ) : (
+                    getSaveLabel()
+                  )}
                 </Button>
               </div>
-              <SectionOrderEditor
-                value={editableSong.sectionOrder || []}
-                onChange={handleSectionOrderChange}
-                hideHeader
-              />
-            </div>
-
-            {/* Notes */}
-            <div className="flex flex-col gap-2">
-              <Label className="inline-flex items-center gap-2">
-                <StickyNoteIcon className="h-3 w-3" strokeWidth={1.75} />
-                Notes
-              </Label>
-              <Textarea
-                maxLength={MAX_NOTES_LENGTH}
-                value={editableSong.notes || ""}
-                onChange={(eventArgs) => handleNotesChange(eventArgs.target.value)}
-                placeholder="Skip verse 2, watch the tempo change"
-                className="min-h-[80px] resize-none"
-              />
-              <p className="text-label text-fg-muted">
-                Only for this setlist. They show with the chart.
-              </p>
-            </div>
-
-            <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
-              <DialogClose asChild>
-                <Button type="button" variant="ghost" disabled={isSaving}>
-                  Cancel
-                </Button>
-              </DialogClose>
-              {/* The likely answer to an open question is the one gold button then. */}
-              <Button
-                variant={pick.files.some(needsKeyAnswer) ? "outline" : "default"}
-                onClick={handleSave}
-                disabled={isSaving}
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2Icon
-                      className="h-3 w-3 animate-spin"
-                      strokeWidth={1.75}
-                    />
-                    Saving
-                  </>
-                ) : (
-                  hasNewKey ? `Save in ${editableSong.key}` : "Save changes"
-                )}
-              </Button>
-            </div>
+            )}
           </div>
         )}
       </DialogContent>

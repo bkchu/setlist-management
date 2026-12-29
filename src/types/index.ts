@@ -33,7 +33,6 @@ export {
   getFilesForKey,
   getAllKeyedFiles,
   hasFilesForKey,
-  hasFilesForSpecificKey,
   normalizeSectionOrder,
 } from "./song";
 

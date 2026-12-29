@@ -21,7 +21,7 @@ const readingSummaryColumns = {
     ),
   readKey: sql<
     string | null
-  >`jsonb_path_query_first(${chartReadings.pages}, '$[*] ? (@.kind == "chords" && @.key != null && @.key != "").key') #>> '{}'`,
+  >`jsonb_path_query_first(${chartReadings.pages}, '$[*] ? (@.key != null && @.key != "").key') #>> '{}'`,
   updatedAt: chartReadings.updatedAt,
 };
 

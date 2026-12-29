@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ChevronDownIcon, StickyNoteIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SectionOrderDisplay } from "@/components/songs/section-order-display";
@@ -9,6 +9,7 @@ const NOTES_HIDDEN_KEY = "chart-notes:hidden";
 interface NotesBarProps {
   notes?: string;
   className?: string;
+  style?: CSSProperties;
   sectionOrder?: SectionOrder;
   /** What the chart has to say about its key. */
   notice?: ReactNode;
@@ -44,7 +45,7 @@ function saveNotesHidden(isHidden: boolean): void {
 }
 
 /** Shows a song's notes and section order under its chart. */
-function NotesBar({ notes, className, sectionOrder, notice, isHidden, onHide }: NotesBarProps) {
+function NotesBar({ notes, className, style, sectionOrder, notice, isHidden, onHide }: NotesBarProps) {
   const hasOrder = !isHidden && Boolean(sectionOrder?.length);
   const hasNotes = !isHidden && Boolean(notes);
 
@@ -53,10 +54,11 @@ function NotesBar({ notes, className, sectionOrder, notice, isHidden, onHide }: 
   }
 
   return (
-    <div className={cn("absolute inset-x-0 bottom-0 z-50", className)}>
+    <div className={cn("absolute inset-x-0 bottom-0 z-50", className)} style={style}>
       <div className="mx-auto mb-3 max-w-2xl px-4 max-[559px]:mb-0 max-[559px]:px-2">
-        <div className="rounded-md border border-hairline bg-surface-overlay">
-          {notice ? <div className="px-3 py-1">{notice}</div> : null}
+        <div className="rounded-xl border border-hairline bg-surface-overlay shadow-ambient-modal">
+          {/* As tall as the key beside it. */}
+          {notice ? <div className="px-3 py-[5px]">{notice}</div> : null}
           {hasOrder || hasNotes ? (
             <div
               className={cn(

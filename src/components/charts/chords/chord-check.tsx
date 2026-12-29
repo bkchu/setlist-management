@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isChord, transposeChord } from "@/lib/chords/chord";
 import type { KeyShift } from "@/lib/chords/chord";
-import { pluralize } from "@/lib/pluralize";
 import type { ChartChord } from "@/types/chart-reading";
 import { ChordCloseUp } from "./chord-close-up";
 
@@ -82,8 +81,8 @@ function describeQuestion(chords: ChartChord[]): string {
 
   return isOneName(chords.map((chord) => chord.chord)) &&
     isOneName(chords.map((chord) => chord.printed))
-    ? `Change ${isOne ? "" : `these ${chords.length} from `}${printed} to ${name}?`
-    : `Change these ${chords.length} chords?`;
+    ? `Should ${isOne ? "this" : `these ${chords.length}`} ${printed} be ${name}?`
+    : `These ${chords.length} chords look wrong`;
 }
 
 /** Explains why the app doubts chords, so the answer needs no guessing. */
@@ -96,20 +95,15 @@ function describeDoubt(
 
   if (printed) {
     return [
-      pageKey ? `The rest of the chart is in ${pageKey}.` : "",
-      `${chords.length === 1 ? "This one looks" : "These look"} left over from another key.`,
-      describeShown(
-        chords.map(({ chord }) => chord),
-        shift,
-      ),
-      isOneName(chords.map(({ chord }) => chord)) ? "" : "If a change is wrong, tap it.",
+      pageKey ? `This is the original chart, in ${pageKey}.` : "",
+      `${chords.length === 1 ? "This chord looks" : `These ${chords.length} look`} left over from another key.`,
     ]
       .filter(Boolean)
       .join(" ");
   }
 
   return [
-    pageKey && `The chart is in ${pageKey}.`,
+    pageKey && `The chart is written in ${pageKey}.`,
     describeShown(
       chords.map(() => name),
       shift,
@@ -151,24 +145,18 @@ function ChordQuestion({
       </div>
       <p className="text-body text-fg-muted">{describeDoubt(chords, pageKey, shift)}</p>
       {isMixed ? (
-        <div className="flex max-h-[30dvh] flex-wrap gap-1.5 overflow-y-auto">
+        <div className="flex max-h-[30dvh] flex-wrap items-center gap-x-5 gap-y-2 overflow-y-auto">
           {(isShortened ? changes.slice(0, SHOWN_CHANGES) : changes).map((group) => {
             const [{ id, chord: newName, printed: oldName }] = group;
 
             return (
-              <button
-                key={id}
-                type="button"
-                aria-label={`Fix ${oldName} to ${newName}, ${pluralize(group.length, "chord")}`}
-                onClick={() => onFix(group)}
-                className="flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-hairline-strong px-3 font-mono text-body text-fg transition-colors duration-fast ease-out-quart hover:border-honey focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
-              >
-                <span className="text-fg-muted">{oldName} →</span>
+              <span key={id} className="whitespace-nowrap font-mono text-title text-fg">
+                <span className="text-fg-muted">{oldName} → </span>
                 {newName}
                 {group.length > 1 ? (
-                  <span className="text-label text-fg-muted">×{group.length}</span>
+                  <span className="text-label text-fg-muted"> ×{group.length}</span>
                 ) : null}
-              </button>
+              </span>
             );
           })}
           {isShortened ? (
@@ -215,18 +203,18 @@ function ChordQuestion({
           disabled={!chords.every(({ chord }) => isChord(chord))}
           onClick={onConfirm}
         >
-          {isMixed ? `Yes, change all ${chords.length}` : isOne ? `Yes, ${name}` : `Yes, all ${name}`}
+          {isMixed ? `Fix all ${chords.length}` : isOne ? `Yes, ${name}` : `Yes, all ${name}`}
         </Button>
         {canKeep ? (
           <Button type="button" variant="outline" className="h-11" onClick={onKeepPrinted}>
             {isOneName(chords.map((chord) => chord.printed))
               ? `No, keep ${printed}`
-              : "No, keep them all"}
+              : "They're right"}
           </Button>
         ) : null}
         {onSplit ? (
           <Button type="button" variant="ghost" className="h-11" onClick={onSplit}>
-            Check one by one
+            Check each
           </Button>
         ) : (
           <Button
@@ -250,9 +238,12 @@ function ChordQuestion({
               Back
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" className="h-11" onClick={onSkip}>
-            Skip
-          </Button>
+          {/* With one question, closing the screen does the same. */}
+          {progress ? (
+            <Button type="button" variant="ghost" className="h-11" onClick={onSkip}>
+              Skip
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

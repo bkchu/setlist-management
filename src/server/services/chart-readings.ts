@@ -167,7 +167,6 @@ async function startChartReading(
     status: "reading" as const,
     musicalKey: null,
     unsureCount: 0,
-    needsKeyCheck: false,
     pageCount: input.pageCount,
     pages: [],
     startedAt: new Date(),
@@ -259,17 +258,17 @@ function toPageReading(findings: PageFindings, page: number, pixels: Pixels): Ch
   });
   const kind = findings.kind === "chords" && chords.length === 0 ? "no_chords" : findings.kind;
 
-  // The reader has to name a key for every page, and without chords that one is made up.
-  return kind === "chords"
-    ? { page, kind, key: findings.key, chords }
-    : { page, kind, key: "", chords: [] };
+  return {
+    page,
+    kind,
+    // The reader has to name a key for every page, and on a page of only lyrics that one is made up.
+    key: kind === "no_chords" ? "" : findings.key,
+    chords: kind === "chords" ? chords : [],
+  };
 }
 
-/** Works out a fully read chart's status from its pages and whether its key still has to be checked. */
-function summarizePages(
-  pages: ChartPageReading[],
-  needsKeyCheck: boolean,
-): Pick<ReadingRow, "status" | "unsureCount"> {
+/** Works out a fully read chart's status from its pages. */
+function summarizePages(pages: ChartPageReading[]): Pick<ReadingRow, "status" | "unsureCount"> {
   // One page of notes on a staff cannot be moved, and moving only the other pages would leave the chart in two keys.
   if (pages.some((page) => page.kind === "sheet_music")) {
     return { status: "sheet_music", unsureCount: 0 };
@@ -283,7 +282,12 @@ function summarizePages(
 
   const unsureCount = chords.filter((chord) => !chord.isSure).length;
 
-  return { status: unsureCount > 0 || needsKeyCheck ? "review" : "ready", unsureCount };
+  return { status: unsureCount > 0 ? "review" : "ready", unsureCount };
+}
+
+/** Finds the key Claude read on a chart's pages, which stays there when a person decides on another one. */
+function findReadKey(pages: ChartPageReading[] | null | undefined): string | undefined {
+  return pages?.find((page) => page.key)?.key;
 }
 
 /** Locks a chart's reading until the transaction ends, so two pages or two fixes at once do not overwrite each other. */
@@ -357,25 +361,20 @@ async function savePage(database: Database, input: PageInput, page: ChartPageRea
       return;
     }
 
-    const key = pages.find((saved) => saved.kind === "chords")?.key;
+    const key = findReadKey(pages);
     const [file] = await transaction
       .select({ musicalKey: songFiles.musicalKey, songId: songFiles.songId })
       .from(songFiles)
       .where(eq(songFiles.id, row.songFileId));
-    const needsKeyCheck = Boolean(
-      key && file.musicalKey && !isLabelForKey(file.musicalKey, key),
-    );
-    const summary = summarizePages(pages, needsKeyCheck);
-    const hasChords = summary.status === "ready" || summary.status === "review";
-    const label = hasChords && key ? toChartLabel(key) : null;
+    const summary = summarizePages(pages);
+    const label = key ? toChartLabel(key) : null;
 
     await transaction
       .update(chartReadings)
       .set({
         pages,
         ...summary,
-        musicalKey: hasChords ? key : null,
-        needsKeyCheck: hasChords && needsKeyCheck,
+        musicalKey: key ?? null,
         updatedAt: new Date(),
       })
       .where(eq(chartReadings.songFileId, row.songFileId));
@@ -635,7 +634,7 @@ async function editChartChords(
 
     await transaction
       .update(chartReadings)
-      .set({ pages, ...summarizePages(pages, row.needsKeyCheck), updatedAt: new Date() })
+      .set({ pages, ...summarizePages(pages), updatedAt: new Date() })
       .where(eq(chartReadings.songFileId, row.songFileId));
   });
 }
@@ -646,11 +645,6 @@ function isOneSong(first: string, second: string): boolean {
     isLabelForKey(toChartLabel(first) ?? first, second) ||
     isLabelForKey(toChartLabel(second) ?? second, first)
   );
-}
-
-/** Finds the key Claude read on a chart's pages, which stays there when a person decides on another one. */
-function findReadKey(pages: ChartPageReading[] | null | undefined): string | undefined {
-  return pages?.find((page) => page.kind === "chords" && page.key)?.key ?? undefined;
 }
 
 /** Lists the song's other pages that an answer about one page's key settles too. A page left under the old key would drop out of the song without a word. */
@@ -695,7 +689,7 @@ async function listPagesSettledWith(
   return [...settled, ...(settled.length === pages.length ? lyrics : [])].map((page) => page.id);
 }
 
-/** Files a chart under a key and closes the question about it: whoever keeps a key its chords did not look like has the last word. */
+/** Files a chart under a key; whoever keeps one its chords don't look like has the last word. */
 async function saveChartKey(
   transaction: Transaction,
   songFileId: string,
@@ -712,17 +706,16 @@ async function saveChartKey(
     return;
   }
 
-  const isRead = row.status === "review" || row.status === "ready";
+  const isRead = ["review", "ready", "sheet_music"].includes(row.status);
   const readKey = findReadKey(row.pages);
   const chordKey = readKey && isLabelForKey(musicalKey, readKey) ? readKey : musicalKey;
 
   await transaction
     .update(chartReadings)
     .set({
-      needsKeyCheck: false,
       // A reading that was left halfway counts as failed by its age, and a key says nothing about its pages.
       ...(row.status === "reading" ? {} : { updatedAt: new Date() }),
-      ...(isRead ? { ...summarizePages(row.pages, false), musicalKey: chordKey } : {}),
+      ...(isRead ? { ...summarizePages(row.pages), musicalKey: chordKey } : {}),
     })
     .where(eq(chartReadings.songFileId, songFileId));
 }

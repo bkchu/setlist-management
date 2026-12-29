@@ -405,7 +405,7 @@ const NO_NOTICES: ReadonlyMap<string, string> = new Map();
 /** Puts a key change someone has not seen yet in place of the line about the last time the song was played. */
 function withKeyChange(rowState: RowState, notice: string | undefined): RowState {
   return notice
-    ? { ...rowState, memo: { kind: "headsup", variant: "key-changed", text: notice } }
+    ? { ...rowState, memo: { kind: "headsup", text: notice } }
     : rowState;
 }
 

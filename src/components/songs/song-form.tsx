@@ -438,7 +438,7 @@ export function SongForm({
             <DrawerTitle>{isEditing ? "Edit song" : "New song"}</DrawerTitle>
             <DrawerDescription>
               {isEditing
-                ? "Changes here are for the whole team."
+                ? "Changes here are for everyone."
                 : "Add a song to your library."}
             </DrawerDescription>
           </DrawerHeader>

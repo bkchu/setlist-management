@@ -6,7 +6,6 @@ import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor"
 import { ChartNoticeLine } from "@/components/charts/chords/chart-notice-line";
 import { ChordLayer } from "@/components/charts/chords/chord-layer";
 import { ReadingSweep } from "@/components/charts/chords/reading-sweep";
-import { PageKeyDialog } from "@/components/songs/page-key-dialog";
 import { SongFileUploader } from "@/components/songs/song-file-uploader";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -19,15 +18,16 @@ import type { Song, SongFile } from "@/types";
 interface FileSectionProps {
   selectedSong: Pick<Song, "id" | "title" | "files" | "keyedFiles">;
   selectedKey: string;
+  /** Called with the key of a chart that can't change, when the team is to play in that one instead. */
+  onPickKey: (key: string) => void;
 }
 
 const PREVIEW_WIDTH = 240;
 
 /** Shows the chart a key will open, moved to that key when it was written in another, or an uploader when the song has none. */
-function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
+function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps) {
   const [showUploader, setShowUploader] = useState(false);
   const [checkedId, setCheckedId] = useState<string>();
-  const [fileIdToSetKey, setFileIdToSetKey] = useState<string>();
   const { pick, readingsByFileId, noticedChart, notice } = useSongNotice(
     selectedSong,
     selectedKey,
@@ -63,7 +63,7 @@ function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
 
   const hasPreview = Boolean(url) && (isImage(file.name) || isPDF(file.name));
   const checked = files.find(({ id }) => id === checkedId);
-  const fileToSetKey = files.find(({ id }) => id === fileIdToSetKey);
+  const stuckKey = notice?.isStuck ? file.musicalKey : undefined;
 
   return (
     <div className="flex flex-col gap-2">
@@ -72,24 +72,50 @@ function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
         <ChartNoticeLine
           isNarrow
           notice={notice}
-          chart={noticedChart}
           unread={unread}
           onCheck={() => setCheckedId(noticedChart.id)}
-          onPickPageKey={() => setFileIdToSetKey(noticedChart.id)}
         />
       ) : null}
 
-      <div className="flex items-center justify-between gap-2">
-        <Label>Chart</Label>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowUploader((isShown) => !isShown)}
-        >
-          {showUploader ? "Cancel" : "Add another"}
-        </Button>
-      </div>
+      {stuckKey && !showUploader ? (
+        <div className="flex gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 flex-1"
+            onClick={() => onPickKey(stuckKey)}
+          >
+            Play it in {stuckKey}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 flex-1"
+            onClick={() => setShowUploader(true)}
+          >
+            Add a chart in {selectedKey}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <Label>{showUploader ? "Add a chart in any key" : "Chart"}</Label>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowUploader((isShown) => !isShown)}
+          >
+            {showUploader ? "Cancel" : "Add another chart"}
+          </Button>
+        </div>
+      )}
+
+      {showUploader ? (
+        <SongFileUploader
+          songId={selectedSong.id}
+          onUploadComplete={() => setShowUploader(false)}
+        />
+      ) : null}
 
       {hasPreview && url ? (
         <div className="flex max-h-60 justify-center overflow-y-auto rounded-md border border-hairline bg-surface-sunken p-2">
@@ -112,13 +138,6 @@ function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
         </div>
       )}
 
-      {showUploader ? (
-        <SongFileUploader
-          songId={selectedSong.id}
-          onUploadComplete={() => setShowUploader(false)}
-        />
-      ) : null}
-
       {checked && urlsByPath[checked.path] ? (
         <ChartChordEditor
           file={checked}
@@ -127,10 +146,6 @@ function FileSection({ selectedSong, selectedKey }: FileSectionProps) {
           songTitle={selectedSong.title}
           onClose={() => setCheckedId(undefined)}
         />
-      ) : null}
-
-      {fileToSetKey ? (
-        <PageKeyDialog file={fileToSetKey} onClose={() => setFileIdToSetKey(undefined)} />
       ) : null}
     </div>
   );

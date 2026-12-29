@@ -13,7 +13,7 @@ import {
 import { ChartMarkupViewer } from "@/components/songs/chart-markup-viewer";
 import { Button } from "@/components/ui/button";
 import { ChartRow } from "@/components/songs/chart-row";
-import { KeyPicker } from "@/components/songs/key-picker";
+import { KeyTryout } from "@/components/songs/key-picker";
 import { PageKeyDialog } from "@/components/songs/page-key-dialog";
 import {
   AlertDialog,
@@ -40,10 +40,12 @@ import {
   isMovable,
   isUnread,
   listCharts,
-  needsKeyAnswer,
 } from "@/lib/chords/chart-key";
-import { getChartNotice, getFixedReason } from "@/lib/chords/chart-notice";
-import { describePreview } from "@/lib/chords/key-steps";
+import {
+  describePreview,
+  getChartNotice,
+  getFixedReason,
+} from "@/lib/chords/chart-notice";
 import {
   useFollowReadings,
   useReadAhead,
@@ -440,20 +442,19 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
   const isAtOriginal = shownKey === openedFile?.musicalKey;
   // Waiting is said beside the key, so the chart does not move when it is over.
   const openNotice = notice?.wait || fixedReason ? undefined : notice;
+  const isFinding = Boolean(openedFile) && !shownKey && isBeingRead(openedFile as SongFile);
+  // The keys would only offer the same second try as the notice.
+  const hasFailed = !shownKey && openedFile?.reading?.status === "failed";
 
-  /** Says what the shown key is, or what it is waiting for. */
+  /** Says what the shown key is, or what it is waiting for; the chart's own row names the key it is written in. */
   const getKeyDetail = () => {
     if (notice?.wait) {
       return notice.text;
     }
 
     if (!shownKey) {
-      if (openedFile && isBeingRead(openedFile)) {
-        return "Finding its key, about 12 seconds.";
-      }
-
-      return openedFile?.reading?.status === "failed"
-        ? "Tap a key to try again."
+      return isFinding
+        ? "Finding its key, about 12 seconds."
         : "Tap a key to see the chart in it.";
     }
 
@@ -462,10 +463,8 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     }
 
     return isAtOriginal
-      ? `Written in ${shownKey}. Try it in another key.`
-      : [describePreview(openedFile?.musicalKey, shownKey), "Only a preview."]
-          .filter(Boolean)
-          .join(" ");
+      ? undefined
+      : describePreview(openedFile?.musicalKey ?? "", shownKey);
   };
 
   // Deferred swap: `displayedPath` is the chart currently painted on screen;
@@ -569,28 +568,15 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
             </div>
 
             {fixedReason ? (
-              <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 py-2">
-                <p className="text-body text-fg">{fixedReason}</p>
-                {openedFile && !openedFile.musicalKey ? (
-                  <Button
-                    variant="outline"
-                    className="h-11"
-                    onClick={() => setPathToSetKey(openedFile.path)}
-                  >
-                    Set key
-                  </Button>
-                ) : null}
-              </div>
-            ) : openedFile && needsKeyAnswer(openedFile) ? null : (
-              <KeyPicker
-                className="py-3"
-                isCollapsible
+              <p className="flex min-h-11 items-center py-2 text-body text-fg">{fixedReason}</p>
+            ) : hasFailed ? null : (
+              <KeyTryout
                 homeKey={openedFile?.musicalKey}
                 selectedKey={shownKey}
                 onSelect={handlePreviewKey}
                 uploadedKeys={uploadedKeys}
                 detail={getKeyDetail()}
-                isWaiting={Boolean(notice?.wait)}
+                isWaiting={Boolean(notice?.wait) || isFinding}
               />
             )}
 
@@ -643,7 +629,6 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                             width={previewWidth}
                             onReady={handleLayerReady}
                             onOpen={() => handleFileOpen(file.path)}
-                            // While its key is in doubt a chart stays untouched.
                             chords={
                               isMovable(file)
                                 ? readingsByFileId.get(file.id)?.pages[0]?.chords
@@ -660,10 +645,8 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                       <ChartNoticeLine
                         className="absolute inset-x-0 top-0 border-b border-hairline bg-surface-overlay px-3 py-1.5"
                         notice={openNotice}
-                        chart={openedFile}
                         unread={[openedFile]}
                         onCheck={() => setPathToCheck(openedFile.path)}
-                        onPickPageKey={() => setPathToSetKey(openedFile.path)}
                       />
                     ) : null}
                   </div>
@@ -725,7 +708,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
             <AlertDialogTitle>Remove this chart?</AlertDialogTitle>
             <AlertDialogDescription>
               <span className="text-fg">{fileToDelete?.name}</span> will be gone
-              for the whole team. This can't be undone.{inkLoss ? ` ${inkLoss}` : null}
+              for everyone. This can't be undone.{inkLoss ? ` ${inkLoss}` : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

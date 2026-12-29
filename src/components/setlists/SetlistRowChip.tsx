@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { pluralize } from '@/lib/pluralize';
 import { cn } from '@/lib/utils';
 import type { RowReadiness } from '@/types/setlist-readiness';
@@ -10,123 +11,98 @@ interface SetlistRowChipProps {
   onCheckChords?: () => void;
 }
 
-const READY_BASE =
-  'inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-label';
+interface ChipProps {
+  /** The song can't be played until this is dealt with. */
+  isBlocker?: boolean;
+  label: string;
+  className?: string;
+  onClick?: () => void;
+  children: ReactNode;
+}
 
-// Reaches 44px for a finger without making the row taller.
-const TOUCH_TARGET = 'relative after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[""]';
-
-const READY_BUTTON = cn(
-  TOUCH_TARGET,
-  'border-hairline hover:border-hairline-strong hover:bg-surface-elevated',
-  'transition-colors duration-fast ease-out-quart',
-  'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base'
-);
-
-// Uses coral (project's destructive/danger semantic token) rather than the
-// generic `destructive` Tailwind alias, which is not wired to the same value.
-const BLOCKER_BASE =
-  'inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-label ' +
-  'border-coral text-coral hover:bg-coral-soft ' +
-  'relative after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[""] ' +
-  'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base ' +
-  'transition-colors duration-fast ease-out-quart';
-
-function SetlistRowChip({
-  state,
-  onResolveBlocker,
-  onCheckChords,
-}: SetlistRowChipProps) {
-  if (state.kind === 'ready') {
-    return (
-      <div className="flex items-center gap-1.5 max-sm:flex-col-reverse max-sm:items-end">
-        {state.checkCount ? (
-          <button
-            type="button"
-            className={cn(READY_BASE, READY_BUTTON, 'whitespace-nowrap text-coral max-sm:after:-top-0.5 sm:after:-right-0.5')}
-            onClick={onCheckChords}
-            aria-label={`Check ${pluralize(state.checkCount, 'chord')}`}
-          >
-            {state.checkCount} to check
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className={cn(
-            READY_BASE,
-            READY_BUTTON,
-            'min-w-9 justify-center text-fg',
-            state.checkCount && 'max-sm:after:-bottom-0.5 sm:after:-left-0.5'
-          )}
-          onClick={() => onResolveBlocker('pick-key')}
-          aria-label={`Key ${state.key}. Change the key`}
-        >
-          {state.key}
-        </button>
-      </div>
-    );
-  }
-
-  if (state.kind === 'no-key') {
-    return (
-      <button
-        type="button"
-        className={BLOCKER_BASE}
-        onClick={() => onResolveBlocker('pick-key')}
-        aria-label="Set a key for this song"
-      >
-        <span aria-hidden>+</span>
-        <span>key</span>
-      </button>
-    );
-  }
-
-  if (state.kind === 'reading') {
-    return (
-      <span className={cn(READY_BASE, 'border-hairline text-fg-muted')}>
-        {state.key}
-        <span className="text-fg-muted">changing key</span>
-      </span>
-    );
-  }
-
-  if (state.kind === 'which-key') {
-    return (
-      <button
-        type="button"
-        className={BLOCKER_BASE}
-        onClick={() => onResolveBlocker('add-chart')}
-        aria-label={`Key ${state.key}. Check which key the chart is written in`}
-      >
-        <span className="text-fg">{state.key}</span>
-        check key
-      </button>
-    );
-  }
-
-  if (state.kind === 'wrong-key') {
-    return (
-      <button
-        type="button"
-        className={BLOCKER_BASE}
-        onClick={() => onResolveBlocker('add-chart')}
-        aria-label={`The chart can't be shown in ${state.key}`}
-      >
-        not in {state.key}
-      </button>
-    );
-  }
-
+/** A small button in a song's row. */
+function Chip({ isBlocker, label, className, onClick, children }: ChipProps) {
   return (
     <button
       type="button"
-      className={BLOCKER_BASE}
-      onClick={() => onResolveBlocker('add-chart')}
-      aria-label={`Add a chart for ${state.key}`}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border px-2 py-0.5 text-label',
+        // Reaches 44px for a finger without making the row taller.
+        'relative after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[""]',
+        'transition-colors duration-fast ease-out-quart',
+        'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base',
+        isBlocker
+          ? 'border-coral text-coral hover:bg-coral-soft'
+          : 'border-hairline text-fg hover:border-hairline-strong hover:bg-surface-elevated',
+        className
+      )}
     >
-      <span className="text-fg">{state.key}</span>
-      no chart
+      {children}
     </button>
+  );
+}
+
+/** Names what keeps a song from being played. */
+function getBlockerLabel(state: Extract<RowReadiness, { kind: 'no-chart' | 'wrong-key' }>): string {
+  if (state.kind === 'no-chart') {
+    return 'Add chart';
+  }
+
+  return state.chartKey ? `Chart in ${state.chartKey}` : 'Fix chart';
+}
+
+/** Shows the key the team plays a song in, and beside it the one thing left to do before it can be played. */
+function SetlistRowChip({ state, onResolveBlocker, onCheckChords }: SetlistRowChipProps) {
+  if (state.kind === 'no-key') {
+    return (
+      <Chip isBlocker label="Set the key for this song" onClick={() => onResolveBlocker('pick-key')}>
+        Set key
+      </Chip>
+    );
+  }
+
+  const isBlocked = state.kind === 'no-chart' || state.kind === 'wrong-key';
+  const checkCount = state.kind === 'ready' ? (state.checkCount ?? 0) : 0;
+  // Two buttons this close would otherwise catch each other's taps.
+  const upperClass = 'max-sm:after:-bottom-0.5 sm:after:-left-0.5';
+  const lowerClass = 'max-sm:after:-top-0.5 sm:after:-right-0.5';
+
+  return (
+    <div className="flex items-center gap-1.5 max-sm:flex-col-reverse max-sm:items-end">
+      {checkCount > 0 ? (
+        <Chip
+          label={`Check ${pluralize(checkCount, 'chord')}`}
+          className={lowerClass}
+          onClick={onCheckChords}
+        >
+          Check {pluralize(checkCount, 'chord')}
+        </Chip>
+      ) : null}
+      {isBlocked ? (
+        <Chip
+          isBlocker
+          label={
+            state.kind === 'no-chart'
+              ? 'No chart. Add one'
+              : `The chart can't be shown in ${state.key}. Fix it`
+          }
+          className={lowerClass}
+          onClick={() => onResolveBlocker('add-chart')}
+        >
+          {getBlockerLabel(state)}
+        </Chip>
+      ) : null}
+      <Chip
+        label={`Key ${state.key}. Change it for everyone`}
+        className={checkCount > 0 || isBlocked ? upperClass : undefined}
+        onClick={() => onResolveBlocker('pick-key')}
+      >
+        <span className="text-fg-muted">Key</span>
+        <span className="font-mono">{state.key}</span>
+      </Chip>
+    </div>
   );
 }
 

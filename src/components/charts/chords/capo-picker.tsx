@@ -1,17 +1,20 @@
+import type { ReactNode } from "react";
 import { getCapoFret, isSameKey, listCapoShapes } from "@/lib/chords/chord";
 import { cn } from "@/lib/utils";
 
 interface CapoPickerProps {
   /** The key the song sounds in, whatever the capo. */
   teamKey: string;
-  /** The key of the chords this person reads. */
+  /** The key of the chords this person reads; empty while the page is in neither the team's key nor the picked shapes. */
   shownKey: string;
   /** Gets no key for playing without a capo. */
   onPick: (shapeKey: string | undefined) => void;
+  /** What the picked capo means. */
+  children?: ReactNode;
 }
 
 /** Offers the capos that turn open shapes into the song's key. */
-function CapoPicker({ teamKey, shownKey, onPick }: CapoPickerProps) {
+function CapoPicker({ teamKey, shownKey, onPick, children }: CapoPickerProps) {
   const isTeamKey = isSameKey(shownKey, teamKey);
   const shapes = listCapoShapes(teamKey);
   const ownFret = getCapoFret(teamKey, shownKey);
@@ -23,9 +26,12 @@ function CapoPicker({ teamKey, shownKey, onPick }: CapoPickerProps) {
       : shapes;
 
   return (
-    <div className="flex flex-col gap-1.5 border-t border-hairline pt-2">
-      <p className="text-label text-fg-muted">Using a capo? Only your chart changes.</p>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Capo">
+    <div className="flex flex-col gap-2 border-t border-hairline pt-3">
+      <div>
+        <p className="text-body leading-snug text-fg">Your capo</p>
+        <p className="text-label text-fg-muted">Only your chart changes</p>
+      </div>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Your capo">
         {[{ key: undefined, fret: 0 }, ...options].map(({ key, fret }) => {
           const isPicked = key ? isSameKey(key, shownKey) : isTeamKey;
 
@@ -59,6 +65,7 @@ function CapoPicker({ teamKey, shownKey, onPick }: CapoPickerProps) {
           );
         })}
       </div>
+      {children}
     </div>
   );
 }

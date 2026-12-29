@@ -8,7 +8,6 @@ import {
   computeRowMemo,
   computeRowReadiness,
   isBlocked,
-  listChartsToCheck,
 } from '@/lib/setlist-readiness';
 import { formatSetlistCountdown } from '@/lib/dates';
 import type { Setlist } from '@/types/setlist';
@@ -91,7 +90,6 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
       summary: {
         songCount: songs.length,
         needsAttention,
-        toCheck: listChartsToCheck(songs).length,
         changing,
         countdown: formatSetlistCountdown(setlistDate, today),
       },

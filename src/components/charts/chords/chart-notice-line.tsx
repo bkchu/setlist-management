@@ -1,26 +1,17 @@
-import { useState } from "react";
 import { Loader2Icon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { invalidateChartReadings } from "@/api/chart-readings/invalidate";
-import { useSetChartKey } from "@/api/chart-readings/put";
 import { Button } from "@/components/ui/button";
 import { useReadCharts } from "@/hooks/use-read-charts";
 import type { ChartNotice, NoticeAction } from "@/lib/chords/chart-notice";
 import { cn } from "@/lib/utils";
 import type { SongFile } from "@/types";
 
-type KeyAction = Extract<NoticeAction, { type: "set-key" }>;
-
 interface ChartNoticeLineProps {
   notice: ChartNotice;
-  /** The chart the notice is about. */
-  chart: Pick<SongFile, "id">;
   /** The charts to read when the notice offers that. */
   unread: SongFile[];
   onCheck: () => void;
-  /** Asks which key the page is in, out of all of them. */
-  onPickPageKey: () => void;
   /** Gets the actions only the chart viewer has. */
   onViewerAction?: (action: NoticeAction) => void;
   /** Gives the text its own line when there are two answers, where both beside it would squeeze it. */
@@ -31,33 +22,15 @@ interface ChartNoticeLineProps {
 /** Shows what a chart needs, worded and answered the same way on every screen. */
 function ChartNoticeLine({
   notice,
-  chart,
   unread,
   onCheck,
-  onPickPageKey,
   onViewerAction,
   isNarrow,
   className,
 }: ChartNoticeLineProps) {
   const queryClient = useQueryClient();
   const readCharts = useReadCharts();
-  const { mutate: saveKey, isPending } = useSetChartKey();
-  const [doubted, setDoubted] = useState<{ question: string; action: KeyAction }>();
-  const question = `${chart.id} ${notice.text}`;
-  // A second look belongs to the question it was asked about.
-  const doubtedAction = doubted?.question === question ? doubted.action : undefined;
-  const text = doubtedAction?.doubt?.text ?? notice.text;
-  const actions = doubtedAction?.doubt
-    ? [
-        ...notice.actions.filter((action) => action.type === "set-key" && action.isLikely),
-        {
-          ...doubtedAction,
-          label: doubtedAction.doubt.confirmLabel,
-          doubt: undefined,
-          isOverruling: true,
-        },
-      ]
-    : notice.actions;
+  const { text, actions } = notice;
 
   const handleAction = (action: NoticeAction) => {
     switch (action.type) {
@@ -71,26 +44,6 @@ function ChartNoticeLine({
       }
       case "load": {
         void invalidateChartReadings(queryClient);
-        break;
-      }
-      case "set-key": {
-        if (action.doubt) {
-          setDoubted({ question, action });
-          break;
-        }
-
-        saveKey(
-          {
-            songFileId: chart.id,
-            musicalKey: action.key,
-            isOverruling: action.isOverruling,
-          },
-          { onError: () => toast.error("Couldn't save the key. Try again.") },
-        );
-        break;
-      }
-      case "pick-page-key": {
-        onPickPageKey();
         break;
       }
       default: {
@@ -115,7 +68,7 @@ function ChartNoticeLine({
       <p
         role={notice.wait ? undefined : "status"}
         className={cn(
-          "flex min-w-40 flex-1 items-center gap-2 text-body leading-snug text-fg",
+          "flex min-w-40 flex-1 items-center gap-2 text-pretty text-body leading-snug text-fg",
           isNarrow && actions.length > 1 && "min-w-full",
         )}
       >
@@ -133,9 +86,8 @@ function ChartNoticeLine({
             <Button
               key={action.label}
               type="button"
-              variant={action.type === "set-key" && action.isLikely ? "default" : "outline"}
+              variant="outline"
               className="h-11"
-              disabled={isPending}
               onClick={() => handleAction(action)}
             >
               {action.label}

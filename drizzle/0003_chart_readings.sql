@@ -14,7 +14,6 @@ CREATE TABLE "chart_readings" (
 	"status" text NOT NULL,
 	"musical_key" text,
 	"unsure_count" integer DEFAULT 0 NOT NULL,
-	"needs_key_check" boolean DEFAULT false NOT NULL,
 	"page_count" integer NOT NULL,
 	"pages" jsonb NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,

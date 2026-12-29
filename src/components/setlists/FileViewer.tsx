@@ -3,6 +3,7 @@ import { Music2Icon, PenLineIcon } from "lucide-react";
 import { Document, Page } from "react-pdf";
 import useEmblaCarousel from "embla-carousel-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { SlideItem, SongFile } from "@/types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -29,18 +30,17 @@ import {
   getViewerNotice,
   hasDrawnChords,
   isChangingKey,
-  isOffTeamKey,
 } from "@/components/charts/chords/viewer-notice";
 import type { KeyChange } from "@/components/charts/chords/viewer-notice";
 import { ViewerKeys } from "@/components/charts/chords/viewer-keys";
-import { PageKeyDialog } from "@/components/songs/page-key-dialog";
 import { useIsIdle } from "@/hooks/use-is-idle";
 import { useReadAhead } from "@/hooks/use-read-charts";
 import { useTimedNotice } from "@/hooks/use-timed-notice";
-import { isMovable, listDoubtfulKeys } from "@/lib/chords/chart-key";
-import { describeShape, getFixedReason } from "@/lib/chords/chart-notice";
-import { isSameKey } from "@/lib/chords/chord";
+import { isMovable } from "@/lib/chords/chart-key";
+import { getFixedReason } from "@/lib/chords/chart-notice";
+import { getCapoFret } from "@/lib/chords/chord";
 import type { NoticeAction } from "@/lib/chords/chart-notice";
+import type { DroppedCapo } from "@/lib/setlist-keys";
 import { pluralize } from "@/lib/pluralize";
 import { InkLayer } from "@/components/charts/ink/ink-layer";
 import { InkToolbar } from "@/components/charts/ink/ink-toolbar";
@@ -73,12 +73,12 @@ type ViewerKeyControls = {
   onPickKey: (songId: string, key: string | undefined) => void;
   /** What to say, once, about team keys that changed since the person last looked. */
   changeNotices: ReadonlyMap<string, string>;
-  /** The own keys a person loses because the team's key changed, by song id. */
-  droppedKeys?: ReadonlyMap<string, string>;
+  /** The capos a person has to move because the team's key changed, by song id. */
+  droppedCapos?: ReadonlyMap<string, DroppedCapo>;
   /** The own key a person last played each song in, in any setlist, by song id. */
   lastOwnKeys?: Record<string, string>;
   /** Opens where the team's key of a song is changed; missing where no setlist sets one. */
-  onEditTeamKey?: (songId: string, suggestedKey: string | undefined) => void;
+  onEditTeamKey?: (songId: string) => void;
   /** Called when a song's chart is on screen. */
   onSongShown: (songId: string) => void;
 };
@@ -202,20 +202,17 @@ export function FileViewer({
   const [checkedFileId, setCheckedFileId] = useState<string>();
   const checkedSlide = slides.find((slide) => slide.id === checkedFileId);
   const isChecking = Boolean(checkedSlide);
-  const [fileIdToSetKey, setFileIdToSetKey] = useState<string>();
-  const slideToSetKey = slides.find((slide) => slide.id === fileIdToSetKey);
+  const [keyTileWidth, setKeyTileWidth] = useState(0);
   const isIdle = useIsIdle(isOpen, BUTTONS_REST_AFTER_MS);
   const closeTopRef = useRef<() => boolean>(() => false);
 
   /** Closes whatever lies over the chart, and tells whether there was anything. */
   closeTopRef.current = () => {
-    if (!slideToSetKey && !isChecking && !isKeyPanelOpen) {
+    if (!isChecking && !isKeyPanelOpen) {
       return false;
     }
 
-    if (slideToSetKey) {
-      setFileIdToSetKey(undefined);
-    } else if (isChecking) {
+    if (isChecking) {
       setCheckedFileId(undefined);
     } else {
       setIsKeyPanelOpen(false);
@@ -226,8 +223,13 @@ export function FileViewer({
   const [shownChange, setShownChange] = useState<KeyChange & { songId: string }>();
   const currentSongId = currentSlide?.song_id;
   const currentNotice = currentSongId ? keys?.changeNotices.get(currentSongId) : undefined;
-  const currentDroppedKey = currentSongId ? keys?.droppedKeys?.get(currentSongId) : undefined;
+  const currentDropped = currentSongId ? keys?.droppedCapos?.get(currentSongId) : undefined;
   const onSongShown = keys?.onSongShown;
+  const fixedReason = currentSlide
+    ? getFixedReason(currentSlide.charts ?? [], currentSlide.uploadedKeys ?? [])
+    : undefined;
+  // A chart nobody can move leaves no capo to pick.
+  const isCapoOpen = Boolean(currentDropped) && !fixedReason;
 
   // Someone with a capo wants another key even when the chart is in the team's.
   useReadAhead((isOpen && keys ? currentSlide?.chartsToReadAhead : undefined) ?? NO_CHARTS);
@@ -242,18 +244,18 @@ export function FileViewer({
       setShownChange({
         songId: currentSongId,
         text: currentNotice,
-        droppedKey: currentDroppedKey,
+        dropped: currentDropped,
       });
     } else {
       // The team went back to the old key, so nothing is lost anymore.
-      setShownChange((change) => (change?.droppedKey ? undefined : change));
+      setShownChange((change) => (change?.dropped ? undefined : change));
     }
 
-    // Swiping on is no answer, so the question about a lost own key comes back until there is one.
-    if (!currentDroppedKey) {
+    // Swiping on is no answer, so the question about a capo comes back until there is one.
+    if (!isCapoOpen) {
       onSongShown(currentSongId);
     }
-  }, [isOpen, currentSongId, currentNotice, currentDroppedKey, onSongShown]);
+  }, [isOpen, currentSongId, currentNotice, currentDropped, isCapoOpen, onSongShown]);
 
   // Its chart is gone, so the chord screen must not come back when another song's chart does.
   useEffect(() => {
@@ -315,7 +317,7 @@ export function FileViewer({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || isKeyPanelOpen || isChecking || slideToSetKey) {
+    if (!isOpen || isKeyPanelOpen || isChecking) {
       return undefined;
     }
 
@@ -325,7 +327,7 @@ export function FileViewer({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isKeyPanelOpen, isChecking, slideToSetKey, scrollPrev, scrollNext]);
+  }, [isOpen, isKeyPanelOpen, isChecking, scrollPrev, scrollNext]);
 
   // Slides change when a PDF's pages are counted, and when a refresh brings someone else's edit.
   const slideKeys = slides.map((slide) => slide.key).join("\n");
@@ -511,8 +513,9 @@ export function FileViewer({
           lastOwnKey: currentSongId ? keys.lastOwnKeys?.[currentSongId] : undefined,
         })
       : undefined;
-  const doubtfulKeys = currentSlide ? listDoubtfulKeys(currentSlide) : [];
   const keyOnScreen = currentSlide ? getKeyOnScreen(currentSlide, isOriginalShown) : "";
+  const fretOnScreen = teamKey && keyOnScreen ? getCapoFret(teamKey, keyOnScreen) : undefined;
+  const isCapoOnScreen = Boolean(fretOnScreen) && keyOnScreen === currentSlide?.keyInfo;
 
   const handlePickKey = (key: string | undefined) => {
     if (currentSongId) {
@@ -538,6 +541,8 @@ export function FileViewer({
       handlePickKey(action.key);
     } else if (action.type === "keep-team-key") {
       handlePickKey(undefined);
+    } else if (action.type === "pick-capo") {
+      setIsKeyPanelOpen(true);
     }
   };
 
@@ -545,26 +550,23 @@ export function FileViewer({
   const noticeLine = viewerNotice && timedNotice ? (
     <ChartNoticeLine
       notice={timedNotice}
-      chart={viewerNotice.chart}
       unread={currentSlide?.unreadCharts ?? NO_CHARTS}
       onCheck={() => setCheckedFileId(viewerNotice.chart.id)}
-      onPickPageKey={() => setFileIdToSetKey(viewerNotice.chart.id)}
       onViewerAction={handleNoticeAction}
     />
   ) : null;
 
-  const isResting =
-    !isKeyPanelOpen && !isToolbarOpen && !isChecking && !slideToSetKey;
+  const isResting = !isKeyPanelOpen && !isToolbarOpen && !isChecking;
   // Every song and every new message gets its time on screen.
   const isLongIdle = useIsIdle(isOpen, NOTICE_RESTS_AFTER_MS, {
     resetKey: `${currentSongId} ${viewerNotice?.notice.text}`,
   });
-  // Whoever loses the key they play in has to answer, or they find out in the middle of the song.
-  const isKeyDropped =
-    shownChange?.songId === currentSongId &&
-    Boolean(timedNotice?.actions.some(({ type }) => type === "keep-own-key"));
+  // Whoever has to move their capo has to answer, or they find out in the middle of the song.
+  const isCapoAsked =
+    Boolean(shownChange?.dropped) &&
+    Boolean(timedNotice?.actions.some(({ type }) => type === "keep-team-key"));
   const isNoticeResting =
-    isResting && isLongIdle && Boolean(noticeLine) && !timedNotice?.wait && !isKeyDropped;
+    isResting && isLongIdle && Boolean(noticeLine) && !timedNotice?.wait && !isCapoAsked;
 
   // The open panel would hide the chart's last lines, so the page steps back until all of it shows above.
   useLayoutEffect(() => {
@@ -661,7 +663,7 @@ export function FileViewer({
               // On a phone the top corner is out of the thumb's reach and lies on the chart's first line.
               !isToolbarOpen &&
                 !isKeyPanelOpen &&
-                "max-[559px]:bottom-[calc(12px+env(safe-area-inset-bottom))]! max-[559px]:top-auto! max-[559px]:h-[52px]! max-[559px]:w-[52px]! max-[559px]:rounded-xl max-[559px]:shadow-ambient-modal",
+                "max-[559px]:bottom-[calc(12px+env(safe-area-inset-bottom))]! max-[559px]:top-auto! max-[559px]:h-14! max-[559px]:w-14! max-[559px]:rounded-xl max-[559px]:shadow-ambient-modal",
             ),
         }}
         onEscapeKeyDown={(eventArgs) => {
@@ -825,7 +827,7 @@ export function FileViewer({
                 onPointerUp={penTap.onPointerUp}
                 onClickCapture={penTap.onClickCapture}
                 onClick={() => setIsToolbarOpen(true)}
-                className="absolute bottom-3 right-2 z-60 inline-flex h-[52px] w-[52px] max-[559px]:right-[66px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0"
+                className="absolute bottom-3 right-2 z-60 inline-flex h-14 w-14 max-[559px]:right-[72px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0"
               >
                 <PenLineIcon className="h-5 w-5" strokeWidth={1.75} />
               </button>
@@ -834,32 +836,23 @@ export function FileViewer({
             {keys && currentSlide && !(isToolbarOpen && currentPage) ? (
               <>
                 <p className="sr-only" role="status">
-                  {keyOnScreen && doubtfulKeys.length === 0
-                    ? `Now showing ${
-                        teamKey && !isSameKey(keyOnScreen, teamKey)
-                          ? describeShape(teamKey, keyOnScreen)
-                          : `${keyOnScreen} chords`
-                      }`
+                  {keyOnScreen
+                    ? `Now showing ${isCapoOnScreen ? `capo ${fretOnScreen}, ${keyOnScreen} shapes` : `${keyOnScreen} chords`}`
                     : ""}
                 </p>
                 <ViewerKeys
                   keyOnScreen={keyOnScreen}
-                  doubtfulKeys={doubtfulKeys}
                   askedKey={currentSlide.keyInfo ?? ""}
                   teamKey={teamKey}
                   originalKey={currentSlide.musicalKey}
-                  uploadedKeys={currentSlide.uploadedKeys ?? []}
                   isChanging={isChangingKey(currentSlide)}
-                  fixedReason={getFixedReason(
-                    currentSlide.charts ?? [],
-                    currentSlide.uploadedKeys ?? [],
-                  )}
+                  fixedReason={fixedReason}
                   isOpen={isKeyPanelOpen}
                   onOpenChange={setIsKeyPanelOpen}
                   onPickKey={handlePickKey}
                   onEditTeamKey={
                     keys.onEditTeamKey && currentSongId
-                      ? (suggested) => keys.onEditTeamKey?.(currentSongId, suggested)
+                      ? () => keys.onEditTeamKey?.(currentSongId)
                       : undefined
                   }
                   original={
@@ -871,13 +864,15 @@ export function FileViewer({
                       : undefined
                   }
                   chords={getChordsEntry(currentSlide)}
-                  // Chords to check can wait; the panel keeps those under "More".
+                  // The panel says a wait beside the capos, has the capos to pick, and keeps chords to check under "More".
                   notice={
-                    timedNotice?.wait || timedNotice?.actions[0]?.type === "check"
+                    timedNotice?.wait || ["check", "pick-capo"].includes(timedNotice?.actions[0]?.type ?? "")
                       ? undefined
                       : noticeLine
                   }
-                  isNoticeResting={isNoticeResting}
+                  // What only had to be said once needs no mark that it is still there.
+                  isNoticeResting={isNoticeResting && Boolean(timedNotice?.actions.length)}
+                  onTileWidthChange={setKeyTileWidth}
                   waitText={timedNotice?.wait ? timedNotice.text : undefined}
                   penTap={penTap}
                 />
@@ -941,14 +936,12 @@ export function FileViewer({
               ) && (
                 <NotesBar
                   className={cn(
-                    ink.status === "unsaved" ? "max-[1023px]:pr-[118px]" : "max-[791px]:pr-14",
-                    keys &&
-                      (isOffTeamKey(keyOnScreen, teamKey, doubtfulKeys)
-                        ? "max-[1023px]:pl-[176px] max-[1023px]:pr-14"
-                        : "max-[791px]:pl-[72px]"),
+                    ink.status === "unsaved" ? "max-[1023px]:pr-[118px]" : "max-[1023px]:pr-14",
+                    keys && "pl-(--key-tile) min-[1024px]:pr-(--key-tile)",
                     // A phone has no room beside the buttons, so there the bar goes above them.
                     keys && "max-[559px]:bottom-[100px] max-[559px]:px-0",
                   )}
+                  style={{ "--key-tile": `${keyTileWidth}px` } as CSSProperties}
                   notice={isNoticeResting ? undefined : noticeLine}
                   notes={currentSlide.notes}
                   sectionOrder={currentSlide.sectionOrder}
@@ -975,13 +968,6 @@ export function FileViewer({
             songTitle={checkedSlide.songTitle}
             container={dialogContentRef.current}
             onClose={() => setCheckedFileId(undefined)}
-          />
-        ) : null}
-        {slideToSetKey ? (
-          <PageKeyDialog
-            file={slideToSetKey}
-            container={dialogContentRef.current}
-            onClose={() => setFileIdToSetKey(undefined)}
           />
         ) : null}
       </DialogContent>

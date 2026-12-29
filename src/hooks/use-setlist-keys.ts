@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   describeChange,
-  getDroppedKey,
+  getDroppedCapo,
   getOwnKey,
   hasChosenKey,
   markSeen,
@@ -90,8 +90,17 @@ function useSetlistKeys(setlist: Setlist | undefined) {
   );
 
   const markKeySeen = useCallback(
-    (songId: string, key = teamKeys[songId]) => change((saved) => markSeen(saved, songId, key)),
+    (songId: string) => change((saved) => markSeen(saved, songId, teamKeys[songId])),
     [change, teamKeys],
+  );
+
+  /** Spares the person who changed the team's key the news of it, unless it costs them their own capo. */
+  const markKeyChanged = useCallback(
+    (songId: string, key: string) =>
+      change((saved) =>
+        getDroppedCapo(saved, songId, key) ? saved : markSeen(saved, songId, key),
+      ),
+    [change],
   );
 
   const changeNotices = useMemo(
@@ -106,11 +115,11 @@ function useSetlistKeys(setlist: Setlist | undefined) {
     [memory, teamKeys],
   );
 
-  const droppedKeys = useMemo(
+  const droppedCapos = useMemo(
     () =>
       new Map(
         Object.entries(teamKeys).flatMap(([songId, key]) => {
-          const dropped = getDroppedKey(memory, songId, key);
+          const dropped = getDroppedCapo(memory, songId, key);
 
           return dropped ? [[songId, dropped] as const] : [];
         }),
@@ -120,12 +129,13 @@ function useSetlistKeys(setlist: Setlist | undefined) {
 
   return {
     teamKeys,
-    droppedKeys,
+    droppedCapos,
     lastOwnKeys,
     getViewedKey,
     getPickedAt,
     pickOwnKey,
     markKeySeen,
+    markKeyChanged,
     changeNotices,
   };
 }

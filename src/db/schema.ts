@@ -234,7 +234,6 @@ const chartReadings = pgTable("chart_readings", {
   // The key the chords are in, which can be minor. The key the chart is filed under stays on song_files.
   musicalKey: text("musical_key"),
   unsureCount: integer("unsure_count").notNull().default(0),
-  needsKeyCheck: boolean("needs_key_check").notNull().default(false),
   pageCount: integer("page_count").notNull(),
   pages: jsonb("pages").$type<ChartPageReading[]>().notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),

@@ -3,7 +3,6 @@ import {
   isMovable,
   isReadingStatus,
   listCharts,
-  needsKeyAnswer,
   pickCharts,
 } from '@/lib/chords/chart-key';
 import type { ChartPick } from '@/lib/chords/chart-key';
@@ -13,8 +12,6 @@ import type {
   RowMemo,
   RowReadiness,
   SetlistAppearance,
-  SetlistNextStep,
-  SetlistSummary,
 } from '@/types/setlist-readiness';
 import type { Setlist } from '@/types/setlist';
 
@@ -55,11 +52,6 @@ function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
     return { kind: 'no-chart', key };
   }
 
-  // Even in the asked key a chart may be saved wrong, and then the whole page is in another one.
-  if (files.some(needsKeyAnswer)) {
-    return { kind: 'which-key', key };
-  }
-
   if (!isWrongKey) {
     const checkCount = files.reduce((count, file) => count + countChecks(file, shift), 0);
 
@@ -70,38 +62,16 @@ function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
     return { kind: 'reading', key };
   }
 
-  return files.some((file) => file.reading && !file.musicalKey)
-    ? { kind: 'which-key', key }
-    : { kind: 'wrong-key', key };
+  return {
+    kind: 'wrong-key',
+    key,
+    chartKey: files.find(({ musicalKey }) => musicalKey)?.musicalKey,
+  };
 }
 
 /** Tells whether a row needs someone to pick a key or fix its chart; a chart being read only needs a moment. */
 function isBlocked(readiness: RowReadiness): boolean {
   return readiness.kind !== 'ready' && readiness.kind !== 'reading';
-}
-
-/** Picks the one button of a setlist page that stands out. */
-function getNextStep({
-  songCount,
-  needsAttention,
-  toCheck,
-  countdown,
-}: SetlistSummary): SetlistNextStep {
-  if (songCount === 0) {
-    return 'add-song';
-  }
-
-  // On the day itself people come to play, whatever is left to do.
-  if (countdown?.kind === 'today') {
-    return 'open-charts';
-  }
-
-  // A song nobody can play is worse than one with a few chords in doubt.
-  if (needsAttention > 0) {
-    return 'fix-song';
-  }
-
-  return toCheck > 0 ? 'check-chords' : 'open-charts';
 }
 
 function countSongsNeedingAttention(setlistSongs: readonly SetlistSong[]): number {
@@ -161,27 +131,18 @@ function computeRowMemo(
   now: Date
 ): RowMemo {
   if (appearances.length === 0) {
-    return { kind: 'headsup', variant: 'new-song', text: 'New for the team' };
+    return { kind: 'neutral', variant: 'new-song', text: 'New for the team' };
   }
 
   const lastAppearance = appearances[0];
   const lastKey = lastAppearance.key;
-  const currentKey = setlistSong.key;
-  const dateLabel = formatMemoDate(lastAppearance.date, now);
+  // The setlist before this one may still be ahead of everyone.
+  const when = `${lastAppearance.date > now ? 'Also on' : 'Last played'} ${formatMemoDate(lastAppearance.date, now)}`;
 
-  if (currentKey && lastKey && currentKey !== lastKey) {
-    return {
-      kind: 'headsup',
-      variant: 'key-changed',
-      text: `Last played ${dateLabel}, in ${lastKey}`,
-    };
-  }
-
-  if (!lastKey || lastKey === currentKey) {
-    return { kind: 'neutral', text: `Last played ${dateLabel}` };
-  }
-
-  return { kind: 'neutral', text: `Last played ${dateLabel} · ${lastKey}` };
+  return {
+    kind: 'neutral',
+    text: lastKey && lastKey !== setlistSong.key ? `${when}, in ${lastKey}` : when,
+  };
 }
 
 const HISTORICAL_THRESHOLD = 3;
@@ -199,7 +160,7 @@ function applyAllNewSuppression(
   }
 
   const allAreNewSong = memos.every(
-    (memo) => memo.kind === 'headsup' && memo.variant === 'new-song'
+    (memo) => memo.kind === 'neutral' && memo.variant === 'new-song'
   );
 
   if (!allAreNewSong) {
@@ -216,7 +177,6 @@ export {
   computeRowReadiness,
   countSongsNeedingAttention,
   formatMemoDate,
-  getNextStep,
   isBlocked,
   listChartsToCheck,
 };

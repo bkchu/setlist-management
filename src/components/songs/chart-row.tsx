@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { isMovable, listDoubtfulKeys, needsKeyAnswer } from "@/lib/chords/chart-key";
+import { isMovable } from "@/lib/chords/chart-key";
 import { pluralize } from "@/lib/pluralize";
 import { cn, isImage, isPDF } from "@/lib/utils";
 import type { SongFile } from "@/types";
@@ -38,7 +38,7 @@ const FILE_NAME_TAIL = 14;
 
 /** Names what there is to do about a chart's chords, or returns undefined when nobody can work on them. */
 function getChordsLabel(file: SongFile): string | undefined {
-  if (isMovable(file) || needsKeyAnswer(file)) {
+  if (isMovable(file)) {
     const unsureCount = file.reading?.unsureCount ?? 0;
 
     return unsureCount > 0 ? `Check ${pluralize(unsureCount, "chord")}` : "Fix chords";
@@ -62,7 +62,8 @@ function ChartRow({
 }: ChartRowProps) {
   const hasPages = isPDF(file.name) || isImage(file.name);
   const chordsLabel = getChordsLabel(file);
-  const doubtfulKeys = listDoubtfulKeys(file);
+  // The open chart says below that its key is being found.
+  const keyLabel = file.musicalKey ? "Key" : isReading ? (isOpen ? "" : "Finding key") : "No key";
 
   // Radix leaves the page unclickable when a dialog opens in the same tick its dropdown menu closes.
   const afterMenu = (action: () => void) => () => {
@@ -89,11 +90,12 @@ function ChartRow({
           )}
           strokeWidth={1.75}
         />
-        <span className="inline-flex shrink-0 items-center rounded-sm border border-hairline px-1.5 py-0.5 font-mono text-label text-fg-muted">
-          {doubtfulKeys.length > 0
-            ? `${doubtfulKeys.join(" or ")}?`
-            : (file.musicalKey ?? (isReading ? "Finding key" : "No key"))}
-        </span>
+        {keyLabel ? (
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-hairline px-1.5 py-0.5 text-label text-fg-muted">
+            {keyLabel}
+            {file.musicalKey ? <span className="font-mono text-fg">{file.musicalKey}</span> : null}
+          </span>
+        ) : null}
         <span title={file.name} className="flex min-w-0 text-body text-fg">
           <span className="truncate">{file.name.slice(0, -FILE_NAME_TAIL)}</span>
           <span className="shrink-0 whitespace-pre">{file.name.slice(-FILE_NAME_TAIL)}</span>

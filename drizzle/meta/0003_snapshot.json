@@ -438,13 +438,6 @@
           "notNull": true,
           "default": 0
         },
-        "needs_key_check": {
-          "name": "needs_key_check",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "page_count": {
           "name": "page_count",
           "type": "integer",

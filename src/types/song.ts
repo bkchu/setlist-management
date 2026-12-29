@@ -181,14 +181,3 @@ export function hasFilesForKey(song: Song, key: string): boolean {
   const files = getFilesForKey(song, key);
   return files.length > 0;
 }
-
-// Helper function to check for files for a key *without* fallback logic
-export function hasFilesForSpecificKey(song: Song, key: string): boolean {
-  if (!song.keyedFiles) {
-    return false;
-  }
-  return (
-    !!song.keyedFiles[key as MusicalKey] &&
-    song.keyedFiles[key as MusicalKey]!.length > 0
-  );
-}

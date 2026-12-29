@@ -13,21 +13,16 @@ import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongNotice } from "@/hooks/use-song-notice";
 import { useSongs } from "@/hooks/use-songs";
 import { toast } from "sonner";
-import { isReadingStatus, listDoubtfulKeys, needsKeyAnswer, pickCharts } from "@/lib/chords/chart-key";
-import { computeRowReadiness } from "@/lib/setlist-readiness";
-import { describeSongKey, findNoticedChart } from "@/lib/chords/chart-notice";
-import { pluralize } from "@/lib/pluralize";
+import { groupChartsByKey, pickCharts } from "@/lib/chords/chart-key";
+import { describeSongKey } from "@/lib/chords/chart-notice";
 import {
-  AVAILABLE_KEYS,
   Song,
-  hasFilesForSpecificKey,
   normalizeSectionOrder,
   Setlist,
   SetlistSong,
 } from "@/types";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { SuggestedKeys } from "@/components/setlists/SuggestedKeys";
 import { FileSection } from "@/components/setlists/FileSection";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -48,40 +43,12 @@ function initialKeyFor(song: Song | undefined): string {
     return song.default_key;
   }
 
-  const keysWithCharts = AVAILABLE_KEYS.filter((key) =>
-    hasFilesForSpecificKey(song, key)
-  );
+  const groups = groupChartsByKey(song);
 
-  return keysWithCharts.length === 1 ? keysWithCharts[0] : "";
+  return groups.length === 1 ? groups[0].key : "";
 }
 
 const NO_SONG = {};
-
-/** Says what is left to do about the chart of a song that was just added. */
-function describeNextStep(added: SetlistSong): string {
-  const readiness = computeRowReadiness(added);
-
-  if (readiness.kind === "which-key") {
-    return " Next, set the key its chart is written in.";
-  }
-
-  if (readiness.kind === "ready") {
-    return readiness.checkCount ? ` ${pluralize(readiness.checkCount, "chord")} to check.` : "";
-  }
-
-  const { files, isWrongKey, unread } = pickCharts(added.song, added.key);
-  const notice = findNoticedChart(files, {
-    askedKey: added.key,
-    isReading: files.some(isReadingStatus),
-    isWrongKey,
-    isReadingPointless: !unread?.length,
-  })?.notice;
-  const hasFailed = files.some(({ reading }) => reading?.status === "failed");
-
-  return notice && !notice.wait && (hasFailed || notice.actions.length === 0)
-    ? ` ${notice.text}`
-    : "";
-}
 
 interface AddSongDialogProps {
   isOpen: boolean;
@@ -90,8 +57,6 @@ interface AddSongDialogProps {
   songsNotInSetlist: Song[];
   /** Rejects, after telling the person why, when the song was not added. */
   onSongAdded: (newSong: SetlistSong) => Promise<void>;
-  /** Opens the chords to check on a song's chart. */
-  onCheckChords: (songId: string) => void;
   setlists: Setlist[];
 }
 
@@ -101,7 +66,6 @@ export function AddSongDialog({
   setlist,
   songsNotInSetlist,
   onSongAdded,
-  onCheckChords,
   setlists,
 }: AddSongDialogProps) {
   const { songs } = useSongs();
@@ -119,13 +83,12 @@ export function AddSongDialog({
   );
   const [showNotes, setShowNotes] = useState(false);
   const [activeTab, setActiveTab] = useState<"create" | "existing">("existing");
-  const navigate = useNavigate();
   // The list has the newest copy, with a chart that was just added or read.
   const selectedSong =
     songs.find((song) => song.id === selectedSongInModal?.id) ?? selectedSongInModal;
 
   const readCharts = useReadCharts();
-  const { notice, pick } = useSongNotice(selectedSong ?? NO_SONG, addSongForm.key);
+  const { notice } = useSongNotice(selectedSong ?? NO_SONG, addSongForm.key);
 
   const handleKeyChange = (key: string) => {
     setAddSongForm((prev) => ({ ...prev, key }));
@@ -159,8 +122,6 @@ export function AddSongDialog({
       toast.error("This song is no longer in your library.");
       return;
     }
-
-    const { files } = pickCharts(song, addSongForm.key || song.default_key);
 
     const songAlreadyInSetlist = setlist.songs.some(
       (s) => s.songId === addSongForm.songId
@@ -198,23 +159,9 @@ export function AddSongDialog({
       setShowNotes(false);
       onOpenChange(false);
 
-      const readiness = computeRowReadiness(newSong);
-      const hasChordsToCheck = readiness.kind === "ready" && Boolean(readiness.checkCount);
-
-      // Success toast with optional action to upload a file if missing
-      const hasChart = files.length > 0;
+      // The song's row and the button above the list say what is left to do.
       toast.success("Song added", {
-        description: hasChart
-          ? `${song.title} is in ${addSongForm.key}.${describeNextStep(newSong)}`
-          : `${song.title} is in ${addSongForm.key}. It has no chart yet.`,
-        action: hasChart
-          ? hasChordsToCheck
-            ? { label: "Check chords", onClick: () => onCheckChords(song.id) }
-            : undefined
-          : {
-              label: "Upload chart",
-              onClick: () => navigate({ to: "/song/$id", params: { id: song.id } }),
-            },
+        description: `${song.title} is in ${addSongForm.key}.`,
       });
     } catch (error) {
       // The page has said why.
@@ -348,7 +295,7 @@ export function AddSongDialog({
               </div>
               {selectedSong && (
                 <div className="flex flex-col gap-3">
-                  <Label>Key</Label>
+                  <Label>Team's key</Label>
                   <SuggestedKeys
                     songId={addSongForm.songId}
                     setlists={setlists}
@@ -359,7 +306,6 @@ export function AddSongDialog({
                     selectedKey={addSongForm.key}
                     onSelect={handleKeyChange}
                     uploadedKeys={listUploadedKeys(selectedSong.keyedFiles)}
-                    doubtfulKeys={pick.files.flatMap(listDoubtfulKeys)}
                     detail={
                       notice?.wait
                         ? notice.text
@@ -370,6 +316,7 @@ export function AddSongDialog({
                   <FileSection
                     selectedSong={selectedSong}
                     selectedKey={addSongForm.key}
+                    onPickKey={handleKeyChange}
                   />
                 </div>
               )}
@@ -451,9 +398,7 @@ export function AddSongDialog({
             >
               Cancel
             </Button>
-            {/* The likely answer to an open question is the one gold button then. */}
             <Button
-              variant={pick.files.some(needsKeyAnswer) ? "outline" : "default"}
               onClick={handleAddNewSong}
               disabled={isAddingSong || !selectedSongInModal || !addSongForm.key}
             >

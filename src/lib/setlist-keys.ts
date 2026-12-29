@@ -1,7 +1,7 @@
 import { describeKeyChange } from "@/lib/chords/chart-notice";
-import { isSameKey } from "@/lib/chords/chord";
+import { getCapoFret, isSameKey } from "@/lib/chords/chord";
 
-/** `key` is the same as `teamKey` for someone who chose to stay in the team's key. */
+/** `key` names the shapes someone plays with a capo; it is the same as `teamKey` for someone who chose to play without one. */
 type OwnKey = {
   key: string;
   teamKey: string;
@@ -11,6 +11,14 @@ type OwnKey = {
 /** What this device remembers about one setlist, by song id: the team keys already seen and the person's own keys. */
 type SetlistKeyMemory = { seen: Record<string, string>; own: Record<string, OwnKey> };
 type TeamKeys = Record<string, string>;
+/** The capo someone played with until the team's key changed under it. */
+type DroppedCapo = {
+  oldFret: number;
+  /** The key of the shapes they played. */
+  shapeKey: string;
+  /** Where the capo has to go to keep those shapes; missing when no fret does. */
+  fret?: number;
+};
 
 const STORAGE_PREFIX = "setlist-keys:";
 const EMPTY_MEMORY: SetlistKeyMemory = { seen: {}, own: {} };
@@ -49,7 +57,7 @@ function isSameTeamKey(first: string, second: string | undefined): boolean {
   return first === (second ?? "") || isSameKey(first, second ?? "");
 }
 
-/** Returns the person's own key for a song, which may be the team's under another name, or undefined once the team's key has changed since they picked it. */
+/** Returns the key of the shapes a person plays with their capo, or undefined without one and once the team's key has changed since they picked it. */
 function getOwnKey(
   memory: SetlistKeyMemory,
   songId: string,
@@ -59,9 +67,9 @@ function getOwnKey(
 
   // The leader may write the same key another way, Gb for F#, which takes nothing away from anyone.
   return own &&
+    teamKey &&
     isSameTeamKey(own.teamKey, teamKey) &&
-    own.key !== own.teamKey &&
-    own.key !== teamKey
+    getCapoFret(teamKey, own.key)
     ? own.key
     : undefined;
 }
@@ -93,20 +101,17 @@ function describeChange(
   return seenKey && teamKey ? describeKeyChange(seenKey, teamKey) : undefined;
 }
 
-/** Returns the own key a person loses because the team's key changed, so they can be offered it back. */
-function getDroppedKey(
+/** Returns the capo a person played with until the team's key changed, and where it has to go now. */
+function getDroppedCapo(
   memory: SetlistKeyMemory,
   songId: string,
   teamKey: string | undefined,
-): string | undefined {
+): DroppedCapo | undefined {
   const own = memory.own[songId];
+  const oldFret = own ? getCapoFret(own.teamKey, own.key) : undefined;
 
-  return own &&
-    teamKey &&
-    !isSameKey(own.teamKey, teamKey) &&
-    !isSameKey(own.key, own.teamKey) &&
-    !isSameKey(own.key, teamKey)
-    ? own.key
+  return own && teamKey && oldFret && !isSameKey(own.teamKey, teamKey)
+    ? { oldFret, shapeKey: own.key, fret: getCapoFret(teamKey, own.key) }
     : undefined;
 }
 
@@ -140,7 +145,7 @@ function setOwnKey(
 
 export {
   describeChange,
-  getDroppedKey,
+  getDroppedCapo,
   getOwnKey,
   hasChosenKey,
   markSeen,
@@ -149,4 +154,4 @@ export {
   saveSetlistKeys,
   setOwnKey,
 };
-export type { SetlistKeyMemory, TeamKeys };
+export type { DroppedCapo, SetlistKeyMemory, TeamKeys };

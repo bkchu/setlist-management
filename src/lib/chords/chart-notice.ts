@@ -6,13 +6,11 @@ import {
   isMovable,
   isReadingStatus,
   isUnread,
-  needsKeyAnswer,
   pickCharts,
-  toChartLabel,
 } from "./chart-key";
 import type { ChartSource } from "./chart-key";
 import { getCapoFret, isLabelForKey, isSameKey } from "./chord";
-import { countHalfSteps, describeDistance } from "./key-steps";
+import { countHalfSteps } from "./key-steps";
 
 type NoticeAction =
   /** Opens the close-ups of the unsure chords. */
@@ -21,22 +19,12 @@ type NoticeAction =
   | { type: "read"; label: string }
   /** Fetches chords that are already found. */
   | { type: "load"; label: string }
-  /** Saves the key that is on the page; `doubt` is what to ask first when the page's own chords say otherwise. */
-  | {
-      type: "set-key";
-      label: string;
-      key: string;
-      doubt?: KeyDoubt;
-      isLikely?: boolean;
-      /** The doubt was already asked, and the answer is still this key. */
-      isOverruling?: boolean;
-    }
-  /** Asks for the key on the page out of all of them. */
-  | { type: "pick-page-key"; label: string }
   | { type: "hide-original"; label: string }
-  /** Drops the key this person last played the song in. */
+  /** Plays without a capo. */
   | { type: "keep-team-key"; label: string }
-  | { type: "keep-own-key"; label: string; key: string };
+  | { type: "keep-own-key"; label: string; key: string }
+  /** Opens the capos to pick from. */
+  | { type: "pick-capo"; label: string };
 type KeyDoubt = { text: string; confirmLabel: string };
 type ChartNotice = {
   text: string;
@@ -44,6 +32,8 @@ type ChartNotice = {
   actions: NoticeAction[];
   /** Something is under way and the person only has to wait: what that is, and what to say when it takes longer than usual. */
   wait?: { key: string; text: string; slowText: string; offlineText: string };
+  /** Nothing the app can do shows this chart in the asked key. */
+  isStuck?: boolean;
 };
 type NoticeChart = Pick<SongFile, "name" | "musicalKey" | "reading">;
 type ChartNoticeInput = {
@@ -56,6 +46,8 @@ type ChartNoticeInput = {
   isWrongKey?: boolean;
   /** Reading this chart would not help, because another page can't be moved. */
   isReadingPointless?: boolean;
+  /** The capo that makes the asked chords sound in the team's key, when they are one person's own. */
+  ownFret?: number;
 };
 
 /** Says why a key is probably not the one on the page, or returns undefined when the page's chords fit it. */
@@ -79,15 +71,53 @@ function describeKeyDoubt(
 function describeFixedChart(status: NonNullable<NoticeChart["reading"]>["status"] | undefined): string {
   switch (status) {
     case "sheet_music": {
-      return "Sheet music can't change key";
+      return "The app can't change the key of sheet music.";
     }
     case "no_chords": {
-      return "No chords were found";
+      return "The app found no chords on this chart.";
     }
     default: {
-      return "Only a PDF or a photo can change key";
+      return "The app can only change the key of a PDF or a photo.";
     }
   }
+}
+
+/** Says that a chart stays as it is, and leaves the check to the person looking at it when nobody knows its key. */
+function describeStuckChart({ musicalKey, reading }: NoticeChart, askedKey: string): string {
+  const reason = describeFixedChart(reading?.status);
+
+  if (musicalKey) {
+    return `This chart is in ${musicalKey}. ${reason}`;
+  }
+
+  return reading?.status === "no_chords" ? reason : `${reason} Check that this one is in ${askedKey}.`;
+}
+
+/** Tells a player what to do with a chart nobody can move: a capo that makes it fit as it is, else ask for another. */
+function describeStuckForPlayer(writtenKey: string, teamKey: string): string {
+  const fret = getCapoFret(teamKey, writtenKey);
+
+  return fret
+    ? `This chart can't change to ${teamKey}. Play it as written with a capo on ${fret}, or ask for one in ${teamKey}.`
+    : `This chart can't change to ${teamKey}. Ask for one in ${teamKey}.`;
+}
+
+/** Says how many chords are left to check, and how to find them on the page. */
+function describeUnsure(count: number): string {
+  return `${pluralize(count, "chord")} marked "?" may be wrong.`;
+}
+
+/** Tells whether the last try to read a chart went wrong. */
+function hasFailed(chart: NoticeChart): boolean {
+  return Boolean(chart.reading) && isUnread(chart);
+}
+
+/** Says that a chart could not be read, and what may help. */
+function describeFailure({ musicalKey }: NoticeChart): ChartNotice {
+  return {
+    text: `Couldn't read this chart${musicalKey ? `, so it's still in ${musicalKey}` : ""}. A sharper photo or a PDF may work.`,
+    actions: [{ type: "read", label: "Try again" }],
+  };
 }
 
 /** Words the one thing that keeps a chart from being in the asked key, or that is left to check about it, with what to do next. */
@@ -98,23 +128,13 @@ function getChartNotice({
   hasLoadFailed,
   isWrongKey,
   isReadingPointless,
+  ownFret,
 }: ChartNoticeInput): ChartNotice | undefined {
   const { musicalKey, reading } = chart;
-  const pageKey = reading?.key ? toChartLabel(reading.key) : null;
 
-  if (needsKeyAnswer(chart) && musicalKey && pageKey) {
-    return {
-      text: `Is this chart written in ${pageKey} or ${musicalKey}? The chords look like ${reading?.key}. Your answer is for the whole team.`,
-      actions: [
-        { type: "set-key", label: `Written in ${pageKey}`, key: pageKey, isLikely: true },
-        {
-          type: "set-key",
-          label: `Written in ${musicalKey}`,
-          key: musicalKey,
-          doubt: describeKeyDoubt(reading?.key, musicalKey),
-        },
-      ],
-    };
+  // Nobody can ask for another key before the chart has one, so this can't wait for that.
+  if (!musicalKey && hasFailed(chart) && !isReading && !isReadingPointless) {
+    return describeFailure(chart);
   }
 
   if (!askedKey || (musicalKey && isSameKey(musicalKey, askedKey))) {
@@ -122,21 +142,25 @@ function getChartNotice({
 
     return misprintCount > 0
       ? {
-          text: `${pluralize(misprintCount, "chord")} may be wrong, marked "?".`,
+          text: describeUnsure(misprintCount),
           actions: [{ type: "check", label: "Check chords" }],
         }
       : undefined;
   }
 
   if (isReading) {
+    const change = ownFret
+      ? `your chart to capo ${ownFret} (${askedKey} shapes)`
+      : `the chart to ${askedKey}`;
+
     return {
-      text: `Changing to ${askedKey}, about 12 seconds.`,
+      text: `Changing ${change}, about 12 seconds.`,
       actions: [],
       wait: {
         key: askedKey,
-        text: `Changing to ${askedKey}`,
-        slowText: `Still changing to ${askedKey}. No need to wait here.`,
-        offlineText: `You're offline. ${askedKey} comes once you're back.`,
+        text: `Changing ${change}`,
+        slowText: `Still changing ${change}. No need to wait here.`,
+        offlineText: `You're offline. The chart changes once you're back.`,
       },
     };
   }
@@ -153,7 +177,7 @@ function getChartNotice({
 
     return unsureCount > 0 && !isWrongKey
       ? {
-          text: `${pluralize(unsureCount, "chord")} may be wrong, marked "?".`,
+          text: describeUnsure(unsureCount),
           actions: [{ type: "check", label: "Check chords" }],
         }
       : undefined;
@@ -164,26 +188,15 @@ function getChartNotice({
       return musicalKey ? { text: `This chart is written in ${musicalKey}.`, actions: [] } : undefined;
     }
 
-    return reading
-      ? {
-          text: `Couldn't read this chart${musicalKey ? `, so it's still in ${musicalKey}` : ""}. A sharper photo or a PDF may work.`,
-          actions: [{ type: "read", label: "Try again" }],
-        }
+    return hasFailed(chart)
+      ? describeFailure(chart)
       : {
           text: musicalKey ? `This chart is written in ${musicalKey}.` : "This chart has no key yet.",
           actions: [{ type: "read", label: `Show in ${askedKey}` }],
         };
   }
 
-  const reason = describeFixedChart(reading?.status);
-
-  return musicalKey
-    ? { text: `${reason}, so this stays in ${musicalKey}.`, actions: [] }
-    : {
-        // Offering the team's key would settle it with one careless tap; nothing on the page says it is that one.
-        text: `${reason}. Which key is this chart written in?`,
-        actions: [{ type: "pick-page-key", label: "Set key" }],
-      };
+  return { text: describeStuckChart(chart, askedKey), actions: [], isStuck: true };
 }
 
 /** Says why a song can't be shown in any other key, or returns undefined when at least one other key would show something. */
@@ -191,22 +204,14 @@ function getFixedReason(charts: NoticeChart[], uploadedKeys: string[]): string |
   const [first] = charts;
   const canStillMove = charts.some(
     (chart) =>
-      isMovable(chart) || isUnread(chart) || isReadingStatus(chart) || needsKeyAnswer(chart),
+      isMovable(chart) || isUnread(chart) || isReadingStatus(chart),
   );
 
   if (!first || canStillMove || new Set(uploadedKeys).size > 1) {
     return undefined;
   }
 
-  const reason = describeFixedChart(first.reading?.status);
-
-  if (first.musicalKey) {
-    return `${reason}, so this stays in ${first.musicalKey}.`;
-  }
-
-  return first.reading?.status === "no_chords"
-    ? `${reason}, so its key can't change.`
-    : `${reason}.`;
+  return describeFixedChart(first.reading?.status);
 }
 
 /**
@@ -224,17 +229,27 @@ function findNoticedChart<Chart extends NoticeChart>(
   });
   const pressing = noticed.find(({ notice }) => notice.actions.length > 0 || notice.wait);
 
-  // Once the song is in the asked key, a page that could not move had nothing to move.
-  return pressing ?? (input.isWrongKey === false ? undefined : noticed[0]);
+  // Once the song is in the asked key, a page that could not move had nothing to move; one whose key nobody knows may still be in another.
+  return (
+    pressing ??
+    (input.isWrongKey === false
+      ? noticed.find(({ chart }) => !chart.musicalKey)
+      : noticed[0])
+  );
 }
 
-/** Says how far a key is from the one the song's chart was uploaded in, unless nobody is sure which one that is. */
+/** Says what the team will see of a song's chart in a key; nothing where a notice says it, or nobody knows yet. */
 function describeSongKey(song: ChartSource, key: string): string {
-  const { files } = pickCharts(song, key);
+  const { files, isWrongKey } = pickCharts(song, key);
+  const writtenKey = files[0]?.musicalKey;
 
-  return files.some(needsKeyAnswer)
-    ? "First, set the key this chart is written in."
-    : describeDistance(files[0]?.musicalKey, key);
+  if (!writtenKey || isWrongKey) {
+    return "";
+  }
+
+  return isSameKey(writtenKey, key)
+    ? `The chart is written in ${writtenKey}.`
+    : `The chart is written in ${writtenKey}. Everyone sees it in ${key}.`;
 }
 
 /** Says what a new key means for everyone, before it is saved. */
@@ -242,20 +257,20 @@ function describeTeamChange(oldKey: string, newKey: string): string {
   const halfSteps = countHalfSteps(oldKey, newKey);
 
   return halfSteps === 0
-    ? `Same key, called ${newKey} for the whole team.`
-    : `${oldKey} to ${newKey} for the whole team, ${pluralize(Math.abs(halfSteps), "half step")} ${halfSteps > 0 ? "up" : "down"}.`;
+    ? `Same key, called ${newKey} from now on.`
+    : `The team's key will be ${newKey}, ${pluralize(Math.abs(halfSteps), "half step")} ${halfSteps > 0 ? "up" : "down"} from ${oldKey}.`;
+}
+
+/** Says that a chart is shown in another key than its own, and that trying one changes nothing for anybody. */
+function describePreview(writtenKey: string, shownKey: string): string {
+  return `Written in ${writtenKey}, shown in ${shownKey}. Only you see this, and nothing is saved.`;
 }
 
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */
 function describeKeyChange(oldKey: string, newKey: string): string | undefined {
-  return isSameKey(oldKey, newKey) ? undefined : `Team's key changed from ${oldKey} to ${newKey}`;
-}
-
-/** Names the chords someone plays in place of the team's. With a capo those are shapes, because calling them a key would pass for the song's. */
-function describeShape(teamKey: string, key: string): string {
-  const fret = getCapoFret(teamKey, key);
-
-  return fret ? `${key} shapes, capo ${fret}` : `${key} chords`;
+  return isSameKey(oldKey, newKey)
+    ? undefined
+    : `The team's key changed from ${oldKey} to ${newKey}.`;
 }
 
 type OwnChart = {
@@ -265,36 +280,40 @@ type OwnChart = {
   undoLabel: string;
 };
 
-/** Says how long ago someone picked something, in words that finish a sentence. */
+/** Says how long ago someone picked something, in words that start a sentence. */
 function describeDay(date: Date, now: Date): string {
   if (isSameDay(date, now)) {
-    return " today";
+    return "Today you";
   }
 
   return isSameDay(date, subDays(now, 1))
-    ? " yesterday"
-    : ` on ${formatDayWithYear(date, "MMM d", now)}`;
+    ? "Yesterday you"
+    : `On ${formatDayWithYear(date, "MMM d", now)} you`;
 }
 
-/** Tells someone on the setlist that they changed their own chart of a song, and how to undo it. */
+/** Tells someone on the setlist about the capo they picked, and how to undo it; nothing for someone who plays what the team plays. */
 function describeOwnChart(
   { teamKey, key, pickedAt }: { teamKey: string; key: string; pickedAt?: string },
   now = new Date(),
-): OwnChart {
+): OwnChart | undefined {
   const fret = getCapoFret(teamKey, key);
-  const day = pickedAt ? describeDay(new Date(pickedAt), now) : "";
+  const you = pickedAt ? describeDay(new Date(pickedAt), now) : "You";
 
   return fret
-    ? { text: `You picked capo ${fret}, ${key} shapes${day}.`, undoLabel: "Remove capo" }
-    : { text: `You switched your chart to ${key}${day}.`, undoLabel: `Back to ${teamKey}` };
+    ? {
+        text: `${you} picked capo ${fret} (${key} shapes), only for yourself.`,
+        undoLabel: "Remove capo",
+      }
+    : undefined;
 }
 
 export {
   describeKeyChange,
   describeKeyDoubt,
   describeOwnChart,
-  describeShape,
+  describePreview,
   describeSongKey,
+  describeStuckForPlayer,
   describeTeamChange,
   findNoticedChart,
   getChartNotice,

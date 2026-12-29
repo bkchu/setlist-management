@@ -40,6 +40,8 @@ interface ChartChordEditorProps {
 type PlacedChord = { page: number; box: ChartBox };
 /** One answer, with what it takes to undo it. */
 type Answer = {
+  /** How many chords it was about. */
+  count: number;
   before: RestoreEdit[];
   skippedIds: string[];
   /** It settled a whole question, not one chord out of several. */
@@ -128,6 +130,7 @@ function ChartChordEditor({
     [chords, skippedIds, isOneByOne],
   );
   const question = questions[0];
+  const lastCount = answers.at(-1)?.count ?? 0;
   const askedCount = answers.filter(({ isWhole }) => isWhole).length;
   const fixing = chords.filter((chord) => fixingIds.includes(chord.id));
   const focused = fixing.length > 0 ? fixing : question;
@@ -184,6 +187,7 @@ function ChartChordEditor({
     const ids = answered.map(({ id }) => id);
     const isSkip = edits.length === 0;
     const given: Answer = {
+      count: ids.length,
       before: listUndoEdits(pages, edits),
       skippedIds: isSkip ? ids : [],
       isWhole: Boolean(question?.every(({ id }) => ids.includes(id))),
@@ -224,12 +228,12 @@ function ChartChordEditor({
 
     if (pendingCount > 0) {
       return isOnline
-        ? "Saving for the whole team."
+        ? "Saving for everyone."
         : "You're offline, so this isn't saved yet. Keep the app open.";
     }
 
     return answers.length > 0
-      ? "Saved for the whole team. Tap a chord to change it."
+      ? "Saved for everyone. Tap a chord to change it."
       : "Tap a chord to fix it.";
   };
 
@@ -337,7 +341,7 @@ function ChartChordEditor({
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {answers.length > 0 ? (
             <Button type="button" variant="outline" className="h-11" onClick={undoAnswer}>
-              Undo
+              {lastCount > 1 ? `Undo all ${lastCount}` : "Undo"}
             </Button>
           ) : null}
           <Button
@@ -373,8 +377,8 @@ function ChartChordEditor({
           </DialogTitle>
           <DialogDescription>
             {progress
-              ? `Chart ${progress}. Changes here are for the whole team.`
-              : "Changes here are for the whole team."}
+              ? `Chart ${progress}. Changes here are for everyone.`
+              : "Changes here are for everyone."}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-sunken p-3">
