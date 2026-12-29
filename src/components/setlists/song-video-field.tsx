@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import type { ClipboardEvent } from "react";
 import { PlayIcon } from "lucide-react";
 import { SongVideoFrame } from "@/components/setlists/song-video-player";
 import { Button } from "@/components/ui/button";
@@ -9,11 +10,18 @@ import {
   findSongVideo,
   formatVideoTime,
   getThumbnailUrl,
-  maskVideoTime,
+  joinVideoTime,
   parseVideoTime,
+  splitVideoTime,
 } from "@/lib/song-video";
-import type { LastVideo } from "@/lib/song-video";
+import type { LastVideo, VideoTime } from "@/lib/song-video";
 import type { SongVideo } from "@/types";
+
+const TIME_BOXES: Array<{ unit: keyof VideoTime; name: string; label: string }> = [
+  { unit: "hours", name: "Hours", label: "hr" },
+  { unit: "minutes", name: "Minutes", label: "min" },
+  { unit: "seconds", name: "Seconds", label: "sec" },
+];
 
 interface SongVideoFieldProps {
   video: SongVideo | undefined;
@@ -34,15 +42,28 @@ function PickedVideo({
   songTitle: string;
 }) {
   const timeId = useId();
-  const [typedTime, setTypedTime] = useState<string>();
+  const [typedTime, setTypedTime] = useState<VideoTime>();
   const [isPlaying, setIsPlaying] = useState(false);
 
-  const handleTimeChange = (typed: string) => {
-    const masked = maskVideoTime(typed);
+  const time = typedTime ?? splitVideoTime(video.startSeconds);
+
+  const handleTimeChange = (unit: keyof VideoTime, typed: string) => {
+    const next = { ...time, [unit]: typed.replace(/\D/g, "").slice(0, 2) };
 
     setIsPlaying(false);
-    setTypedTime(masked);
-    onChange({ ...video, startSeconds: parseVideoTime(masked) });
+    setTypedTime(next);
+    onChange({ ...video, startSeconds: joinVideoTime(next) });
+  };
+
+  const handleTimePaste = (eventArgs: ClipboardEvent<HTMLInputElement>) => {
+    const startSeconds = parseVideoTime(eventArgs.clipboardData.getData("text"));
+
+    if (startSeconds !== undefined) {
+      eventArgs.preventDefault();
+      setIsPlaying(false);
+      setTypedTime(undefined);
+      onChange({ ...video, startSeconds });
+    }
   };
 
   return (
@@ -62,30 +83,37 @@ function PickedVideo({
             </span>
           </button>
         )}
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <label htmlFor={timeId} className="text-label text-fg-muted">
-            Song starts at
-          </label>
-          <div className="flex items-center gap-1">
-            <Input
-              id={timeId}
-              inputMode="numeric"
-              autoComplete="off"
-              value={typedTime ?? (video.startSeconds > 0 ? formatVideoTime(video.startSeconds) : "")}
-              onChange={(eventArgs) => handleTimeChange(eventArgs.target.value)}
-              onBlur={() => setTypedTime(undefined)}
-              placeholder="0:00"
-              className="w-24 font-mono"
-            />
-            <Button type="button" variant="ghost" onClick={() => onChange(undefined)}>
-              Remove
-            </Button>
-          </div>
+        <Button type="button" variant="ghost" onClick={() => onChange(undefined)}>
+          Remove
+        </Button>
+      </div>
+      <div role="group" aria-labelledby={timeId} className="flex flex-col gap-1.5">
+        <p id={timeId} className="text-label text-fg-muted">
+          Song starts at
+        </p>
+        <div className="flex items-center gap-3">
+          {TIME_BOXES.map(({ unit, name, label }) => (
+            <label key={unit} className="flex items-center gap-1.5 text-body text-fg-muted">
+              <Input
+                aria-label={name}
+                inputMode="numeric"
+                autoComplete="off"
+                value={time[unit]}
+                onChange={(eventArgs) => handleTimeChange(unit, eventArgs.target.value)}
+                onPaste={handleTimePaste}
+                onFocus={(eventArgs) => eventArgs.target.select()}
+                onBlur={() => setTypedTime(undefined)}
+                placeholder="0"
+                className="w-12 px-0 text-center font-mono"
+              />
+              {label}
+            </label>
+          ))}
         </div>
       </div>
       {video.startSeconds === 0 ? (
         <p className="text-label text-fg-muted">
-          If this is a whole worship set, type the time this song starts.
+          If this is a whole worship set, set the time this song starts.
         </p>
       ) : null}
     </div>

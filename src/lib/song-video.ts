@@ -1,6 +1,7 @@
 import type { Setlist, SongVideo } from "@/types";
 
 type LastVideo = { video: SongVideo; date: string };
+type VideoTime = Record<"hours" | "minutes" | "seconds", string>;
 
 const YOUTUBE_ID = /^[\w-]{11}$/;
 const YOUTUBE_LINK =
@@ -83,16 +84,23 @@ function formatVideoTime(seconds: number): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
-/** Puts the colons into a time being typed, because a phone's number keys have none: `2034` becomes `20:34`. */
-function maskVideoTime(typed: string): string {
-  const digits = typed.replace(/\D/g, "").replace(/^0+(?=\d{3})/, "").slice(0, 6);
-
-  return digits.replace(/(\d)(?=(?:\d{2})+$)/g, "$1:");
+/** Splits a start time into what goes in the hour, minute and second boxes; an empty box means zero. */
+function splitVideoTime(seconds: number): VideoTime {
+  return {
+    hours: String(Math.floor(seconds / 3600) || ""),
+    minutes: String(Math.floor((seconds % 3600) / 60) || ""),
+    seconds: String(seconds % 60 || ""),
+  };
 }
 
-/** Reads a time with or without colons in it. */
-function parseVideoTime(typed: string): number {
-  return sumTime(maskVideoTime(typed).split(":"));
+/** Adds the hour, minute and second boxes up to a start time. */
+function joinVideoTime({ hours, minutes, seconds }: VideoTime): number {
+  return sumTime([hours, minutes, seconds]);
+}
+
+/** Reads a pasted time like `20:34` or `1:02:03`, or returns undefined for any other text. */
+function parseVideoTime(text: string): number | undefined {
+  return /^\s*\d{1,2}(?::\d{1,2}){1,2}\s*$/.test(text) ? sumTime(text.split(":")) : undefined;
 }
 
 /** Links to the video on YouTube at the time the song starts. */
@@ -145,10 +153,11 @@ export {
   getEmbedUrl,
   getThumbnailUrl,
   getWatchUrl,
+  joinVideoTime,
   listLastVideos,
-  maskVideoTime,
   MAX_VIDEO_START_SECONDS,
   parseVideoTime,
+  splitVideoTime,
   YOUTUBE_ID,
 };
-export type { LastVideo };
+export type { LastVideo, VideoTime };

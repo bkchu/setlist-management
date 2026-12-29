@@ -6,8 +6,9 @@ import {
   getEmbedUrl,
   getWatchUrl,
   listLastVideos,
-  maskVideoTime,
+  joinVideoTime,
   parseVideoTime,
+  splitVideoTime,
 } from "./song-video";
 
 const YOUTUBE_ID = "dQw4w9WgXcQ";
@@ -75,20 +76,27 @@ describe("video times", () => {
   });
 
   it.each([
-    ["2", "2", 2],
-    ["20", "20", 20],
-    ["203", "2:03", 123],
-    ["2034", "20:34", 1234],
-    ["10203", "1:02:03", 3723],
-    ["20:3", "2:03", 123],
-    ["0:001", "0:01", 1],
-    ["0405", "4:05", 245],
-    ["75", "75", 75],
-    ["", "", 0],
-    ["abc", "", 0],
-  ])("should turn typed %s into %s", (typed, masked, seconds) => {
-    expect(maskVideoTime(typed)).toBe(masked);
-    expect(parseVideoTime(typed)).toBe(seconds);
+    [0, { hours: "", minutes: "", seconds: "" }],
+    [1200, { hours: "", minutes: "20", seconds: "" }],
+    [3723, { hours: "1", minutes: "2", seconds: "3" }],
+  ])("should split %i seconds into boxes and back", (seconds, time) => {
+    expect(splitVideoTime(seconds)).toEqual(time);
+    expect(joinVideoTime(time)).toBe(seconds);
+  });
+
+  it("should carry 75 minutes over to the hours", () => {
+    const seconds = joinVideoTime({ hours: "", minutes: "75", seconds: "" });
+
+    expect(splitVideoTime(seconds)).toEqual({ hours: "1", minutes: "15", seconds: "" });
+  });
+
+  it.each([
+    ["20:34", 1234],
+    [" 1:02:03 ", 3723],
+    ["20", undefined],
+    ["20:34 pm", undefined],
+  ])("should read a pasted %s as %s", (text, seconds) => {
+    expect(parseVideoTime(text)).toBe(seconds);
   });
 });
 

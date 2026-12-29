@@ -46,16 +46,40 @@ describe("SongVideoField", () => {
     paste(`Way Maker this week! https://youtu.be/${YOUTUBE_ID}?t=1234`);
 
     expect(onChange).toHaveBeenLastCalledWith({ youtubeId: YOUTUBE_ID, startSeconds: 1234 });
-    expect(screen.getByLabelText("Song starts at")).toHaveValue("20:34");
+    expect(screen.getByLabelText("Minutes")).toHaveValue("20");
+    expect(screen.getByLabelText("Seconds")).toHaveValue("34");
   });
 
-  it("should put the colon in while the start time is typed", () => {
+  it("should take 20 typed in the minutes as 20 minutes", () => {
     const { onChange } = renderField({ youtubeId: YOUTUBE_ID, startSeconds: 0 });
 
-    fireEvent.change(screen.getByLabelText("Song starts at"), { target: { value: "2034" } });
+    fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: "20" } });
 
-    expect(screen.getByLabelText("Song starts at")).toHaveValue("20:34");
-    expect(onChange).toHaveBeenLastCalledWith({ youtubeId: YOUTUBE_ID, startSeconds: 1234 });
+    expect(onChange).toHaveBeenLastCalledWith({ youtubeId: YOUTUBE_ID, startSeconds: 1200 });
+  });
+
+  it("should leave the minutes as typed until the person moves on", () => {
+    renderField({ youtubeId: YOUTUBE_ID, startSeconds: 0 });
+
+    const minutes = screen.getByLabelText("Minutes");
+
+    fireEvent.change(minutes, { target: { value: "75" } });
+    expect(minutes).toHaveValue("75");
+
+    fireEvent.blur(minutes);
+    expect(minutes).toHaveValue("15");
+    expect(screen.getByLabelText("Hours")).toHaveValue("1");
+  });
+
+  it("should spread a pasted time over the boxes", () => {
+    const { onChange } = renderField({ youtubeId: YOUTUBE_ID, startSeconds: 0 });
+
+    fireEvent.paste(screen.getByLabelText("Hours"), {
+      clipboardData: { getData: () => "1:02:03" },
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith({ youtubeId: YOUTUBE_ID, startSeconds: 3723 });
+    expect(screen.getByLabelText("Minutes")).toHaveValue("2");
   });
 
   it("should say so and keep the text when what was pasted has no video in it", () => {
