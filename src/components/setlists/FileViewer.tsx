@@ -253,12 +253,10 @@ export function FileViewer({
       });
     } else {
       // The team went back to the old key, so there is nothing to tell anymore.
-      setShownChange((change) =>
-        change?.dropped?.fret || change?.teamKey !== currentTeamKey ? undefined : change,
-      );
+      setShownChange((change) => (change?.teamKey !== currentTeamKey ? undefined : change));
     }
 
-    // Swiping on is no answer, so the question about a capo comes back until there is one.
+    // Swiping past is not reading, and a capo in the wrong place is heard, so that comes back until it had its time on screen.
     if (!isCapoOpen) {
       onSongShown(currentSongId);
     }
@@ -555,8 +553,6 @@ export function FileViewer({
       setOriginalSongId(undefined);
     } else if (action.type === "keep-own-key") {
       handlePickKey(action.key);
-    } else if (action.type === "keep-team-key") {
-      handlePickKey(undefined);
     } else if (action.type === "add-chart" && currentSongId) {
       keys?.onAddChart?.(currentSongId);
     } else if (action.type === "undo-key" && currentSongId) {
@@ -567,6 +563,7 @@ export function FileViewer({
   const timedNotice = useTimedNotice(viewerNotice?.notice, viewerNotice?.chart.id);
   const noticeLine = viewerNotice && timedNotice ? (
     <ChartNoticeLine
+      isLarge
       notice={timedNotice}
       unread={currentSlide?.unreadCharts ?? NO_CHARTS}
       onCheck={() => setCheckedFileId(viewerNotice.chart.id)}
@@ -579,12 +576,14 @@ export function FileViewer({
   const isLongIdle = useIsIdle(isOpen, NOTICE_RESTS_AFTER_MS, {
     resetKey: `${currentSongId} ${viewerNotice?.notice.text}`,
   });
-  // Whoever has to move their capo has to answer, or they find out in the middle of the song.
-  const isCapoAsked =
-    Boolean(shownChange?.dropped) &&
-    Boolean(timedNotice?.actions.some(({ type }) => type === "keep-team-key"));
-  const isNoticeResting =
-    isResting && isLongIdle && Boolean(noticeLine) && !timedNotice?.wait && !isCapoAsked;
+  const isNoticeResting = isResting && isLongIdle && Boolean(noticeLine) && !timedNotice?.wait;
+
+  // It had its time on screen, so whoever plays on without a capo has read what to do.
+  useEffect(() => {
+    if (isNoticeResting && isCapoOpen && currentSongId) {
+      onSongShown?.(currentSongId);
+    }
+  }, [isNoticeResting, isCapoOpen, currentSongId, onSongShown]);
 
   // The open panel would hide the chart's last lines, so the page steps back until all of it shows above.
   useLayoutEffect(() => {
@@ -871,7 +870,7 @@ export function FileViewer({
                   // The panel says a wait beside the capos and has the capos itself, and guesses can wait until it closes.
                   notice={
                     timedNotice?.wait ||
-                    timedNotice?.actions.some(({ type }) => type === "keep-team-key") ||
+                    timedNotice?.actions.some(({ type }) => type === "keep-own-key") ||
                     timedNotice?.actions[0]?.type === "check"
                       ? undefined
                       : noticeLine

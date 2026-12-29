@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Loader2Icon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateChartReadings } from "@/api/chart-readings/invalidate";
@@ -11,11 +12,13 @@ interface ChartNoticeLineProps {
   notice: ChartNotice;
   /** The charts to read when the notice offers that. */
   unread: SongFile[];
-  onCheck: () => void;
+  onCheck?: () => void;
   /** Gets the actions only the chart viewer has. */
   onViewerAction?: (action: NoticeAction) => void;
   /** Gives the text its own line when there are two answers, where both beside it would squeeze it. */
   isNarrow?: boolean;
+  /** Large enough to read from a music stand. */
+  isLarge?: boolean;
   className?: string;
 }
 
@@ -26,16 +29,17 @@ function ChartNoticeLine({
   onCheck,
   onViewerAction,
   isNarrow,
+  isLarge,
   className,
 }: ChartNoticeLineProps) {
   const queryClient = useQueryClient();
   const readCharts = useReadCharts();
-  const { text, actions } = notice;
+  const { text, alert, actions } = notice;
 
   const handleAction = (action: NoticeAction) => {
     switch (action.type) {
       case "check": {
-        onCheck();
+        onCheck?.();
         break;
       }
       case "read": {
@@ -68,8 +72,11 @@ function ChartNoticeLine({
       <p
         role={notice.wait ? undefined : "status"}
         className={cn(
-          "flex min-w-40 flex-1 items-center gap-2 text-body leading-snug text-fg",
-          isNarrow && actions.length > 1 && "min-w-full",
+          "flex min-w-40 flex-1 items-center gap-2 text-fg",
+          // The line height comes after the size, which would drop it.
+          isLarge ? "text-[1rem]" : "text-body",
+          "leading-snug",
+          actions.length > 1 && (isNarrow ? "min-w-full" : "max-[559px]:min-w-full"),
         )}
       >
         {notice.wait ? (
@@ -78,7 +85,14 @@ function ChartNoticeLine({
             strokeWidth={1.75}
           />
         ) : null}
-        <span className="min-w-0 flex-1 whitespace-pre-line text-pretty">{text}</span>
+        <span className="min-w-0 flex-1 whitespace-pre-line text-pretty">
+          {text.split("\n").map((line, index) => (
+            <Fragment key={line}>
+              {index > 0 ? "\n" : null}
+              {line === alert ? <span className="text-coral">{line}</span> : line}
+            </Fragment>
+          ))}
+        </span>
       </p>
       {actions.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">

@@ -49,20 +49,16 @@ const MAX_PAGE_WIDTH = 800;
 const MAX_SUGGESTIONS = 8;
 
 /** Groups the unsure chords into questions: one for all that were left in another key, then one for each name. */
-function groupUnsure(chords: ChartChord[], isOneByOne: boolean): ChartChord[][] {
+function groupUnsure(chords: ChartChord[]): ChartChord[][] {
   const unsure = chords.filter((chord) => !chord.isSure);
   const leftOver = unsure.filter((chord) => chord.printed);
   const groups = new Map<string, ChartChord[]>();
 
   unsure
-    .filter((chord) => isOneByOne || !chord.printed)
-    .forEach((chord) => {
-      const name = chord.printed ? chord.id : chord.chord;
+    .filter((chord) => !chord.printed)
+    .forEach((chord) => groups.set(chord.chord, [...(groups.get(chord.chord) ?? []), chord]));
 
-      groups.set(name, [...(groups.get(name) ?? []), chord]);
-    });
-
-  return [...(isOneByOne || leftOver.length === 0 ? [] : [leftOver]), ...groups.values()];
+  return [...(leftOver.length > 0 ? [leftOver] : []), ...groups.values()];
 }
 
 /** Lists what a chord may be instead: what is printed there, then the chart's chords by how often they come. */
@@ -99,7 +95,7 @@ function ChartChordEditor({
   const [fixingIds, setFixingIds] = useState<string[]>([]);
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Answer[]>([]);
-  const [isOneByOne, setIsOneByOne] = useState(false);
+  const [wantsEditing, setWantsEditing] = useState(false);
   const [isPlacing, setIsPlacing] = useState(false);
   const [placed, setPlaced] = useState<PlacedChord>();
   const hasTypedRef = useRef(false);
@@ -110,22 +106,27 @@ function ChartChordEditor({
   const pages = useMemo(() => reading?.pages ?? [], [reading]);
   const chords = useMemo(() => pages.flatMap((page) => page.chords), [pages]);
   const questions = useMemo(
-    () =>
-      groupUnsure(
-        chords.filter(({ id }) => !skippedIds.includes(id)),
-        isOneByOne,
-      ),
-    [chords, skippedIds, isOneByOne],
+    () => groupUnsure(chords.filter(({ id }) => !skippedIds.includes(id))),
+    [chords, skippedIds],
   );
   const question = questions[0];
+  // Whoever came to answer questions is done after them; whoever found none came to change something.
+  const isEditing =
+    wantsEditing || (!question && answers.length === 0 && chords.every(({ isSure }) => isSure));
   const lastCount = answers.at(-1)?.count ?? 0;
   const askedCount = answers.filter(({ isWhole }) => isWhole).length;
   const fixing = chords.filter((chord) => fixingIds.includes(chord.id));
   const focused = fixing.length > 0 ? fixing : question;
+  const isAtRest = !focused && !isPlacing && !placed;
   const focusedIds = useMemo(
     () => (focused ? new Set(focused.map(({ id }) => id)) : undefined),
     [focused],
   );
+
+  // A message from the page behind would lie over the question.
+  useEffect(() => {
+    toast.dismiss();
+  }, []);
 
   useEffect(() => {
     if (!pageArea || typeof ResizeObserver === "undefined") {
@@ -224,9 +225,9 @@ function ChartChordEditor({
       return "No chords yet.";
     }
 
-    return answers.length > 0
-      ? "Saved for everyone. Tap any chord to change it."
-      : "Tap a chord to change it.";
+    const invitation = isEditing ? "Tap a chord to change it." : "";
+
+    return answers.length > 0 ? `Saved. ${invitation}`.trim() : invitation;
   };
 
   const renderControls = () => {
@@ -317,9 +318,6 @@ function ChartChordEditor({
           }
           onFix={(wrong) => openFix(wrong.map(({ id }) => id))}
           onSkip={() => answer(question, [])}
-          onSplit={
-            question.length > 1 && question[0].printed ? () => setIsOneByOne(true) : undefined
-          }
           onBack={answers.length > 0 ? undoAnswer : undefined}
         />
       );
@@ -327,22 +325,22 @@ function ChartChordEditor({
 
     return (
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-body text-fg-muted">
+        <p role="status" className="text-body text-fg">
           {describeRest()}
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {answers.length > 0 ? (
-            <Button type="button" variant="ghost" className="h-11" onClick={undoAnswer}>
+            <Button type="button" variant="ghost" className="h-11 text-fg" onClick={undoAnswer}>
               {lastCount > 1 ? `Undo all ${lastCount}` : "Undo"}
             </Button>
           ) : null}
           <Button
             type="button"
             variant="ghost"
-            className="h-11"
-            onClick={() => setIsPlacing(true)}
+            className="h-11 text-fg"
+            onClick={() => (isEditing ? setIsPlacing(true) : setWantsEditing(true))}
           >
-            Add a chord
+            {isEditing ? "Add a chord" : "Change a chord"}
           </Button>
           <Button type="button" variant="outline" className="h-11" onClick={onClose}>
             Done
@@ -361,13 +359,17 @@ function ChartChordEditor({
           // The viewer is already as tall as the part of the screen the keyboard leaves free.
           container ? "h-full" : "h-dvh",
         )}
+        // "Done" is there then, and one way out is enough.
+        closeProps={isAtRest ? { className: "hidden" } : undefined}
       >
         <DialogHeader className="border-b border-hairline px-4 py-3 pr-14">
           <DialogTitle className="truncate">
             Check chords
             {songTitle ? <span className="text-fg-muted"> · {songTitle}</span> : null}
           </DialogTitle>
-          <DialogDescription>Changes here are for everyone.</DialogDescription>
+          <DialogDescription className="whitespace-pre-line leading-snug">
+            {"This is the original chart.\nChanges here are for everyone."}
+          </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-sunken p-3">
           <div ref={setPageArea} className="flex flex-col items-center gap-3">
@@ -384,12 +386,16 @@ function ChartChordEditor({
                 {/* A settled chord shows the way everyone will see it. */}
                 <ChordLayer chords={pageChords.filter(({ isSure }) => isSure)} />
                 <ChordPicker
-                  chords={pageChords}
+                  // Until someone wants to change more, only the doubted chords take a tap.
+                  chords={isEditing ? pageChords : pageChords.filter(({ isSure }) => !isSure)}
                   focusedIds={focusedIds}
-                  // A tap on empty paper is a slip, and so is one that would drop a name that is being typed.
-                  onSelect={(chordId) =>
-                    chordId && !placed && !hasTypedRef.current && openFix([chordId])
-                  }
+                  onSelect={(chordId) => {
+                    // A tap on empty paper is a slip, and so is one that would drop a name that is being typed.
+                    if (chordId && !placed && !hasTypedRef.current) {
+                      setWantsEditing(isEditing);
+                      openFix([chordId]);
+                    }
+                  }}
                   onPlace={isPlacing && !placed ? (box) => setPlaced({ page, box }) : undefined}
                   placedBox={placed?.page === page ? placed.box : undefined}
                 />

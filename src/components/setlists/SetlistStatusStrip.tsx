@@ -21,7 +21,6 @@ function SetlistStatusStrip({
   const songCountLabel = `${summary.songCount} ${summary.songCount === 1 ? 'song' : 'songs'}`;
 
   // With something to fix, the coral button in its row is the only thing that stands out.
-  const isReady = !chartsDisabled && summary.needsAttention === 0;
 
   return (
     <div
@@ -60,7 +59,7 @@ function SetlistStatusStrip({
       {/* From md up the page header holds this button. */}
       <Button
         type="button"
-        variant={isReady ? 'default' : 'outline'}
+        variant={chartsDisabled ? 'outline' : 'default'}
         size="sm"
         className="ml-auto font-sans md:hidden"
         onClick={onOpenCharts}

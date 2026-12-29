@@ -1,4 +1,4 @@
-import type { MusicalKey } from '@/types/song';
+import type { MusicalKey, SongFile } from '@/types/song';
 
 export type RowReadiness =
   | { kind: 'ready'; key: MusicalKey }
@@ -12,11 +12,19 @@ export type RowReadiness =
 export type RowMemo =
   | { kind: 'none' }
   /** Where the song was last, which is only good to know. */
-  | { kind: 'neutral'; text: string; variant?: 'new-song' };
+  | {
+      kind: 'neutral';
+      text: string;
+      variant?: 'new-song';
+      /** The same with the key it had then, when that is not the one it has now. */
+      withKey?: string;
+    };
 
 export interface RowState {
   readiness: RowReadiness;
   memo: RowMemo;
+  /** The app guessed at some of this chart's chords and nobody has checked them. */
+  doubt?: { chart: SongFile; count: number };
 }
 
 export type CountdownLabel =

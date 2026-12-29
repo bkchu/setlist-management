@@ -1,6 +1,8 @@
 import { ChevronDownIcon } from 'lucide-react';
+import { pluralize } from '@/lib/pluralize';
 import { cn } from '@/lib/utils';
 import type { RowReadiness } from '@/types/setlist-readiness';
+import { SetlistRowLine } from './setlist-row-line';
 
 interface SetlistRowKeyProps {
   state: RowReadiness;
@@ -12,6 +14,13 @@ interface SetlistRowBlockerProps {
   state: RowReadiness;
   /** Opens the song's chart. */
   onFixChart: () => void;
+}
+
+interface SetlistRowDoubtProps {
+  /** How many chords may be wrong. */
+  count: number;
+  /** Opens the screen that goes through them. */
+  onCheck: () => void;
 }
 
 const FOCUS_RING =
@@ -55,31 +64,36 @@ function SetlistRowKey({ state, onPickKey }: SetlistRowKeyProps) {
   );
 }
 
+/** Words what is wrong with the only chart a song has. */
+function describeWrongChart({ key, chartKey }: Extract<RowReadiness, { kind: 'wrong-key' }>): string {
+  return chartKey ? `The chart is in ${chartKey}, not ${key}.` : `The chart may not be in ${key}.`;
+}
+
 /** Names what is missing before a song can be played, or shows nothing when it can. */
 function SetlistRowBlocker({ state, onFixChart }: SetlistRowBlockerProps) {
-  if (state.kind !== 'no-chart' && state.kind !== 'wrong-key') {
-    return null;
+  if (state.kind === 'no-chart') {
+    return <SetlistRowLine isAlert text="No chart yet." actionLabel="Add chart" onAction={onFixChart} />;
   }
 
-  const hasNoChart = state.kind === 'no-chart';
+  return state.kind === 'wrong-key' ? (
+    <SetlistRowLine
+      isAlert
+      text={describeWrongChart(state)}
+      actionLabel="See options"
+      onAction={onFixChart}
+    />
+  ) : null;
+}
 
+/** Offers to check the chords the app guessed at. The song can be played, so it stays quiet. */
+function SetlistRowDoubt({ count, onCheck }: SetlistRowDoubtProps) {
   return (
-    <button
-      type="button"
-      aria-label={hasNoChart ? 'No chart. Add one' : `No chart in ${state.key}. Fix it`}
-      onClick={onFixChart}
-      className={cn(
-        'inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-sm border border-coral px-2 py-0.5 text-label text-coral',
-        // Reaches 44px for a finger without making the row taller.
-        'relative after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[""]',
-        'transition-colors duration-fast ease-out-quart hover:bg-coral-soft',
-        FOCUS_RING
-      )}
-    >
-      {hasNoChart ? 'Add chart' : `No chart in ${state.key}`}
-      {hasNoChart ? null : <OpensMark />}
-    </button>
+    <SetlistRowLine
+      text={`The app isn't sure of ${pluralize(count, 'chord')}.`}
+      actionLabel={count === 1 ? 'Check it' : 'Check them'}
+      onAction={onCheck}
+    />
   );
 }
 
-export { SetlistRowBlocker, SetlistRowKey };
+export { SetlistRowBlocker, SetlistRowDoubt, SetlistRowKey };

@@ -1,9 +1,11 @@
 import { format, startOfDay } from 'date-fns';
 import { isReadingStatus, listCharts, pickCharts } from '@/lib/chords/chart-key';
+import { getChartNotice, countDoubts } from '@/lib/chords/chart-notice';
 import type { MusicalKey, SetlistSong } from '@/types/song';
 import type {
   RowMemo,
   RowReadiness,
+  RowState,
   SetlistAppearance,
 } from '@/types/setlist-readiness';
 import type { Setlist } from '@/types/setlist';
@@ -33,6 +35,25 @@ function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
     key,
     chartKey: files.find(({ musicalKey }) => musicalKey)?.musicalKey,
   };
+}
+
+/** Finds the first chart of a song that shows guessed chords in the team's key. */
+function findChordDoubt({ song, key }: SetlistSong): RowState['doubt'] {
+  const { files, isWrongKey } = pickCharts(song, key);
+
+  if (isWrongKey) {
+    return undefined;
+  }
+
+  const [doubt] = files.flatMap((chart) => {
+    const notice = getChartNotice({ chart, askedKey: key, isReading: false });
+
+    const count = notice ? countDoubts(notice) : 0;
+
+    return count > 0 ? [{ chart, count }] : [];
+  });
+
+  return doubt;
 }
 
 /** Tells whether a row needs someone to pick a key or fix its chart; a chart being read only needs a moment. */
@@ -103,11 +124,15 @@ function computeRowMemo(
   const lastAppearance = appearances[0];
   const lastKey = lastAppearance.key;
   // The setlist before this one may still be ahead of everyone.
-  const when = `${lastAppearance.date > now ? 'Also on' : 'Last played'} ${formatMemoDate(lastAppearance.date, now)}`;
+  const isAhead = lastAppearance.date > now;
+  const when = `${isAhead ? 'Also on' : 'Last played'} ${formatMemoDate(lastAppearance.date, now)}`;
 
   return {
     kind: 'neutral',
-    text: lastKey && lastKey !== setlistSong.key ? `${when}, in ${lastKey}` : when,
+    // A second key in the row reads as the one to play in, so it waits until someone picks a key.
+    text: when,
+    withKey:
+      lastKey && lastKey !== setlistSong.key && !isAhead ? `${when}, in ${lastKey}.` : undefined,
   };
 }
 
@@ -143,5 +168,6 @@ export {
   computeRowReadiness,
   countSongsNeedingAttention,
   formatMemoDate,
+  findChordDoubt,
   isBlocked,
 };

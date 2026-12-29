@@ -35,12 +35,15 @@ import { EditSongDialog } from "@/components/setlists/EditSongDialog";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
 import type { KeyChangeLine } from "@/components/setlists/SetlistSongList";
 import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
+import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
+import { getTeamShift } from "@/components/charts/chords/viewer-notice";
 import { FileViewer } from "@/components/setlists/FileViewer";
 import { Header } from "@/components/layout/header";
 import { OneTouchSongs } from "@/components/setlists/one-touch-songs";
 import { SetlistForm } from "@/components/setlists/setlist-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { ReadinessResult } from "@/types/setlist-readiness";
 import {
   Tooltip,
   TooltipContent,
@@ -87,6 +90,16 @@ function listUnreadForSetlist(setlist: Setlist | undefined): SongFile[] {
       (file) => isUnread(file) && !file.reading
     );
   });
+}
+
+/** Says when a song was last played in another key than now, or returns undefined when it was not. */
+function getLastPlayed(
+  { rowsBySetlistSongId }: ReadinessResult,
+  setlistSongId = ""
+): string | undefined {
+  const memo = rowsBySetlistSongId.get(setlistSongId)?.memo;
+
+  return memo?.kind === "neutral" ? memo.withKey : undefined;
 }
 
 /** Moves one song a step up or down, or leaves the list alone at either end. */
@@ -235,7 +248,7 @@ export function SetlistPage() {
           const undoKey = undoKeys.get(songId);
           const text = undoKey ? describeOwnKeyChange(undoKey, key) : changeNotices.get(songId);
 
-          return text ? [[songId, { text, undoKey, isNews: !undoKey }] as const] : [];
+          return text ? [[songId, { text, undoKey }] as const] : [];
         })
       ),
     [teamKeys, undoKeys, changeNotices]
@@ -717,6 +730,20 @@ export function SetlistPage() {
     setShowCarousel(true);
   }, []);
 
+  /** The chart whose guessed chords are being checked, straight from the list. */
+  const [checked, setChecked] = useState<{ fileId: string; songId: string }>();
+  const checkedSlide = checked && flattenedSlides.find(({ id }) => id === checked.fileId);
+  const { rowsBySetlistSongId } = readiness;
+  const handleCheckChords = useCallback(
+    (setlistSongId: string) => {
+      const chart = rowsBySetlistSongId.get(setlistSongId)?.doubt?.chart;
+      const songId = setlist?.songs.find((song) => song.id === setlistSongId)?.songId;
+
+      setChecked(chart && songId ? { fileId: chart.id, songId } : undefined);
+    },
+    [rowsBySetlistSongId, setlist]
+  );
+
   const handleResolveBlocker = useCallback(
     (setlistSongId: string, target: 'pick-key' | 'add-chart') => {
       const found =
@@ -774,9 +801,7 @@ export function SetlistPage() {
         back={{ to: "/setlists", label: "Setlists" }}
       >
         <Button
-          variant={
-            chartsDisabled || readiness.summary.needsAttention > 0 ? "outline" : "default"
-          }
+          variant={chartsDisabled ? "outline" : "default"}
           className="hidden md:inline-flex"
           onClick={handleOpenCharts}
           disabled={chartsDisabled}
@@ -822,9 +847,20 @@ export function SetlistPage() {
       <EditSongDialog
         editingSong={editingSong}
         part={editScope?.part}
+        lastPlayed={getLastPlayed(readiness, editingSong?.id)}
         onOpenChange={handleCloseEditDialog}
         onSave={handleSaveSong}
       />
+
+      {checked && checkedSlide ? (
+        <ChartChordEditor
+          file={checkedSlide}
+          url={checkedSlide.url}
+          shift={getTeamShift(checkedSlide, teamKeys[checked.songId])}
+          songTitle={checkedSlide.songTitle}
+          onClose={() => setChecked(undefined)}
+        />
+      ) : null}
 
       <SetlistForm
         open={isEditingMetadata}
@@ -866,6 +902,7 @@ export function SetlistPage() {
                 ownCharts={ownCharts}
                 onUseTeamKey={handleUseTeamKey}
                 onResolveBlocker={handleResolveBlocker}
+                onCheckChords={handleCheckChords}
               />
             </SortableContext>
 

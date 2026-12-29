@@ -167,6 +167,11 @@ function getCapoFret(teamKey: string, shapeKey: string): number | undefined {
   return fret && fret > 0 && fret <= HIGHEST_CAPO ? fret : undefined;
 }
 
+/** Tells whether a key is played in open shapes, so a guitar needs no capo for it. */
+function isOpenShape(key: string): boolean {
+  return OPEN_SHAPES.some((shape) => isSameKey(shape, key));
+}
+
 /** Lists the open shapes every guitarist knows that a capo turns into a key, the lowest fret first. */
 function listCapoShapes(teamKey: string): Array<{ key: string; fret: number }> {
   return OPEN_SHAPES.flatMap((key) => {
@@ -182,6 +187,7 @@ export {
   getKeySemitone,
   isChord,
   isLabelForKey,
+  isOpenShape,
   isSameKey,
   listCapoShapes,
   transposeChord,

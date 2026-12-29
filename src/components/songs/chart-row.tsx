@@ -21,6 +21,10 @@ import type { SongFile } from "@/types";
 
 interface ChartRowProps {
   file: SongFile;
+  /** A file named after its song has no name worth showing. */
+  songTitle: string;
+  /** The key its chords are drawn in, while that is not the one it is written in. */
+  shownKey?: string;
   isOpen: boolean;
   isReading: boolean;
   hasMarkings: boolean;
@@ -35,6 +39,11 @@ interface ChartRowProps {
 // Kept visible when a long name is cut, so versions stay readable.
 const FILE_NAME_TAIL = 10;
 
+/** Strips a name down to what makes it a different one, so "way-maker" is the same as "Way Maker". */
+function simplifyName(name: string): string {
+  return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 /** Names what there is to do about a chart's chords, or returns undefined when nobody can work on them. */
 function getChordsLabel(file: SongFile): string | undefined {
   if (isMovable(file)) {
@@ -47,6 +56,8 @@ function getChordsLabel(file: SongFile): string | undefined {
 /** One chart of a song: opens its preview, and holds everything that can be done to the file. */
 function ChartRow({
   file,
+  songTitle,
+  shownKey,
   isOpen,
   isReading,
   hasMarkings,
@@ -60,9 +71,16 @@ function ChartRow({
   const hasPages = isPDF(file.name) || isImage(file.name);
   const chordsLabel = getChordsLabel(file);
   // The open chart says below that its key is being found.
-  const keyLabel = file.musicalKey ? "Chart in" : isReading ? (isOpen ? "" : "Finding key") : "No key";
+  const keyLabel = file.musicalKey
+    ? `Chart in ${file.musicalKey}${shownKey ? `, shown in ${shownKey}` : ""}`
+    : isReading
+      ? isOpen
+        ? ""
+        : "Finding key"
+      : "No key";
 
   const name = file.name.replace(/\.[a-z]+$/i, "");
+  const isNameShown = !keyLabel || simplifyName(name) !== simplifyName(songTitle);
 
   // Radix leaves the page unclickable when a dialog opens in the same tick its dropdown menu closes.
   const afterMenu = (action: () => void) => () => {
@@ -90,15 +108,14 @@ function ChartRow({
           strokeWidth={1.75}
         />
         {keyLabel ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-body font-medium text-fg">
-            {keyLabel}
-            {file.musicalKey ? <span className="font-mono">{file.musicalKey}</span> : null}
+          <span className="shrink-0 text-body font-medium text-fg">{keyLabel}</span>
+        ) : null}
+        {isNameShown ? (
+          <span title={file.name} className="flex min-w-0 text-body text-fg-muted">
+            <span className="truncate whitespace-pre">{name.slice(0, -FILE_NAME_TAIL)}</span>
+            <span className="shrink-0 whitespace-pre">{name.slice(-FILE_NAME_TAIL)}</span>
           </span>
         ) : null}
-        <span title={file.name} className="flex min-w-0 text-body text-fg-muted">
-          <span className="truncate">{name.slice(0, -FILE_NAME_TAIL)}</span>
-          <span className="shrink-0 whitespace-pre">{name.slice(-FILE_NAME_TAIL)}</span>
-        </span>
       </button>
 
       {hasPages ? (

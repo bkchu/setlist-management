@@ -1,7 +1,6 @@
 import { isSameDay, subDays } from "date-fns";
 import { formatDayWithYear } from "@/lib/dates";
 import type { SongFile } from "@/types";
-import { pluralize } from "@/lib/pluralize";
 import {
   isMovable,
   isReadingStatus,
@@ -10,18 +9,15 @@ import {
 } from "./chart-key";
 import type { ChartSource } from "./chart-key";
 import { getCapoFret, isLabelForKey, isSameKey } from "./chord";
-import { countHalfSteps } from "./key-steps";
 
 type NoticeAction =
   /** Opens the close-ups of the unsure chords. */
-  | { type: "check"; label: string }
+  | { type: "check"; label: string; count?: number }
   /** Has the chart's chords found again. */
   | { type: "read"; label: string }
   /** Fetches chords that are already found. */
   | { type: "load"; label: string }
   | { type: "hide-original"; label: string }
-  /** Plays without a capo. */
-  | { type: "keep-team-key"; label: string }
   | { type: "keep-own-key"; label: string; detail: string; key: string }
   /** Gives everyone the key back that this person just changed. */
   | { type: "undo-key"; label: string }
@@ -31,14 +27,24 @@ type KeyDoubt = { text: string; confirmLabel: string };
 type ChartNotice = {
   /** What to do about it goes on a line of its own, after what is the case. */
   text: string;
+  /** The line of the text that keeps someone from playing along. */
+  alert?: string;
   /** The first one is the likely answer. */
   actions: NoticeAction[];
   /** Something is under way and the person only has to wait: what that is, and what to say when it takes longer than usual. */
-  wait?: { key: string; text: string; slowText: string; offlineText: string };
+  wait?: {
+    key: string;
+    text: string;
+    slowText: string;
+    offlineText: string;
+    /** What the page is good for until then. */
+    meanwhile?: string;
+  };
   /** Nothing the app can do shows this chart in the asked key. */
   isStuck?: boolean;
 };
 type NoticeChart = Pick<SongFile, "name" | "musicalKey" | "reading">;
+type ReadingStatus = NonNullable<NoticeChart["reading"]>["status"];
 type ChartNoticeInput = {
   chart: NoticeChart;
   askedKey: string | undefined;
@@ -71,10 +77,13 @@ function describeKeyDoubt(
 }
 
 /** Says what about a chart keeps it in the key it is written in. */
-function describeFixedChart(status: NonNullable<NoticeChart["reading"]>["status"] | undefined): string {
+function describeFixedChart(
+  status: ReadingStatus | undefined,
+  askedKey = "another key",
+): string {
   switch (status) {
     case "sheet_music": {
-      return "The app can't change the key of sheet music.";
+      return `The app can't change printed notes to ${askedKey}.`;
     }
     case "no_chords": {
       return "The app found no chords on this chart.";
@@ -87,7 +96,7 @@ function describeFixedChart(status: NonNullable<NoticeChart["reading"]>["status"
 
 /** Says that a chart stays as it is, and leaves the check to the person looking at it when nobody knows its key. */
 function describeStuckChart({ musicalKey, reading }: NoticeChart, askedKey: string): string {
-  const reason = describeFixedChart(reading?.status);
+  const reason = describeFixedChart(reading?.status, askedKey);
 
   if (musicalKey) {
     return `This chart is in ${musicalKey}. ${reason}`;
@@ -96,16 +105,29 @@ function describeStuckChart({ musicalKey, reading }: NoticeChart, askedKey: stri
   return reading?.status === "no_chords" ? reason : `${reason} Check that this one is in ${askedKey}.`;
 }
 
-/** Tells a player about a chart nobody can move, and what they can play from meanwhile. */
-function describeStuckForPlayer(chartKey: string, teamKey: string): string {
+/** Tells a player about a chart nobody can move, and what a guitarist can do about it. */
+function describeStuckForPlayer(
+  chartKey: string,
+  teamKey: string,
+): Pick<ChartNotice, "text" | "alert"> {
   const fret = getCapoFret(teamKey, chartKey);
-  const problem = `This chart is in ${chartKey} and can't change to ${teamKey}.`;
+  const alert = `This chart is in ${chartKey}, not ${teamKey}.`;
 
-  return `${problem}\n${fret ? `On guitar, use capo ${fret}. Everyone else` : "Everyone"} needs a chart in ${teamKey}.`;
+  return { alert, text: fret ? `${alert}\nOn guitar, use capo ${fret}.` : alert };
 }
 
-/** Says what the marks on the page mean. */
-const UNSURE_TEXT = 'Chords marked "?" may be wrong.';
+/** Says what the marks on the page mean, and offers to go through them. */
+function describeGuesses(count: number): ChartNotice {
+  return {
+    text: `The app isn't sure of the ${count === 1 ? "chord" : `${count} chords`} marked "?".`,
+    actions: [{ type: "check", label: count === 1 ? "Check it" : "Check them", count }],
+  };
+}
+
+/** Counts the chords a notice is about when it is only about chords that may be wrong, which leaves the chart fine to play from. */
+function countDoubts({ actions: [first] }: ChartNotice): number {
+  return first?.type === "check" ? (first.count ?? 0) : 0;
+}
 
 /** Tells whether the last try to read a chart went wrong. */
 function hasFailed(chart: NoticeChart): boolean {
@@ -141,10 +163,7 @@ function getChartNotice({
     const misprintCount = isMovable(chart) ? (reading?.misprintCount ?? 0) : 0;
 
     return misprintCount > 0
-      ? {
-          text: UNSURE_TEXT,
-          actions: [{ type: "check", label: "Check chords" }],
-        }
+      ? describeGuesses(Math.max(misprintCount, reading?.unsureCount ?? 0))
       : undefined;
   }
 
@@ -152,6 +171,9 @@ function getChartNotice({
     const change = ownFret
       ? `your chart to capo ${ownFret} (${askedKey} shapes)`
       : `the chart to ${askedKey}`;
+
+    const isTeamChart =
+      Boolean(musicalKey && ownFret) && getCapoFret(musicalKey ?? "", askedKey) === ownFret;
 
     return {
       text: `Changing ${change}, about 12 seconds.`,
@@ -161,6 +183,7 @@ function getChartNotice({
         text: `Changing ${change}`,
         slowText: `Still changing ${change}. No need to wait here.`,
         offlineText: `You're offline. The chart changes once you're back.`,
+        meanwhile: isTeamChart ? "Until then, play without a capo." : undefined,
       },
     };
   }
@@ -175,12 +198,7 @@ function getChartNotice({
 
     const unsureCount = reading?.unsureCount ?? 0;
 
-    return unsureCount > 0 && !isWrongKey
-      ? {
-          text: UNSURE_TEXT,
-          actions: [{ type: "check", label: "Check chords" }],
-        }
-      : undefined;
+    return unsureCount > 0 && !isWrongKey ? describeGuesses(unsureCount) : undefined;
   }
 
   if (isUnread(chart)) {
@@ -254,16 +272,14 @@ function describeSongKey(song: ChartSource, key: string): string {
 
 /** Says what a new key means for everyone, before it is saved. */
 function describeTeamChange(oldKey: string, newKey: string): string {
-  const halfSteps = countHalfSteps(oldKey, newKey);
-
-  return halfSteps === 0
+  return isSameKey(oldKey, newKey)
     ? `Same key, called ${newKey} from now on.`
-    : `The team's key will be ${newKey}, ${pluralize(Math.abs(halfSteps), "half step")} ${halfSteps > 0 ? "up" : "down"} from ${oldKey}.`;
+    : "The app won't message the team, so let them know.";
 }
 
-/** Says that a chart is shown in another key than its own, to one person only. */
-function describePreview(chartKey: string, shownKey: string): string {
-  return `The original chart is in ${chartKey}. Only you see it in ${shownKey}, and only for now.`;
+/** Says that a chart is shown in another key than its own, to one person only, and what ends that. */
+function describePreview(shownKey: string, end: "leave this page" | "close this chart"): string {
+  return `Only you see it in ${shownKey}, until you ${end}.`;
 }
 
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */
@@ -306,13 +322,14 @@ function describeOwnChart(
 
   return fret
     ? {
-        text: `You picked capo ${fret} (${key} shapes) for yourself${day}.`,
-        undoLabel: "Remove capo",
+        text: `You picked capo ${fret} (${key} shapes)${day}, just for you.`,
+        undoLabel: "Back to no capo",
       }
     : undefined;
 }
 
 export {
+  countDoubts,
   describeKeyChange,
   describeKeyDoubt,
   describeOwnChart,

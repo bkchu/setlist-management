@@ -7,6 +7,7 @@ import {
   buildAppearanceIndex,
   computeRowMemo,
   computeRowReadiness,
+  findChordDoubt,
   isBlocked,
 } from '@/lib/setlist-readiness';
 import { formatSetlistCountdown } from '@/lib/dates';
@@ -62,6 +63,7 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
     const finalMemos = applyAllNewSuppression(rawMemos, historicalCount);
 
     const rows = new Map<string, RowState>();
+    const isComing = setlistDate >= today;
     let needsAttention = 0;
     let changing = 0;
 
@@ -76,13 +78,11 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
         changing += 1;
       }
 
-      // Blocker rows carry no memory line per spec
-      const memo: RowMemo =
-        readiness.kind === 'ready'
-          ? finalMemos[index]
-          : { kind: 'none' };
-
-      rows.set(setlistSong.id, { readiness, memo });
+      rows.set(setlistSong.id, {
+        readiness,
+        memo: finalMemos[index],
+        doubt: isComing ? findChordDoubt(setlistSong) : undefined,
+      });
     });
 
     return {

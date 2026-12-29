@@ -37,6 +37,8 @@ interface EditSongDialogProps {
   editingSong: SetlistSong | null;
   /** Shows only what someone came for: the key, or what keeps the song from being played. */
   part?: "key" | "chart";
+  /** Says when the song was last played in another key. */
+  lastPlayed?: string;
   onOpenChange: (isOpen: boolean) => void;
   /** Gets only the fields that were edited; the dialog stays open when it rejects. */
   onSave: (setlistSongId: string, changes: SetlistSongChanges) => Promise<void>;
@@ -67,6 +69,7 @@ function getChanges(
 export function EditSongDialog({
   editingSong,
   part,
+  lastPlayed = "",
   onOpenChange,
   onSave,
 }: EditSongDialogProps) {
@@ -77,10 +80,14 @@ export function EditSongDialog({
   );
   const [openedSong, setOpenedSong] = useState<Partial<SetlistSong> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const isKeyOnly = part === "key";
-  const isChartOnly = part === "chart";
+  // Set by whoever would rather change the team's key than the chart, which is asked the same way as any other change of it.
+  const [isKeyPicked, setIsKeyPicked] = useState(false);
+  const isKeyOnly = part === "key" || (part === "chart" && isKeyPicked);
+  const isChartOnly = part === "chart" && !isKeyPicked;
 
   useEffect(() => {
+    setIsKeyPicked(false);
+
     if (editingSong) {
       // A message from the last save would lie over the Save button.
       toast.dismiss();
@@ -98,9 +105,9 @@ export function EditSongDialog({
     }
   }, [editingSong]);
 
-  const handleSave = async (extra: SetlistSongChanges = {}) => {
+  const handleSave = async () => {
     if (openedSong && editableSong?.id) {
-      const changes = { ...getChanges(openedSong, editableSong), ...extra };
+      const changes = getChanges(openedSong, editableSong);
 
       if (Object.keys(changes).length === 0) {
         onOpenChange(false);
@@ -170,15 +177,17 @@ export function EditSongDialog({
       return describeSongKey(chartSong, editableSong?.key ?? "");
     }
 
-    return editableSong?.key && hasNewKey ? `The team's key will be ${editableSong.key}.` : "";
+    return editableSong?.key && hasNewKey
+      ? `The team's key will be ${editableSong.key}.`
+      : lastPlayed;
   };
 
   /** Names the key on the button that saves it, so the last tap holds no surprise. */
   const getSaveLabel = () => {
     if (isKeyOnly) {
-      const verb = openedSong?.key ? "Change" : "Set";
-
-      return hasNewKey ? `${verb} to ${editableSong?.key}` : `${verb} key`;
+      return hasNewKey
+        ? `${openedSong?.key ? "Change" : "Set"} to ${editableSong?.key}`
+        : `${openedSong?.key ? "Change" : "Set"} key`;
     }
 
     if (hasNewKey) {
@@ -207,7 +216,7 @@ export function EditSongDialog({
           <DialogDescription>
             {isKeyOnly
               ? `${editingSong?.song.title}, in this setlist.`
-              : `${isChartOnly ? `The team's key is ${openedSong?.key}. ` : ""}Changes here are for everyone.`}
+              : "Changes here are for everyone."}
           </DialogDescription>
         </DialogHeader>
 
@@ -234,11 +243,8 @@ export function EditSongDialog({
                 selectedSong={songInDb ?? editingSong.song}
                 selectedKey={editableSong.key ?? ""}
                 onPickKey={(key) => {
-                  if (isChartOnly) {
-                    void handleSave({ key });
-                  } else {
-                    handleKeyChange(key);
-                  }
+                  handleKeyChange(key);
+                  setIsKeyPicked(isChartOnly);
                 }}
               />
             )}
@@ -300,7 +306,7 @@ export function EditSongDialog({
                 )}
                 <Button
                   variant={isChartOnly ? "outline" : "default"}
-                  onClick={() => handleSave()}
+                  onClick={handleSave}
                   disabled={isSaving || (isKeyOnly && !hasNewKey)}
                 >
                   {isSaving ? (

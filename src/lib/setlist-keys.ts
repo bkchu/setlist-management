@@ -1,5 +1,5 @@
 import { describeKeyChange } from "@/lib/chords/chart-notice";
-import { getCapoFret, isSameKey, listCapoShapes } from "@/lib/chords/chord";
+import { getCapoFret, isOpenShape, isSameKey, listCapoShapes } from "@/lib/chords/chord";
 
 /** `key` names the shapes someone plays with a capo; it is the same as `teamKey` for someone who chose to play without one. */
 type OwnKey = {
@@ -13,14 +13,18 @@ type SetlistKeyMemory = { seen: Record<string, string>; own: Record<string, OwnK
 type TeamKeys = Record<string, string>;
 /** What someone can do about their capo once the team's key changed under it. */
 type DroppedCapo = {
-  /** Where the capo goes now; missing when the shapes are those of the team's key and need none. */
+  /** Where it was. */
+  oldFret: number;
+  /** Where the capo can go now; missing when the team's key is easy to play without one. */
   fret?: number;
-  /** The key of the shapes that gives. */
+  /** The key of the shapes that gives, or without a capo the shapes they played before. */
   shapeKey: string;
 };
 
 const STORAGE_PREFIX = "setlist-keys:";
 const EMPTY_MEMORY: SetlistKeyMemory = { seen: {}, own: {} };
+// Few guitarists go higher unless they looked for it themselves.
+const HIGHEST_SUGGESTED_FRET = 5;
 
 /** Reads what this device remembers about a setlist; Safari throws on storage access in some private modes, which reads as nothing. */
 function readSetlistKeys(setlistId: string): SetlistKeyMemory {
@@ -95,19 +99,19 @@ function describeChange(
   return seenKey && teamKey ? describeKeyChange(seenKey, teamKey) : undefined;
 }
 
-/** Finds the capo that fits the team's new key for someone who lost theirs to it and has not seen that yet: with the same shapes, else on the lowest fret that gives open ones. */
+/** Finds what someone does with the capo they lost to the team's new key and have not heard about yet: the same shapes low on the neck, else none where that is easy, else the lowest open shapes. */
 function getDroppedCapo(
   memory: SetlistKeyMemory,
   songId: string,
   teamKey: string | undefined,
 ): DroppedCapo | undefined {
   const own = memory.own[songId];
+  const oldFret = own && getCapoFret(own.teamKey, own.key);
 
   if (
-    !own ||
+    !oldFret ||
     !teamKey ||
     memory.seen[songId] === teamKey ||
-    !getCapoFret(own.teamKey, own.key) ||
     isSameKey(own.teamKey, teamKey)
   ) {
     return undefined;
@@ -115,13 +119,17 @@ function getDroppedCapo(
 
   const fret = getCapoFret(teamKey, own.key);
 
-  if (fret || isSameKey(teamKey, own.key)) {
-    return { fret, shapeKey: own.key };
+  if (fret && fret <= HIGHEST_SUGGESTED_FRET) {
+    return { oldFret, fret, shapeKey: own.key };
+  }
+
+  if (isOpenShape(teamKey)) {
+    return { oldFret, shapeKey: own.key };
   }
 
   const [lowest] = listCapoShapes(teamKey);
 
-  return lowest && { fret: lowest.fret, shapeKey: lowest.key };
+  return lowest && { oldFret, fret: lowest.fret, shapeKey: lowest.key };
 }
 
 /** Forgets the notice for a song, because its chart is open in the team's current key. The own key it cost stays, so it is back when the team's old key is. */

@@ -52,12 +52,14 @@ function getTeamShift(slide: SlideItem, teamKey: string | undefined): KeyShift |
     : undefined;
 }
 
-/** Offers to play with a capo or without one, in the words of the panel that offers the same. */
-function offerCapo(fret: number, shapeKey: string): NoticeAction[] {
-  return [
-    { type: "keep-team-key", label: "No capo" },
-    { type: "keep-own-key", label: `Capo ${fret}`, detail: `${shapeKey} shapes`, key: shapeKey },
-  ];
+/** Offers a capo, with the shapes it gives. */
+function offerCapo(fret: number, shapeKey: string, label = "Use capo"): NoticeAction {
+  return {
+    type: "keep-own-key",
+    label: `${label} ${fret}`,
+    detail: `${shapeKey} shapes`,
+    key: shapeKey,
+  };
 }
 
 /** Offers the key a person last played this song in, when a capo still gets them from there to the team's. */
@@ -71,20 +73,21 @@ function offerLastKey(
 
   return lastOwnKey && isOnTeamKey && fret
     ? {
-        text: "Last time you used a capo. Use it again?\nOnly your chart changes.",
-        actions: offerCapo(fret, lastOwnKey),
+        text: "Last time you played this with a capo.",
+        actions: [offerCapo(fret, lastOwnKey)],
       }
     : undefined;
 }
 
-/** Asks someone where their capo goes now that the team's key changed under it, or tells them they need none. */
-function offerDroppedCapo({ fret, shapeKey }: DroppedCapo, teamKey: string): ChartNotice {
-  return fret
-    ? {
-        text: `Pick your capo for ${teamKey}. Only your chart changes.`,
-        actions: offerCapo(fret, shapeKey),
-      }
-    : { text: `Take your capo off and play the same ${shapeKey} shapes.`, actions: [] };
+/** Tells someone what to do with their capo now that the team's key changed under it. */
+function offerDroppedCapo({ oldFret, fret, shapeKey }: DroppedCapo, teamKey: string): ChartNotice {
+  const play = isSameKey(shapeKey, teamKey) ? `the same ${shapeKey} shapes` : "what you see";
+
+  return {
+    text: `Take capo ${oldFret} off and play ${play}.`,
+    // Without the "or", the sentence and the button read as two opposite orders.
+    actions: fret ? [offerCapo(fret, shapeKey, "Or use capo")] : [],
+  };
 }
 
 /** Tells whether the app doubts any chord of a slide, so there is something to compare with the original. */
@@ -105,14 +108,13 @@ function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartN
   }
 
   const fret = teamKey && slide.keyInfo ? getCapoFret(teamKey, slide.keyInfo) : undefined;
+  const isInTeamKey = !teamKey || isSameKey(slide.musicalKey ?? "", teamKey);
 
   return {
     text: [
-      `This is the original chart, in ${slide.musicalKey}.`,
-      teamKey && `The team plays in ${teamKey}.`,
-    ]
-      .filter(Boolean)
-      .join("\n"),
+      `This is the original chart, in ${slide.musicalKey}${isInTeamKey ? "" : `, not ${teamKey}`}.`,
+      "Only you see it.",
+    ].join("\n"),
     actions: [
       { type: "hide-original", label: fret ? `Back to capo ${fret}` : `Back to ${slide.keyInfo}` },
       ...check,
@@ -130,8 +132,8 @@ function wordForPlayer(
         chart,
         notice: {
           ...notice,
-          text: describeStuckForPlayer(chart.musicalKey, teamKey),
-          actions: [{ type: "add-chart", label: `Add a chart in ${teamKey}` }],
+          ...describeStuckForPlayer(chart.musicalKey, teamKey),
+          actions: [{ type: "add-chart", label: `Add a chart in ${teamKey} for everyone` }],
         },
       }
     : { chart, notice };

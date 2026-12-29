@@ -159,7 +159,6 @@ export function AddSongDialog({
       setShowNotes(false);
       onOpenChange(false);
 
-      // The song's row and the button above the list say what is left to do.
       toast.success(`${song.title} added in ${addSongForm.key}`);
     } catch (error) {
       // The page has said why.

@@ -42,7 +42,7 @@ import type { OwnChart } from "@/lib/chords/chart-notice";
 import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
 import type { RowState } from "@/types/setlist-readiness";
-import { SetlistRowBlocker, SetlistRowKey } from "./SetlistRowChip";
+import { SetlistRowBlocker, SetlistRowDoubt, SetlistRowKey } from "./SetlistRowChip";
 import { SetlistRowLine } from "./setlist-row-line";
 import { SetlistRowMemo } from "./SetlistRowMemo";
 
@@ -76,11 +76,13 @@ interface SetlistSongRowProps {
   onEdit: (song: SetlistSong) => void;
   onRemove: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
+  /** Goes through the chords the app guessed at in a song's chart. */
+  onCheckChords?: (setlistSongId: string) => void;
   isOverlay?: boolean;
   rowState: RowState;
   /** The last change of the team's key. */
   keyChange?: KeyChangeLine;
-  /** Gives everyone the key back that the song had before this person changed it. */
+  /** Gives everyone the key back that the song had before. */
   onUndoKey?: (songId: string, key: string) => void;
   /** Says how this person's chart differs from the team's, when it does. */
   ownChart?: OwnChart;
@@ -89,9 +91,7 @@ interface SetlistSongRowProps {
 
 type KeyChangeLine = {
   text: string;
-  /** Someone else made it since this person last looked. */
-  isNews: boolean;
-  /** The key from before, when it is this person's to give back. */
+  /** The key from before, which one tap gives back to everyone. */
   undoKey?: string;
 };
 
@@ -102,6 +102,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onEdit,
   onRemove,
   onResolveBlocker = () => {},
+  onCheckChords = () => {},
   isOverlay = false,
   rowState,
   keyChange,
@@ -185,7 +186,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         layout
         transition={{ duration: 0.15, ease: [0.25, 1, 0.5, 1] }}
         className={cn(
-          "group relative border-b border-hairline px-2 py-3 sm:flex sm:items-center sm:gap-3",
+          "group relative border-b border-hairline px-2 py-3 sm:flex sm:items-start sm:gap-3",
           // On a phone the longer lines run below the key as well, or each would break in two.
           "max-sm:grid max-sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-2",
           "transition-colors duration-fast ease-out-quart",
@@ -204,7 +205,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           aria-label="Reorder"
           {...attributes}
           {...listeners}
-          className="cursor-grab active:cursor-grabbing text-fg-dim hover:text-fg-muted touch-manipulation -m-1 p-1 inline-flex items-center justify-center tap-target"
+          className="cursor-grab active:cursor-grabbing text-fg-dim hover:text-fg-muted touch-manipulation -m-1 p-1 inline-flex items-center justify-center tap-target sm:my-0 sm:h-11"
           style={{ touchAction: "none" }}
         >
           <GripVertical
@@ -214,13 +215,13 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         </button>
 
         {/* Position number (mono) */}
-        <span className="text-mono text-fg-dim w-4 text-right sm:w-6 shrink-0">
+        <span className="text-mono text-fg-dim w-4 text-right sm:w-6 sm:leading-[44px] shrink-0">
           {index + 1}
         </span>
 
         {/* Title + meta */}
         <div className="min-w-0 flex-1 max-sm:contents sm:flex sm:flex-col sm:gap-1.5">
-          <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-1 sm:min-h-11 sm:justify-center">
             <div className="flex min-w-0 items-baseline gap-2">
               <span
                 title={song.song.title}
@@ -234,28 +235,30 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
                 </span>
               ) : null}
             </div>
+            <SetlistRowMemo memo={rowState.memo} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2 empty:hidden max-sm:col-start-3 max-sm:-col-end-1 max-sm:row-start-2">
             <SetlistRowBlocker
               state={rowState.readiness}
               onFixChart={() => onResolveBlocker(song.id, "add-chart")}
             />
-            <SetlistRowMemo memo={rowState.memo} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-2 empty:hidden max-sm:col-start-3 max-sm:-col-end-1 max-sm:row-start-2">
+            {rowState.doubt ? (
+              <SetlistRowDoubt count={rowState.doubt.count} onCheck={() => onCheckChords(song.id)} />
+            ) : null}
             {keyChange ? (
               <SetlistRowLine
                 text={keyChange.text}
-                isNews={keyChange.isNews}
-                undoLabel={
+                actionLabel={
                   keyChange.undoKey ? `Back to ${keyChange.undoKey} for everyone` : undefined
                 }
-                onUndo={() => keyChange.undoKey && onUndoKey?.(song.songId, keyChange.undoKey)}
+                onAction={() => keyChange.undoKey && onUndoKey?.(song.songId, keyChange.undoKey)}
               />
             ) : null}
             {ownChart ? (
               <SetlistRowLine
                 text={ownChart.text}
-                undoLabel={ownChart.undoLabel}
-                onUndo={() => onUseTeamKey?.(song.songId)}
+                actionLabel={ownChart.undoLabel}
+                onAction={() => onUseTeamKey?.(song.songId)}
               />
             ) : null}
             {song.notes ? (
@@ -276,7 +279,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
 
         {/* Row actions. Touch and narrow screens: single overflow menu. Wide
             screens with a mouse: inline icons, hover-revealed. */}
-        <div className="md:mouse:hidden shrink-0 max-sm:col-start-5 max-sm:row-start-1">
+        <div className="md:mouse:hidden flex shrink-0 items-center sm:h-11 max-sm:col-start-5 max-sm:row-start-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -315,7 +318,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           </DropdownMenu>
         </div>
 
-        <div className="hidden md:mouse:flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-out-quart">
+        <div className="hidden md:mouse:flex h-11 items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast ease-out-quart">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -418,6 +421,8 @@ interface SetlistSongListProps {
   /** Puts a person's own chart back in the team's key. */
   onUseTeamKey?: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
+  /** Goes through the chords the app guessed at in a song's chart. */
+  onCheckChords?: (setlistSongId: string) => void;
 }
 
 export const SetlistSongList = React.memo(function SetlistSongList({
@@ -432,6 +437,7 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   ownCharts,
   onUseTeamKey,
   onResolveBlocker = () => {},
+  onCheckChords = () => {},
 }: SetlistSongListProps) {
   if (songs.length === 0) {
     return (
@@ -469,6 +475,7 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onEdit={onEdit}
               onRemove={onRemove}
               onResolveBlocker={onResolveBlocker}
+              onCheckChords={onCheckChords}
               keyChange={keyChanges?.get(song.songId)}
               onUndoKey={onUndoKey}
               ownChart={ownCharts?.get(song.songId)}

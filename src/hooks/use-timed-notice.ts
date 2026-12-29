@@ -55,9 +55,13 @@ function useTimedNotice(
     return () => window.clearInterval(interval);
   }, [waitedFor, chartId, startedAt]);
 
-  return notice && wait
-    ? { ...notice, text: isOnline ? describeWait(wait, secondsPassed) : wait.offlineText }
-    : notice;
+  if (!notice || !wait) {
+    return notice;
+  }
+
+  const text = isOnline ? describeWait(wait, secondsPassed) : wait.offlineText;
+
+  return { ...notice, text: [text, wait.meanwhile].filter(Boolean).join("\n") };
 }
 
 export { useTimedNotice };

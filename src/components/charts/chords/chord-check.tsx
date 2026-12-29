@@ -24,8 +24,6 @@ interface ChordQuestionProps {
   onKeepPrinted: () => void;
   /** Gets the chords that say something else. */
   onFix: (chords: ChartChord[]) => void;
-  /** Asks about each chord by itself; missing when there is only one question to ask. */
-  onSplit?: () => void;
   onSkip: () => void;
   /** Takes the last answer back and asks again; missing before the first answer. */
   onBack?: () => void;
@@ -108,12 +106,14 @@ function describeDoubt(
 
   if (printed) {
     const oldKey = pageKey ? findLeftOverKey(chords, pageKey) : undefined;
-    const isOne = chords.length === 1;
-    const leftOver = `${isOne ? "this chord is" : "these are"} still in ${oldKey ?? "another key"}.`;
+    const which = chords.length === 1 ? "This one is" : `These ${chords.length} are`;
 
-    return pageKey
-      ? `The original chart is in ${pageKey}, but ${leftOver}`
-      : `${leftOver.charAt(0).toUpperCase()}${leftOver.slice(1)}`;
+    return [
+      pageKey && `The rest of the chart is in ${pageKey}.`,
+      `${which} still in ${oldKey ?? "another key"}.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   return [
@@ -138,7 +138,6 @@ function ChordQuestion({
   onConfirm,
   onKeepPrinted,
   onFix,
-  onSplit,
   onSkip,
   onBack,
 }: ChordQuestionProps) {
@@ -157,7 +156,7 @@ function ChordQuestion({
         <h3 className="text-title text-fg">{describeQuestion(chords)}</h3>
         {progress ? <p className="shrink-0 text-label text-fg-muted">{progress}</p> : null}
       </div>
-      <p className="text-body text-fg-muted">{describeDoubt(chords, pageKey, shift)}</p>
+      <p className="text-body text-fg">{describeDoubt(chords, pageKey, shift)}</p>
       {isMixed ? (
         <div className="flex max-h-[30dvh] flex-wrap items-center gap-x-5 gap-y-2 overflow-y-auto">
           {(isShortened ? changes.slice(0, SHOWN_CHANGES) : changes).map((group) => {
@@ -223,14 +222,11 @@ function ChordQuestion({
           <Button type="button" variant="outline" className="h-11" onClick={onKeepPrinted}>
             {isOneName(chords.map((chord) => chord.printed))
               ? `No, keep ${printed}`
-              : "They're right"}
+              : "Leave them as they are"}
           </Button>
         ) : null}
-        {onSplit ? (
-          <Button type="button" variant="ghost" className="h-11" onClick={onSplit}>
-            Check each
-          </Button>
-        ) : (
+        {/* One new name can't settle chords that each say something else. */}
+        {isMixed ? null : (
           <Button
             type="button"
             variant={canKeep ? "ghost" : "outline"}

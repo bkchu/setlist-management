@@ -13,10 +13,12 @@ interface KeyGridProps {
   keys: string[];
   /** The key it is now, while a new one is picked. */
   currentKey?: string;
+  /** The key the chart is written in, where picking one only shows it another way. */
+  homeKey?: string;
   disabled?: boolean;
 }
 
-interface KeyPickerProps extends Omit<KeyGridProps, "keys"> {
+interface KeyPickerProps extends Omit<KeyGridProps, "keys" | "homeKey"> {
   /** The keys of the song's charts, which settle whether a key is called F# or Gb. */
   uploadedKeys?: string[];
   /** Says under the keys what the selected one means here; without it the picker is only the keys. */
@@ -54,12 +56,18 @@ function KeyGrid({
   onSelect,
   keys,
   currentKey,
+  homeKey,
   disabled,
 }: KeyGridProps) {
+  const marks = [
+    { key: currentKey, mark: "Now", description: "the key now" },
+    { key: homeKey, mark: "Original", description: "the original key" },
+  ];
+
   return (
     <div role="group" aria-label="Keys" className="grid grid-cols-6 gap-1 sm:gap-1.5">
       {keys.map((key) => {
-        const isCurrent = Boolean(currentKey) && isSameKey(key, currentKey ?? "");
+        const marked = marks.find((candidate) => candidate.key && isSameKey(key, candidate.key));
         const isSelected = selectedKey === key;
 
         return (
@@ -68,7 +76,7 @@ function KeyGrid({
             type="button"
             disabled={disabled}
             aria-pressed={isSelected}
-            aria-label={isCurrent ? `${key}, the key now` : key}
+            aria-label={marked ? `${key}, ${marked.description}` : key}
             onClick={() => onSelect(key)}
             className={cn(
               "flex h-[52px] min-w-0 flex-col items-center justify-center rounded-md border",
@@ -81,14 +89,14 @@ function KeyGrid({
             )}
           >
             <span className="font-mono text-title leading-tight">{key}</span>
-            {isCurrent ? (
+            {marked ? (
               <span
                 className={cn(
                   "text-label leading-tight tracking-normal",
                   isSelected ? "text-honey" : "text-fg-muted",
                 )}
               >
-                Now
+                {marked.mark}
               </span>
             ) : null}
           </button>
@@ -104,7 +112,7 @@ function KeyDetail({ children, isWaiting, className }: KeyDetailProps) {
     <p
       // The seconds of a wait would interrupt a screen reader every time they change.
       role={isWaiting ? undefined : "status"}
-      className={cn("flex min-w-0 items-center gap-2 text-pretty text-body leading-snug text-fg", className)}
+      className={cn("flex min-w-0 items-center gap-2 text-body leading-snug text-fg", className)}
     >
       {isWaiting ? (
         <Loader2Icon
@@ -112,7 +120,7 @@ function KeyDetail({ children, isWaiting, className }: KeyDetailProps) {
           strokeWidth={1.75}
         />
       ) : null}
-      {children}
+      <span className="min-w-0 flex-1 whitespace-pre-line text-pretty">{children}</span>
     </p>
   );
 }
@@ -139,8 +147,8 @@ function KeyPicker({
         disabled={disabled}
       />
       {detail !== undefined || otherSpelling ? (
-        // Keeps its line while there is nothing to say, so a pick moves nothing.
-        <div className="flex min-h-5 items-center justify-between gap-3">
+        // Keeps room for what a pick says, which takes two lines on a phone, so a pick moves nothing.
+        <div className="flex min-h-10 items-start justify-between gap-3 sm:min-h-6">
           <KeyDetail isWaiting={isWaiting} className="flex-1">
             {detail}
           </KeyDetail>
@@ -149,7 +157,7 @@ function KeyPicker({
               type="button"
               variant="ghost"
               size="sm"
-              className="shrink-0"
+              className="-my-1.5 shrink-0"
               disabled={disabled}
               onClick={() => onSelect(otherSpelling)}
             >
@@ -176,30 +184,23 @@ function KeyTryout({
   // Without a key there is nothing to go back to, and once the wait is over picking one is all there is to do.
   const isOpen = isTrying || isAway || (!selectedKey && !isWaiting);
 
-  const handleClose = () => {
-    setIsTrying(false);
-
-    if (isAway && homeKey) {
-      onSelect(homeKey);
-    }
-  };
-
   return (
-    <div className="flex min-w-0 flex-col gap-2 py-2">
+    <div className="flex min-w-0 flex-col gap-2 py-3">
       <div className="flex min-h-11 items-center justify-between gap-3">
         {detail ? (
           <KeyDetail isWaiting={isWaiting} className="flex-1">
             {detail}
           </KeyDetail>
         ) : null}
-        {selectedKey ? (
+        {/* Away from its own key, the way back is that key in the grid. */}
+        {selectedKey && !isAway ? (
           <Button
             type="button"
             variant="outline"
             className="h-11 shrink-0"
-            onClick={isOpen ? handleClose : () => setIsTrying(true)}
+            onClick={() => setIsTrying(!isOpen)}
           >
-            {isAway ? `Back to ${homeKey}` : isOpen ? "Close" : "Preview another key"}
+            {isOpen ? "Close" : "Preview another key"}
           </Button>
         ) : null}
         {selectedKey && !detail ? (
@@ -210,6 +211,7 @@ function KeyTryout({
         <KeyGrid
           selectedKey={selectedKey}
           onSelect={onSelect}
+          homeKey={homeKey}
           keys={listPitches([selectedKey, homeKey, ...uploadedKeys])}
         />
       ) : null}

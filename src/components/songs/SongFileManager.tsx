@@ -324,7 +324,6 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       });
       setPreviewKey(undefined);
       setOpenIntent(newFiles[0]?.path);
-      toast.success(newFiles.length === 1 ? "Chart uploaded" : "Charts uploaded");
     } catch (error) {
       console.error(error);
       toast.error("Couldn't upload the chart. Try again.");
@@ -464,7 +463,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
 
     return isAtOriginal
       ? undefined
-      : describePreview(openedFile?.musicalKey ?? "", shownKey);
+      : describePreview(shownKey, "leave this page");
   };
 
   // Deferred swap: `displayedPath` is the chart currently painted on screen;
@@ -546,6 +545,8 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                 <ChartRow
                   key={file.path}
                   file={file}
+                  songTitle={song.title}
+                  shownKey={file === openedFile && !notice?.wait ? getShift(file)?.to : undefined}
                   isOpen={expandedPath === file.path}
                   isReading={isBeingRead(file)}
                   hasMarkings={markedFileIds.has(file.id)}

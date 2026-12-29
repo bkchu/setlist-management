@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { FileIcon } from "lucide-react";
 import { useGetSignedSongFileUrls } from "@/api/songs/files";
 import { ChartPage } from "@/components/charts/chart-page";
-import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
 import { ChartNoticeLine } from "@/components/charts/chords/chart-notice-line";
 import { ChordLayer } from "@/components/charts/chords/chord-layer";
 import { ReadingSweep } from "@/components/charts/chords/reading-sweep";
@@ -12,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useFollowReadings, useReadAhead } from "@/hooks/use-read-charts";
 import { useSongNotice } from "@/hooks/use-song-notice";
 import { isMovable, listChartsToReadAhead } from "@/lib/chords/chart-key";
+import { countDoubts } from "@/lib/chords/chart-notice";
 import { isImage, isPDF } from "@/lib/utils";
 import type { Song, SongFile } from "@/types";
 
@@ -27,8 +27,7 @@ const PREVIEW_WIDTH = 240;
 /** Shows the chart a key will open, moved to that key when it was written in another, or an uploader when the song has none. */
 function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps) {
   const [showUploader, setShowUploader] = useState(false);
-  const [checkedId, setCheckedId] = useState<string>();
-  const { pick, readingsByFileId, noticedChart, notice } = useSongNotice(
+  const { pick, readingsByFileId, notice } = useSongNotice(
     selectedSong,
     selectedKey,
   );
@@ -39,6 +38,11 @@ function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps)
     versions: files.map(({ updatedAt }) => updatedAt),
   });
   const chords = file ? readingsByFileId.get(file.id)?.pages[0]?.chords : undefined;
+  // The song's row says that some may be wrong; here the picture only shows which chart it is.
+  const plainChords = useMemo(
+    () => chords?.map((chord) => ({ ...chord, isSure: true })),
+    [chords],
+  );
   const url = file ? urlsByPath[file.path] : undefined;
 
   useReadAhead(useMemo(() => listChartsToReadAhead(selectedSong), [selectedSong]));
@@ -62,35 +66,29 @@ function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps)
   }
 
   const hasPreview = Boolean(url) && (isImage(file.name) || isPDF(file.name));
-  const checked = files.find(({ id }) => id === checkedId);
   const stuckKey = notice?.isStuck ? file.musicalKey : undefined;
 
   return (
     <div className="flex flex-col gap-2">
-      {/* Waiting is said beside the key, so the chart does not move when it is over. */}
-      {noticedChart && notice && !notice.wait ? (
-        <ChartNoticeLine
-          isNarrow
-          notice={notice}
-          unread={unread}
-          onCheck={() => setCheckedId(noticedChart.id)}
-        />
+      {/* Waiting is said beside the key, so the chart does not move when it is over. Doubted chords can wait for the chart itself. */}
+      {notice && !notice.wait && countDoubts(notice) === 0 ? (
+        <ChartNoticeLine isNarrow notice={notice} unread={unread} />
       ) : null}
 
       {stuckKey && !showUploader ? (
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           <Button
             type="button"
             variant="outline"
-            className="h-11 flex-1"
+            className="h-11 flex-auto"
             onClick={() => onPickKey(stuckKey)}
           >
-            Change key to {stuckKey}
+            Change team's key to {stuckKey}
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-11 flex-1"
+            className="h-11 flex-auto"
             onClick={() => setShowUploader(true)}
           >
             Add a chart in {selectedKey}
@@ -105,7 +103,7 @@ function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps)
             size="sm"
             onClick={() => setShowUploader((isShown) => !isShown)}
           >
-            {showUploader ? "Cancel" : "Add chart"}
+            {showUploader ? "Cancel" : "Add another chart"}
           </Button>
         </div>
       )}
@@ -125,8 +123,8 @@ function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps)
             pdfWidth={PREVIEW_WIDTH}
             imageClassName="h-auto max-w-full rounded-sm"
           >
-            {chords && !isWrongKey && isMovable(file) ? (
-              <ChordLayer chords={chords} shift={shift} />
+            {plainChords && !isWrongKey && isMovable(file) ? (
+              <ChordLayer chords={plainChords} shift={shift} />
             ) : null}
             {notice?.wait ? <ReadingSweep songFileId={file.id} /> : null}
           </ChartPage>
@@ -137,16 +135,6 @@ function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps)
           <span className="truncate">{file.name}</span>
         </div>
       )}
-
-      {checked && urlsByPath[checked.path] ? (
-        <ChartChordEditor
-          file={checked}
-          url={urlsByPath[checked.path] as string}
-          shift={shift}
-          songTitle={selectedSong.title}
-          onClose={() => setCheckedId(undefined)}
-        />
-      ) : null}
     </div>
   );
 }

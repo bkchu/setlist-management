@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Music2Icon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, Music2Icon } from "lucide-react";
 import { KeyDetail, KeyGrid } from "@/components/songs/key-picker";
 import { Button } from "@/components/ui/button";
 import type { usePenTap } from "@/components/charts/ink/use-pen-tap";
@@ -162,7 +162,7 @@ function ViewerKeys({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Close keys"
+          aria-hidden
           onClick={() => onOpenChange(false)}
           className="absolute inset-0 z-60 cursor-default"
         />
@@ -183,19 +183,15 @@ function ViewerKeys({
               <span className="min-w-9 text-center font-mono text-3xl font-semibold leading-none text-fg">
                 {teamKey}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-body leading-snug text-fg">Team's key</p>
-                <p className="text-label text-fg-muted">The same for everyone</p>
-              </div>
+              <p className="min-w-0 flex-1 text-body leading-snug text-fg">Team's key</p>
               {onEditTeamKey ? (
                 <Button
                   type="button"
                   variant="outline"
                   className="h-11 shrink-0"
-                  aria-label="Change key for everyone"
                   onClick={onEditTeamKey}
                 >
-                  Change key
+                  Change for everyone
                 </Button>
               ) : null}
             </div>
@@ -212,35 +208,27 @@ function ViewerKeys({
             </CapoPicker>
           ) : null}
           {canPick && !teamKey ? (
-            <>
-              <div className="flex min-h-11 items-center justify-between gap-3">
-                <KeyDetail isWaiting={Boolean(waitText)} className="flex-1">
-                  {meaning ??
-                    (isAway
-                      ? describePreview(originalKey ?? "", litKey)
-                      : litKey
-                        ? `The chart is in ${litKey}. Tap a key to see it in that one.`
-                        : "Tap a key to see the chart in it.")}
-                </KeyDetail>
-                {isAway ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11 shrink-0"
-                    onClick={() => onPickKey(originalKey)}
-                  >
-                    Back to {originalKey}
-                  </Button>
-                ) : null}
-              </div>
-              <KeyGrid
-                selectedKey={litKey}
-                onSelect={onPickKey}
-                keys={listPitches([litKey, originalKey])}
-              />
-            </>
+            <KeyGrid
+              selectedKey={litKey}
+              onSelect={onPickKey}
+              homeKey={originalKey}
+              keys={listPitches([litKey, originalKey])}
+            />
           ) : null}
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-3">
+            {canPick && !teamKey ? (
+              <KeyDetail
+                isWaiting={Boolean(waitText)}
+                className={cn("flex-1", canShowOriginal && "max-[559px]:basis-full")}
+              >
+                {meaning ??
+                  (isAway
+                    ? describePreview(litKey, "close this chart")
+                    : litKey
+                      ? `The chart is in ${litKey}. Tap a key to see it in that one.`
+                      : "Tap a key to see the chart in it.")}
+              </KeyDetail>
+            ) : null}
             {canShowOriginal ? (
               <Button
                 type="button"
@@ -251,16 +239,20 @@ function ViewerKeys({
                   onOpenChange(false);
                 }}
               >
-                Show original chart
+                {originalKey && !isSameKey(originalKey, litKey)
+                  ? `Show original, in ${originalKey}`
+                  : "Show original"}
               </Button>
             ) : null}
+            {/* No word for this holds up: next to a chart and its keys, each one could mean either. */}
             <Button
               type="button"
               variant="outline"
-              className="ml-auto h-11"
+              className="ml-auto h-11 w-14 px-0"
+              aria-label={teamKey ? "Close key and capo" : "Close keys"}
               onClick={() => onOpenChange(false)}
             >
-              Done
+              <ChevronDownIcon className="h-5 w-5" strokeWidth={1.75} />
             </Button>
           </div>
         </div>
@@ -292,7 +284,7 @@ function ViewerKeys({
         className={cn(
           TILE,
           isFocusQuiet && "focus-visible:ring-0 focus-visible:ring-offset-0",
-          "relative min-h-[56px] gap-3 px-3 py-1.5",
+          "relative min-h-[56px] gap-2.5 px-3 py-1",
           hasOwnCapo ? "border-honey" : "border-hairline",
         )}
       >
@@ -312,23 +304,24 @@ function ViewerKeys({
               {songKey || <Music2Icon className="h-5 w-5" strokeWidth={1.75} />}
             </span>
           )}
-          <span className="whitespace-nowrap text-label leading-tight tracking-normal text-fg-muted">
+          <span className="whitespace-nowrap text-body leading-tight text-fg-muted">
             {teamKey ? "Team's key" : "Key"}
           </span>
         </span>
         {pageNote ? (
           <span
             className={cn(
-              "flex flex-col items-start gap-0.5 whitespace-nowrap border-l border-hairline pl-3 text-left tracking-normal",
+              "flex flex-col items-start gap-0.5 whitespace-nowrap text-left tracking-normal",
               hasOwnCapo ? "text-honey" : "text-fg",
             )}
           >
             <span className="text-title font-medium leading-tight">{pageNote.title}</span>
             {pageNote.detail ? (
-              <span className="text-label leading-tight">{pageNote.detail}</span>
+              <span className="text-[13px] leading-tight">{pageNote.detail}</span>
             ) : null}
           </span>
         ) : null}
+        <ChevronUpIcon aria-hidden className="h-4 w-4 text-fg-muted" strokeWidth={1.75} />
       </button>
     </div>
   );

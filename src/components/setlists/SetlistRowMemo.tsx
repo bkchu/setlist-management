@@ -9,7 +9,7 @@ function SetlistRowMemo({ memo }: SetlistRowMemoProps) {
     return null;
   }
 
-  return <span className="block text-label text-fg-muted">{memo.text}</span>;
+  return <span className="block text-body leading-snug text-fg-muted">{memo.text}</span>;
 }
 
 export { SetlistRowMemo };
