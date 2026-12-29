@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Database, DatabaseOrTransaction, Transaction } from "@/db/client";
-import { setlistSongs, setlists, songs } from "@/db/schema";
-import type { SectionOrder, Setlist, SetlistSong } from "@/types";
+import { setlistSongs, setlists, songs, user } from "@/db/schema";
+import type { KeyAuthor, SectionOrder, Setlist, SetlistSong } from "@/types";
 import { isUuid, requireMembership, requireRowMembership } from "./access";
 import type { Actor } from "./access";
 import { ServiceError } from "./errors";
@@ -14,6 +14,8 @@ type SetlistSongValues = Pick<
   SetlistSongRow,
   "songId" | "position" | "musicalKey" | "notes" | "sectionOrder"
 >;
+
+type KeySetValues = Pick<SetlistSongRow, "previousKey" | "keySetBy" | "keySetAt">;
 
 type CreateSetlistInput = { name: string; date: string; organizationId: string };
 type SetlistSongInput = {
@@ -35,10 +37,48 @@ const SETLIST_NOT_FOUND = "Setlist not found";
 const SETLIST_CHANGED = "This setlist changed. Try again.";
 const SETLIST_SONG_REMOVED = "This song is no longer in the setlist.";
 
+/** Says who picked a song's key as its reader sees them, or undefined when nobody noted it. */
+function toKeyAuthor(
+  row: SetlistSongRow,
+  name: string | null,
+  reader: Actor,
+): KeyAuthor | undefined {
+  return row.musicalKey && row.keySetAt
+    ? {
+        name: name?.trim() || undefined,
+        isYou: row.keySetBy === reader.userId,
+        setAt: row.keySetAt.toISOString(),
+        previousKey: row.previousKey || undefined,
+      }
+    : undefined;
+}
+
+/** Notes who sets a song's key and when, or nothing when the key stays what it was. Someone who takes their own change back leaves no key from before, or they would be offered to undo that as well. */
+function noteKeySetter(
+  row: Pick<SetlistSongRow, "musicalKey" | "previousKey" | "keySetBy"> | undefined,
+  newKey: string | null,
+  actor: Actor,
+): Partial<KeySetValues> {
+  const oldKey = row?.musicalKey ?? null;
+
+  if (oldKey === newKey) {
+    return {};
+  }
+
+  const isUndo = row?.keySetBy === actor.userId && row.previousKey === newKey;
+
+  return {
+    previousKey: isUndo ? null : oldKey,
+    keySetBy: actor.userId,
+    keySetAt: new Date(),
+  };
+}
+
 function toSetlistSong(
   row: SetlistSongRow,
   songRow: SongRow,
   fileRows: SongFileRow[],
+  keyAuthor: KeyAuthor | undefined,
 ): SetlistSong {
   return {
     id: row.id,
@@ -46,6 +86,7 @@ function toSetlistSong(
     title: songRow.title,
     artist: songRow.artist,
     key: row.musicalKey || "",
+    keyAuthor,
     notes: row.notes || "",
     order: row.position,
     sectionOrder: (row.sectionOrder as SectionOrder | null) || undefined,
@@ -53,14 +94,19 @@ function toSetlistSong(
   };
 }
 
-async function toSetlists(database: DatabaseOrTransaction, rows: SetlistRow[]): Promise<Setlist[]> {
+async function toSetlists(
+  database: DatabaseOrTransaction,
+  rows: SetlistRow[],
+  reader: Actor,
+): Promise<Setlist[]> {
   const entries =
     rows.length === 0
       ? []
       : await database
-          .select({ entry: setlistSongs, song: songs })
+          .select({ entry: setlistSongs, song: songs, keySetter: user.name })
           .from(setlistSongs)
           .innerJoin(songs, eq(setlistSongs.songId, songs.id))
+          .leftJoin(user, eq(setlistSongs.keySetBy, user.id))
           .where(
             inArray(
               setlistSongs.setlistId,
@@ -78,7 +124,14 @@ async function toSetlists(database: DatabaseOrTransaction, rows: SetlistRow[]): 
     date: row.date.toISOString(),
     songs: entries
       .filter(({ entry }) => entry.setlistId === row.id)
-      .map(({ entry, song }) => toSetlistSong(entry, song, fileRows.get(song.id) ?? [])),
+      .map(({ entry, song, keySetter }) =>
+        toSetlistSong(
+          entry,
+          song,
+          fileRows.get(song.id) ?? [],
+          toKeyAuthor(entry, keySetter, reader),
+        ),
+      ),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }));
@@ -147,6 +200,7 @@ async function insertSetlistSongs(
   transaction: Transaction,
   setlistId: string,
   inserts: Array<{ id?: string; values: SetlistSongValues }>,
+  actor: Actor,
 ): Promise<void> {
   if (inserts.length === 0) {
     return;
@@ -171,7 +225,12 @@ async function insertSetlistSongs(
         unavailableIds.add(insert.id);
       }
 
-      return { ...insert.values, setlistId, id: keepId ? insert.id : undefined };
+      return {
+        ...insert.values,
+        ...noteKeySetter(undefined, insert.values.musicalKey, actor),
+        setlistId,
+        id: keepId ? insert.id : undefined,
+      };
     }),
   );
 }
@@ -181,6 +240,7 @@ async function reconcileSetlistSongs(
   transaction: Transaction,
   setlist: Pick<SetlistRow, "id" | "organizationId">,
   incoming: SetlistSongInput[],
+  actor: Actor,
 ): Promise<void> {
   await requireSongsInOrganization(transaction, setlist.organizationId, [
     ...new Set(incoming.map((song) => song.songId)),
@@ -192,7 +252,7 @@ async function reconcileSetlistSongs(
     .where(eq(setlistSongs.setlistId, setlist.id));
   const existingById = new Map(existing.map((row) => [row.id, row]));
   const matchedIds = new Set<string>();
-  const updates: Array<{ id: string; values: SetlistSongValues }> = [];
+  const updates: Array<{ id: string; values: SetlistSongValues & Partial<KeySetValues> }> = [];
   const inserts: Array<{ id?: string; values: SetlistSongValues }> = [];
 
   incoming.forEach((song, index) => {
@@ -209,7 +269,10 @@ async function reconcileSetlistSongs(
       matchedIds.add(row.id);
 
       if (hasChanged(row, values)) {
-        updates.push({ id: row.id, values });
+        updates.push({
+          id: row.id,
+          values: { ...values, ...noteKeySetter(row, values.musicalKey, actor) },
+        });
       }
     } else {
       inserts.push({
@@ -229,7 +292,7 @@ async function reconcileSetlistSongs(
     await transaction.update(setlistSongs).set(update.values).where(eq(setlistSongs.id, update.id));
   }
 
-  await insertSetlistSongs(transaction, setlist.id, inserts);
+  await insertSetlistSongs(transaction, setlist.id, inserts, actor);
 }
 
 /** Lists an organization's setlists with their songs, latest date first; any member may read them. */
@@ -246,7 +309,7 @@ async function listSetlists(
     .where(eq(setlists.organizationId, input.organizationId))
     .orderBy(desc(setlists.date), desc(setlists.createdAt), desc(setlists.id));
 
-  return toSetlists(database, rows);
+  return toSetlists(database, rows, actor);
 }
 
 /** Returns one setlist with its songs in order; any member of its organization may read it and everyone else gets `not_found`. */
@@ -256,7 +319,7 @@ async function getSetlist(
   input: { setlistId: string },
 ): Promise<Setlist> {
   const row = await requireSetlistRow(database, actor, input.setlistId);
-  const [setlist] = await toSetlists(database, [row]);
+  const [setlist] = await toSetlists(database, [row], actor);
 
   return setlist;
 }
@@ -277,7 +340,7 @@ async function createSetlist(
       date: parseDate(input.date),
     })
     .returning();
-  const [setlist] = await toSetlists(database, [row]);
+  const [setlist] = await toSetlists(database, [row], actor);
 
   return setlist;
 }
@@ -334,12 +397,12 @@ async function updateSetlist(
       .returning();
 
     if (payload.songs) {
-      await reconcileSetlistSongs(transaction, row, payload.songs);
+      await reconcileSetlistSongs(transaction, row, payload.songs, actor);
     }
 
     return row;
   });
-  const [setlist] = await toSetlists(database, [updated]);
+  const [setlist] = await toSetlists(database, [updated], actor);
 
   return setlist;
 }
@@ -366,10 +429,13 @@ async function updateSetlistSong(
       throw new ServiceError("conflict", SETLIST_SONG_REMOVED);
     }
 
+    const musicalKey = changes.key === undefined ? entry.musicalKey : changes.key || null;
+
     await transaction
       .update(setlistSongs)
       .set({
-        musicalKey: changes.key === undefined ? entry.musicalKey : changes.key || null,
+        musicalKey,
+        ...noteKeySetter(entry, musicalKey, actor),
         notes: changes.notes === undefined ? entry.notes : changes.notes || null,
         sectionOrder:
           changes.sectionOrder === undefined ? entry.sectionOrder : changes.sectionOrder || null,
@@ -384,7 +450,7 @@ async function updateSetlistSong(
 
     return row;
   });
-  const [setlist] = await toSetlists(database, [updated]);
+  const [setlist] = await toSetlists(database, [updated], actor);
 
   return setlist;
 }

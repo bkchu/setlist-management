@@ -115,11 +115,14 @@ describe("saves from a device holding an old copy of a setlist", () => {
   it("should refuse a song list built from an old copy and leave the setlist unchanged", async () => {
     const oldCopy = await createFilledSetlist();
     const [first, second] = oldCopy.songs;
-    const current = await updateSetlistSong(context.database, home.owner, {
+
+    await updateSetlistSong(context.database, home.owner, {
       setlistId: oldCopy.id,
       setlistSongId: first.id,
       changes: { key: "E" },
     });
+
+    const current = await read(oldCopy);
 
     await expect(
       updateSetlist(context.database, member, {
@@ -159,11 +162,14 @@ describe("saves from a device holding an old copy of a setlist", () => {
 
   it("should let an old copy rename the setlist without touching its songs", async () => {
     const oldCopy = await createFilledSetlist();
-    const current = await updateSetlistSong(context.database, home.owner, {
+
+    await updateSetlistSong(context.database, home.owner, {
       setlistId: oldCopy.id,
       setlistSongId: oldCopy.songs[0].id,
       changes: { key: "E" },
     });
+
+    const current = await read(oldCopy);
     const renamed = await updateSetlist(context.database, member, {
       setlistId: oldCopy.id,
       payload: { name: "Easter" },
@@ -176,10 +182,13 @@ describe("saves from a device holding an old copy of a setlist", () => {
   it("should refuse to edit a song that has since been removed from the setlist", async () => {
     const oldCopy = await createFilledSetlist();
     const [first, second] = oldCopy.songs;
-    const current = await updateSetlist(context.database, home.owner, {
+
+    await updateSetlist(context.database, home.owner, {
       setlistId: oldCopy.id,
       payload: { expectedUpdatedAt: oldCopy.updatedAt, songs: [second] },
     });
+
+    const current = await read(oldCopy);
 
     await expect(
       updateSetlistSong(context.database, member, {

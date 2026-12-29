@@ -162,6 +162,7 @@ describe("setlists", () => {
       title: "First Song",
       artist: "First Artist",
       key: "G",
+      keyAuthor: { name: "Test member", isYou: true, setAt: expect.any(String) },
       notes: "Open quietly",
       order: 0,
       sectionOrder: undefined,

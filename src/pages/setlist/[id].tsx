@@ -16,13 +16,13 @@ import { useSetlistKeys } from "@/hooks/use-setlist-keys";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { isUnread, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
-import { describeOwnChart, describeOwnKeyChange } from "@/lib/chords/chart-notice";
+import { describeOwnChart } from "@/lib/chords/chart-notice";
 import { isSameKey } from "@/lib/chords/chord";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
+import { isPast, listKeyChanges } from "@/lib/setlist-keys";
 import { isConflictError } from "@/lib/server-fn-error";
 import { SetlistSong, Setlist, Song, SongFile } from "@/types";
-import { startOfDay } from "date-fns";
 import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
   GripVertical,
@@ -33,7 +33,6 @@ import React from "react";
 import { AddSongDialog } from "@/components/setlists/AddSongDialog";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
-import type { KeyChangeLine } from "@/components/setlists/SetlistSongList";
 import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
 import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
 import { getTeamShift } from "@/components/charts/chords/viewer-notice";
@@ -78,7 +77,7 @@ function showSaveError(error: unknown, fallback: string) {
 
 /** Lists the charts a coming setlist needs in another key, so they are ready before anyone opens them. */
 function listUnreadForSetlist(setlist: Setlist | undefined): SongFile[] {
-  if (!setlist || new Date(setlist.date) < startOfDay(new Date())) {
+  if (!setlist || isPast(setlist)) {
     return [];
   }
 
@@ -229,29 +228,18 @@ export function SetlistPage() {
     markKeyUndone,
     changeNotices,
   } = useSetlistKeys(setlist);
-  /** The team keys this person changed on this page, by song id. */
-  const [keyChanges, setKeyChanges] = useState<Record<string, { from: string; to: string }>>({});
-  // Once someone else has changed the key again, there is nothing of this person's to take back.
+  const keyChangeLines = useMemo(
+    () => listKeyChanges(setlist, changeNotices),
+    [setlist, changeNotices]
+  );
   const undoKeys = useMemo(
     () =>
       new Map(
-        Object.entries(keyChanges).flatMap(([songId, { from, to }]) =>
-          from && teamKeys[songId] === to ? [[songId, from] as const] : []
+        [...keyChangeLines].flatMap(([songId, { undoKey }]) =>
+          undoKey ? [[songId, undoKey] as const] : []
         )
       ),
-    [keyChanges, teamKeys]
-  );
-  const keyChangeLines = useMemo(
-    () =>
-      new Map<string, KeyChangeLine>(
-        Object.entries(teamKeys).flatMap(([songId, key]) => {
-          const undoKey = undoKeys.get(songId);
-          const text = undoKey ? describeOwnKeyChange(undoKey, key) : changeNotices.get(songId);
-
-          return text ? [[songId, { text, undoKey }] as const] : [];
-        })
-      ),
-    [teamKeys, undoKeys, changeNotices]
+    [keyChangeLines]
   );
   const readCharts = useReadCharts();
   const handlePickKey = useCallback(
@@ -346,12 +334,7 @@ export function SetlistPage() {
           void handleUndoTeamKey(songId, key);
         }
       },
-      changeNotices: new Map(
-        [...changeNotices].map(([songId, text]) => [
-          songId,
-          keyChangeLines.get(songId)?.text ?? text,
-        ])
-      ),
+      changeNotices,
       droppedCapos,
       lastOwnKeys,
       onSongShown: markKeySeen,
@@ -364,7 +347,6 @@ export function SetlistPage() {
       undoKeys,
       handleUndoTeamKey,
       changeNotices,
-      keyChangeLines,
       droppedCapos,
       lastOwnKeys,
       markKeySeen,
@@ -534,15 +516,8 @@ export function SetlistPage() {
           return;
         }
 
-        const { songId, key: oldKey = "" } = setlistSong;
-
-        setKeyChanges((earlier) => ({
-          ...earlier,
-          [songId]: { from: isSameKey(oldKey, key) ? "" : oldKey, to: key },
-        }));
-
         if (!editScope?.returnSongId) {
-          markKeyChanged(songId, key);
+          markKeyChanged(setlistSong.songId, key);
         }
       } catch (error) {
         showSaveError(error, "Couldn't save the song. Try again.");

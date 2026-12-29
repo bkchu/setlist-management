@@ -115,15 +115,15 @@ function useSetlistKeys(setlist: Setlist | undefined) {
   const changeNotices = useMemo(
     () =>
       new Map(
-        Object.entries(teamKeys).flatMap(([songId, key]) => {
-          const notice = describeChange(memory, songId, key);
+        (setlist?.songs ?? []).flatMap(({ songId, key, keyAuthor }) => {
+          const notice = describeChange(memory, songId, key, keyAuthor);
           const isUndone =
             undone[songId]?.from === memory.seen[songId] && undone[songId]?.to === key;
 
           return notice && !isUndone ? [[songId, notice] as const] : [];
         }),
       ),
-    [memory, teamKeys, undone],
+    [memory, setlist?.songs, undone],
   );
 
   const droppedCapos = useMemo(

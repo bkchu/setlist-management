@@ -20,6 +20,7 @@ export interface User {
 export type {
   Song,
   SongFile,
+  KeyAuthor,
   SetlistSong,
   KeyedSongFiles,
   MusicalKey,

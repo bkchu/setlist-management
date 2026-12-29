@@ -4,18 +4,23 @@ interface SetlistRowLineProps {
   text: string;
   /** The song can't be played like this. */
   isAlert?: boolean;
+  /** Someone else did this and the person has seen it. */
+  isOld?: boolean;
   /** Names what a tap does about it. */
   actionLabel?: string;
   onAction?: () => void;
 }
 
 /** Says one thing about a song in a setlist, with what to do about it beside it. */
-function SetlistRowLine({ text, isAlert, actionLabel, onAction }: SetlistRowLineProps) {
+function SetlistRowLine({ text, isAlert, isOld, actionLabel, onAction }: SetlistRowLineProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
       <p
         role="status"
-        className={cn("text-pretty text-body leading-snug", isAlert ? "text-coral" : "text-fg")}
+        className={cn(
+          "text-pretty text-body leading-snug",
+          isAlert ? "text-coral" : isOld ? "text-fg-muted" : "text-fg",
+        )}
       >
         {text}
       </p>

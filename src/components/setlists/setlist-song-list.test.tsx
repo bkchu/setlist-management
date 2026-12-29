@@ -38,7 +38,7 @@ describe("SetlistSongList", () => {
 
     renderList({
       keyChanges: new Map([
-        ["song", { text: "You changed the key from D to E.", undoKey: "D" }],
+        ["song", { text: "You changed the key from D to E today.", undoKey: "D", isOld: false }],
       ]),
       onUndoKey,
     });
@@ -49,10 +49,12 @@ describe("SetlistSongList", () => {
 
   it("should offer no way back from a change that only has news", () => {
     renderList({
-      keyChanges: new Map([["song", { text: "The team's key changed from D to E." }]]),
+      keyChanges: new Map([
+        ["song", { text: "Sarah Kim changed the key from D to E today.", isOld: false }],
+      ]),
     });
 
-    expect(screen.getByText("The team's key changed from D to E.")).toBeInTheDocument();
+    expect(screen.getByText("Sarah Kim changed the key from D to E today.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 

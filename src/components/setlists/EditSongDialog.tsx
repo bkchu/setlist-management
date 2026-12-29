@@ -18,7 +18,11 @@ import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongNotice } from "@/hooks/use-song-notice";
 import { useSongs } from "@/hooks/use-songs";
 import { pickCharts } from "@/lib/chords/chart-key";
-import { describeSongKey, describeTeamChange } from "@/lib/chords/chart-notice";
+import {
+  describeKeyAuthor,
+  describeSongKey,
+  describeTeamChange,
+} from "@/lib/chords/chart-notice";
 import {
   normalizeSectionOrder,
   SetlistSong,
@@ -177,9 +181,14 @@ export function EditSongDialog({
       return describeSongKey(chartSong, editableSong?.key ?? "");
     }
 
-    return editableSong?.key && hasNewKey
-      ? `The team's key will be ${editableSong.key}.`
-      : lastPlayed;
+    if (editableSong?.key && hasNewKey) {
+      return `The team's key will be ${editableSong.key}.`;
+    }
+
+    const author = describeKeyAuthor(openedSong?.key ?? "", editingSong?.keyAuthor);
+
+    // Who added the song says less about its key than what it was the last time.
+    return editingSong?.keyAuthor?.previousKey ? author : lastPlayed || author;
   };
 
   /** Names the key on the button that saves it, so the last tap holds no surprise. */

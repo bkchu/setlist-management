@@ -1,9 +1,13 @@
+import { addDays, subDays } from "date-fns";
 import { describe, expect, it } from "vitest";
+import type { KeyAuthor, Setlist } from "@/types";
 import {
   describeChange,
   getDroppedCapo,
   getOwnKey,
   hasChosenKey,
+  isPast,
+  listKeyChanges,
   markSeen,
   noteFirstKeys,
   readSetlistKeys,
@@ -114,5 +118,61 @@ describe("getDroppedCapo", () => {
     const seen = noteFirstKeys(NOTHING, { song: "E" });
 
     expect(getDroppedCapo(seen, "song", "F")).toBeUndefined();
+  });
+});
+
+describe("listKeyChanges", () => {
+  const now = new Date();
+  const NEWS = "The team's key changed from D to E.";
+
+  /** Makes a setlist with one song in E and whoever put it there. */
+  function makeSetlist(author?: Partial<KeyAuthor>, date = addDays(now, 3)): Setlist {
+    const keyAuthor = author && { isYou: false, setAt: now.toISOString(), ...author };
+
+    return {
+      date: date.toISOString(),
+      songs: [{ songId: "song", key: "E", keyAuthor }],
+    } as unknown as Setlist;
+  }
+
+  const getLine = (setlist: Setlist, news?: string) =>
+    listKeyChanges(setlist, new Map(news ? [["song", news]] : [])).get("song");
+
+  it("should give the way back only to whoever changed the key", () => {
+    expect(getLine(makeSetlist({ isYou: true, previousKey: "D" }))).toEqual({
+      text: "You changed the key from D to E today.",
+      undoKey: "D",
+      isOld: false,
+    });
+    expect(getLine(makeSetlist({ name: "Sarah Kim", previousKey: "D" }), NEWS)).toEqual({
+      text: "Sarah Kim changed the key from D to E today.",
+      undoKey: undefined,
+      isOld: false,
+    });
+  });
+
+  it("should quiet someone else's change once its chart was seen", () => {
+    expect(getLine(makeSetlist({ name: "Sarah Kim", previousKey: "D" }))?.isOld).toBe(true);
+  });
+
+  it("should fall back to what this device noticed when nobody noted who it was", () => {
+    expect(getLine(makeSetlist(), NEWS)).toEqual({
+      text: NEWS,
+      undoKey: undefined,
+      isOld: false,
+    });
+  });
+
+  it("should have no line for a first key, or for another name of the same key", () => {
+    expect(getLine(makeSetlist({ isYou: true }))).toBeUndefined();
+    expect(getLine(makeSetlist({ isYou: true, previousKey: "Fb" }))).toBeUndefined();
+  });
+
+  it("should leave a setlist that is over alone, and count today's as coming", () => {
+    const author = { isYou: true, previousKey: "D" };
+
+    expect(getLine(makeSetlist(author, subDays(now, 1)), NEWS)).toBeUndefined();
+    expect(getLine(makeSetlist(author, now))).toBeDefined();
+    expect(isPast({ date: new Date(2026, 11, 28, 0, 0).toISOString() }, new Date(2026, 11, 28, 23))).toBe(false);
   });
 });

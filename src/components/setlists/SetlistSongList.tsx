@@ -39,6 +39,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { OwnChart } from "@/lib/chords/chart-notice";
+import type { KeyChangeLine } from "@/lib/setlist-keys";
 import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
 import type { RowState } from "@/types/setlist-readiness";
@@ -88,12 +89,6 @@ interface SetlistSongRowProps {
   ownChart?: OwnChart;
   onUseTeamKey?: (songId: string) => void;
 }
-
-type KeyChangeLine = {
-  text: string;
-  /** The key from before, which one tap gives back to everyone. */
-  undoKey?: string;
-};
 
 const SetlistSongRow = React.memo(function SetlistSongRow({
   song,
@@ -248,6 +243,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
             {keyChange ? (
               <SetlistRowLine
                 text={keyChange.text}
+                isOld={keyChange.isOld}
                 actionLabel={
                   keyChange.undoKey ? `Back to ${keyChange.undoKey} for everyone` : undefined
                 }
@@ -490,4 +486,3 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   );
 });
 
-export type { KeyChangeLine };

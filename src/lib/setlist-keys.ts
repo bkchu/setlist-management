@@ -1,5 +1,7 @@
+import { startOfDay } from "date-fns";
 import { describeKeyChange } from "@/lib/chords/chart-notice";
 import { getCapoFret, isOpenShape, isSameKey, listCapoShapes } from "@/lib/chords/chord";
+import type { KeyAuthor, Setlist } from "@/types";
 
 /** `key` names the shapes someone plays with a capo; it is the same as `teamKey` for someone who chose to play without one. */
 type OwnKey = {
@@ -19,6 +21,15 @@ type DroppedCapo = {
   fret?: number;
   /** The key of the shapes that gives, or without a capo the shapes they played before. */
   shapeKey: string;
+};
+
+/** What a song's row says about the last change of the team's key. */
+type KeyChangeLine = {
+  text: string;
+  /** The key from before, which one tap gives back to everyone. */
+  undoKey?: string;
+  /** Someone else made it, and this person has seen the song's chart since. */
+  isOld: boolean;
 };
 
 const STORAGE_PREFIX = "setlist-keys:";
@@ -93,10 +104,11 @@ function describeChange(
   memory: SetlistKeyMemory,
   songId: string,
   teamKey: string | undefined,
+  author?: KeyAuthor,
 ): string | undefined {
   const seenKey = memory.seen[songId];
 
-  return seenKey && teamKey ? describeKeyChange(seenKey, teamKey) : undefined;
+  return seenKey && teamKey ? describeKeyChange(seenKey, teamKey, author) : undefined;
 }
 
 /** Finds what someone does with the capo they lost to the team's new key and have not heard about yet: the same shapes low on the neck, else none where that is easy, else the lowest open shapes. */
@@ -157,15 +169,47 @@ function setOwnKey(
   };
 }
 
+/** Tells whether a setlist is over, so nothing about it needs anyone anymore. */
+function isPast({ date }: Pick<Setlist, "date">, now = new Date()): boolean {
+  return new Date(date) < startOfDay(now);
+}
+
+/** Lists the last change of each song's key in a coming setlist, by song id. Only whoever made it gets the way back, or anyone could take the leader's key from the team with one tap. */
+function listKeyChanges(
+  setlist: Setlist | undefined,
+  changeNotices: ReadonlyMap<string, string>,
+): Map<string, KeyChangeLine> {
+  if (!setlist || isPast(setlist)) {
+    return new Map();
+  }
+
+  return new Map(
+    setlist.songs.flatMap(({ songId, key = "", keyAuthor }) => {
+      const oldKey = keyAuthor?.previousKey;
+      const change = oldKey && key ? describeKeyChange(oldKey, key, keyAuthor) : undefined;
+      const isOwn = Boolean(change && keyAuthor?.isYou);
+      const news = changeNotices.get(songId);
+      const text = change ?? news;
+      const isOld = !isOwn && !news;
+
+      return text
+        ? [[songId, { text, isOld, undoKey: isOwn ? oldKey : undefined }] as const]
+        : [];
+    }),
+  );
+}
+
 export {
   describeChange,
   getDroppedCapo,
   getOwnKey,
   hasChosenKey,
+  isPast,
+  listKeyChanges,
   markSeen,
   noteFirstKeys,
   readSetlistKeys,
   saveSetlistKeys,
   setOwnKey,
 };
-export type { DroppedCapo, SetlistKeyMemory, TeamKeys };
+export type { DroppedCapo, KeyChangeLine, SetlistKeyMemory, TeamKeys };

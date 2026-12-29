@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChartReadingSummary } from "@/types/chart-reading";
 import {
   countDoubts,
+  describeKeyAuthor,
   describeKeyChange,
   describeKeyDoubt,
   describeOwnChart,
@@ -251,6 +252,36 @@ describe("describeKeyChange", () => {
   it("should not call another name for the same key a change", () => {
     expect(describeKeyChange("D", "E")).toBe("The team's key changed from D to E.");
     expect(describeKeyChange("F#", "Gb")).toBeUndefined();
+  });
+
+  it.each([
+    [{ name: "Sarah Kim", isYou: false }, "Sarah Kim changed the key from D to E yesterday."],
+    [{ name: "Sarah Kim", isYou: true }, "You changed the key from D to E yesterday."],
+    [{ isYou: false }, "The team's key changed from D to E yesterday."],
+  ])("should say who changed it and when: %o", (author, text) => {
+    const setAt = new Date(2026, 11, 27, 9).toISOString();
+
+    expect(describeKeyChange("D", "E", { ...author, setAt }, new Date(2026, 11, 28, 21))).toBe(text);
+  });
+});
+
+describe("describeKeyAuthor", () => {
+  const now = new Date(2026, 11, 28, 21);
+  const setAt = new Date(2026, 11, 28, 9).toISOString();
+
+  it("should say who picked the key, and what it was before when it changed", () => {
+    const author = { name: "Sarah Kim", isYou: false, setAt };
+
+    expect(describeKeyAuthor("E", { ...author, previousKey: "D" }, now)).toBe(
+      "Sarah Kim changed it from D to E today.",
+    );
+    expect(describeKeyAuthor("E", author, now)).toBe("Sarah Kim picked E today.");
+    expect(describeKeyAuthor("E", { ...author, isYou: true }, now)).toBe("You picked E today.");
+  });
+
+  it("should say nothing when nobody knows who it was", () => {
+    expect(describeKeyAuthor("E", undefined, now)).toBe("");
+    expect(describeKeyAuthor("E", { isYou: false, setAt, previousKey: "D" }, now)).toBe("");
   });
 });
 

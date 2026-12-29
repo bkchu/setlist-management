@@ -140,11 +140,22 @@ export interface Song {
   }>;
 }
 
+/** Who picked the team's key of a song in a setlist, and when; the name is missing once that person's account is gone. */
+export interface KeyAuthor {
+  name?: string;
+  isYou: boolean;
+  setAt: string;
+  /** What the key was until then; missing on a song's first key. */
+  previousKey?: string;
+}
+
 export interface SetlistSong
   extends Omit<Song, "id" | "createdAt" | "updatedAt"> {
   id: string;
   songId: string;
   order: number;
+  /** Missing on keys picked before this was kept. */
+  keyAuthor?: KeyAuthor;
   notes?: string;
   sectionOrder?: SectionOrder;
   song: Pick<

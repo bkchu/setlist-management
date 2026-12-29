@@ -1,6 +1,6 @@
 import { isSameDay, subDays } from "date-fns";
 import { formatDayWithYear } from "@/lib/dates";
-import type { SongFile } from "@/types";
+import type { KeyAuthor, SongFile } from "@/types";
 import {
   isMovable,
   isReadingStatus,
@@ -282,25 +282,6 @@ function describePreview(shownKey: string, end: "leave this page" | "close this 
   return `Only you see it in ${shownKey}, until you ${end}.`;
 }
 
-/** Says that the team's key changed, or returns undefined when it is the same key under another name. */
-function describeKeyChange(oldKey: string, newKey: string): string | undefined {
-  return isSameKey(oldKey, newKey)
-    ? undefined
-    : `The team's key changed from ${oldKey} to ${newKey}.`;
-}
-
-/** Tells someone about the change of the team's key they made. */
-function describeOwnKeyChange(oldKey: string, newKey: string): string {
-  return `You changed the key from ${oldKey} to ${newKey}.`;
-}
-
-type OwnChart = {
-  /** Says that it was this person's doing, and when. */
-  text: string;
-  /** Names what a tap does to undo it. */
-  undoLabel: string;
-};
-
 /** Names a day the way people say it, to follow what happened then. */
 function describeDay(date: Date, now: Date): string {
   if (isSameDay(date, now)) {
@@ -311,6 +292,51 @@ function describeDay(date: Date, now: Date): string {
     ? "yesterday"
     : `on ${formatDayWithYear(date, "MMM d", now)}`;
 }
+
+/** Names who set a key, or returns undefined when nobody knows anymore. */
+function nameAuthor(author: KeyAuthor | undefined): string | undefined {
+  return author?.isYou ? "You" : author?.name;
+}
+
+/** Says who changed the team's key and when, or returns undefined when it is the same key under another name. */
+function describeKeyChange(
+  oldKey: string,
+  newKey: string,
+  author?: KeyAuthor,
+  now = new Date(),
+): string | undefined {
+  if (isSameKey(oldKey, newKey)) {
+    return undefined;
+  }
+
+  const who = nameAuthor(author);
+  const what = who ? `${who} changed the key` : "The team's key changed";
+  const day = author ? describeDay(new Date(author.setAt), now) : "";
+
+  return `${[what, "from", oldKey, "to", newKey, day].filter(Boolean).join(" ")}.`;
+}
+
+/** Says who picked the key the team plays in now, when, and what it was before; nothing when nobody knows. */
+function describeKeyAuthor(key: string, author: KeyAuthor | undefined, now = new Date()): string {
+  const who = nameAuthor(author);
+
+  if (!author || !who) {
+    return "";
+  }
+
+  const day = describeDay(new Date(author.setAt), now);
+
+  return author.previousKey
+    ? `${who} changed it from ${author.previousKey} to ${key} ${day}.`
+    : `${who} picked ${key} ${day}.`;
+}
+
+type OwnChart = {
+  /** Says that it was this person's doing, and when. */
+  text: string;
+  /** Names what a tap does to undo it. */
+  undoLabel: string;
+};
 
 /** Tells someone on the setlist about the capo they picked, and how to undo it; nothing for someone who plays what the team plays. */
 function describeOwnChart(
@@ -330,10 +356,10 @@ function describeOwnChart(
 
 export {
   countDoubts,
+  describeKeyAuthor,
   describeKeyChange,
   describeKeyDoubt,
   describeOwnChart,
-  describeOwnKeyChange,
   describePreview,
   describeSongKey,
   describeStuckForPlayer,
