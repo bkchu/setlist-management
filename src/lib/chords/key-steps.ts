@@ -1,6 +1,6 @@
 import { AVAILABLE_KEYS } from "@/types";
 import type { MusicalKey } from "@/types";
-import { getKeySemitone, isSameKey } from "./chord";
+import { isSameKey } from "./chord";
 
 const KEYS_UPWARD: MusicalKey[] = [
   "C",
@@ -31,14 +31,4 @@ function getOtherSpelling(key: string): MusicalKey | undefined {
   return AVAILABLE_KEYS.find((label) => label !== key && isSameKey(label, key));
 }
 
-/** Counts the half steps from one key to another the shorter way around: above 0 is up, below 0 is down. */
-function countHalfSteps(from: string, to: string): number {
-  const half = KEYS_UPWARD.length / 2;
-  const distance =
-    ((getKeySemitone(to) ?? 0) - (getKeySemitone(from) ?? 0) + KEYS_UPWARD.length) %
-    KEYS_UPWARD.length;
-
-  return distance > half ? distance - KEYS_UPWARD.length : distance;
-}
-
-export { countHalfSteps, getOtherSpelling, listPitches };
+export { getOtherSpelling, listPitches };

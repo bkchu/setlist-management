@@ -1,54 +1,59 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SetlistRowChip } from './SetlistRowChip';
+import { SetlistRowBlocker, SetlistRowDoubt, SetlistRowKey } from './SetlistRowChip';
 
-describe('SetlistRowChip', () => {
-  it('renders the key letter when readiness is ready', () => {
-    render(<SetlistRowChip state={{ kind: 'ready', key: 'E' }} onResolveBlocker={vi.fn()} />);
-    expect(screen.getByText('E')).toBeInTheDocument();
+describe('SetlistRowKey', () => {
+  it.each([
+    [{ kind: 'ready', key: 'E' }, "Team's key E. Change it for everyone"],
+    [{ kind: 'no-key' }, "Set the team's key"],
+  ] as const)('should open the key picker from %o and say who that is for', async (state, name) => {
+    const onPickKey = vi.fn();
+    render(<SetlistRowKey state={state} onPickKey={onPickKey} />);
+
+    await userEvent.click(screen.getByRole('button', { name }));
+    expect(onPickKey).toHaveBeenCalledOnce();
+  });
+});
+
+describe('SetlistRowBlocker', () => {
+  it.each([
+    [{ kind: 'no-chart', key: 'E' }, 'No chart yet.', 'Add chart'],
+    [{ kind: 'wrong-key', key: 'G', chartKey: 'E' }, 'The chart is in E, not G.', 'See options'],
+    [{ kind: 'wrong-key', key: 'G' }, 'The chart may not be in G.', 'See options'],
+  ] as const)('should say what is wrong with %o and open the chart', async (state, text, action) => {
+    const onFixChart = vi.fn();
+    render(<SetlistRowBlocker state={state} onFixChart={onFixChart} />);
+
+    expect(screen.getByText(text).className).toMatch(/coral/);
+    await userEvent.click(screen.getByRole('button', { name: action }));
+    expect(onFixChart).toHaveBeenCalledOnce();
   });
 
-  it('renders "+ key" chip when readiness is no-key, with button role and aria-label', async () => {
-    const onResolve = vi.fn();
-    render(<SetlistRowChip state={{ kind: 'no-key' }} onResolveBlocker={onResolve} />);
+  it.each([{ kind: 'no-key' }, { kind: 'ready', key: 'E' }, { kind: 'reading', key: 'E' }] as const)(
+    'should show nothing for %o',
+    (state) => {
+      const { container } = render(<SetlistRowBlocker state={state} onFixChart={vi.fn()} />);
 
-    const chip = screen.getByRole('button', { name: /set a key/i });
-    expect(chip).toHaveTextContent('+');
-    expect(chip).toHaveTextContent('key');
+      expect(container).toBeEmptyDOMElement();
+    }
+  );
+});
 
-    await userEvent.click(chip);
-    expect(onResolve).toHaveBeenCalledWith('pick-key');
+describe('SetlistRowDoubt', () => {
+  it('should stay quiet, because the song can be played', async () => {
+    const onCheck = vi.fn();
+    render(<SetlistRowDoubt count={4} onCheck={onCheck} />);
+
+    expect(screen.getByText("The app isn't sure of 4 chords.").className).not.toMatch(/coral/);
+    await userEvent.click(screen.getByRole('button', { name: 'Check them' }));
+    expect(onCheck).toHaveBeenCalledOnce();
   });
 
-  it('renders "no chart" chip when readiness is no-chart, with button role and aria-label that includes the key', async () => {
-    const onResolve = vi.fn();
-    render(<SetlistRowChip state={{ kind: 'no-chart', key: 'E' }} onResolveBlocker={onResolve} />);
+  it('should not call one chord them', () => {
+    render(<SetlistRowDoubt count={1} onCheck={vi.fn()} />);
 
-    const chip = screen.getByRole('button', { name: /add a chart for e/i });
-    expect(chip).toHaveTextContent('no chart');
-
-    await userEvent.click(chip);
-    expect(onResolve).toHaveBeenCalledWith('add-chart');
-  });
-
-  it('should open the song from its key and the chords from what is left to check', async () => {
-    const onResolve = vi.fn();
-    const onCheckChords = vi.fn();
-    render(
-      <SetlistRowChip
-        state={{ kind: 'ready', key: 'E', checkCount: 4 }}
-        onResolveBlocker={onResolve}
-        onCheckChords={onCheckChords}
-      />
-    );
-
-    await userEvent.click(screen.getByRole('button', { name: 'Check 4 chords' }));
-    expect(onCheckChords).toHaveBeenCalledOnce();
-    expect(onResolve).not.toHaveBeenCalled();
-
-    await userEvent.click(screen.getByRole('button', { name: /key e/i }));
-    expect(onResolve).toHaveBeenCalledWith('pick-key');
-    expect(onCheckChords).toHaveBeenCalledOnce();
+    expect(screen.getByText("The app isn't sure of 1 chord.")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check it' })).toBeInTheDocument();
   });
 });

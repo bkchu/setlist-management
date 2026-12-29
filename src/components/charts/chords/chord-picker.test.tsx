@@ -23,12 +23,12 @@ describe("ChordPicker", () => {
     expect(findNameSpot("G").y).toBeLessThan(120);
   });
 
-  it("should name only the chords that differ from what the page prints", () => {
+  it("should name only the chords nobody is sure of", () => {
     render(
       <ChordPicker
         chords={[
           { ...makeChord("a", "G", [100, 100, 115, 120]), isSure: true },
-          { ...makeChord("b", "D", [200, 100, 215, 120]), isSure: true, printed: "Db" },
+          { ...makeChord("b", "D", [200, 100, 215, 120]), printed: "Db" },
         ]}
         onSelect={vi.fn()}
       />,

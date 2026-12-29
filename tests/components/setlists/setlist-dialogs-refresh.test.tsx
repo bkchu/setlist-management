@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
 import { SetlistForm } from "@/components/setlists/setlist-form";
-import type { Setlist, SetlistSong } from "@/types";
+import type { Setlist, SetlistSong, SongFile } from "@/types";
 
 vi.mock("react-pdf", () => ({
   Document: () => null,
@@ -68,6 +68,70 @@ describe("EditSongDialog", () => {
     );
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByPlaceholderText(/skip verse 2/i)).toHaveValue("Skip the bridge");
+  });
+
+  it("should say that a new key is for everyone and that nobody gets a message, before it is saved", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EditSongDialog
+          editingSong={setlistSong}
+          part="key"
+          lastPlayed="Last played Nov 21, in C."
+          onOpenChange={vi.fn()}
+          onSave={onSave}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole("dialog", { name: "Change key for everyone" })).toBeInTheDocument();
+    expect(screen.getByText("Last played Nov 21, in C.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change key" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "E" }));
+    expect(screen.getByText("The app won't message the team, so let them know.")).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change to E" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("entry-1", { key: "E" }));
+  });
+
+  it("should ask before it moves the team to the key of a chart that can't change", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const sheetMusic: SongFile = {
+      id: "chart",
+      name: "chart.png",
+      path: "chart.png",
+      type: "image/png",
+      size: 1,
+      createdAt: "",
+      updatedAt: "",
+      reading: { status: "sheet_music", key: "G", unsureCount: 0, misprintCount: 0 },
+    };
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EditSongDialog
+          editingSong={{ ...setlistSong, song: { ...setlistSong.song, keyedFiles: { G: [sheetMusic] } } }}
+          part="chart"
+          onOpenChange={vi.fn()}
+          onSave={onSave}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(
+      screen.getByText("This chart is in G. The app can't change printed notes to D."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a chart in D" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change team's key to G" }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Change key for everyone" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change to G" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("entry-1", { key: "G" }));
   });
 });
 

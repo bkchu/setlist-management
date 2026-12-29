@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeRowReadiness, listChartsToCheck } from './setlist-readiness';
+import { computeRowReadiness, findChordDoubt } from './setlist-readiness';
 import type { SetlistSong } from '@/types/song';
 import type { ChartReadingSummary } from '@/types/chart-reading';
 
@@ -23,16 +23,15 @@ function makeSetlistSong(overrides: Partial<SetlistSong>): SetlistSong {
   } as SetlistSong;
 }
 
-describe('listChartsToCheck', () => {
-  const makeReadSong = (songId: string, unsureCounts: number[], reading = {}) =>
+describe('findChordDoubt', () => {
+  const makeReadSong = (unsureCounts: number[], reading = {}, key = 'E') =>
     makeSetlistSong({
-      songId,
-      key: 'E',
+      key,
       song: {
         ...makeSetlistSong({}).song,
         keyedFiles: {
           G: unsureCounts.map((unsureCount, index) => ({
-            id: `${songId}-${index}`,
+            id: `page-${index}`,
             name: 'a.png',
             path: 'p',
             type: 'image/png',
@@ -51,19 +50,21 @@ describe('listChartsToCheck', () => {
       } as SetlistSong['song'],
     });
 
-  it('should list every chart with unsure chords in playing order, leaving out songs whose key comes first', () => {
-    expect(
-      listChartsToCheck([
-        makeReadSong('first', [2, 0, 1]),
-        makeReadSong('sure', [0]),
-        makeReadSong('doubtful', [3], { status: 'review', key: 'C' }),
-        makeReadSong('last', [1]),
-      ])
-    ).toEqual([
-      { songId: 'first', fileId: 'first-0' },
-      { songId: 'first', fileId: 'first-2' },
-      { songId: 'last', fileId: 'last-0' },
-    ]);
+  it('should find the first page with guessed chords, and how many', () => {
+    expect(findChordDoubt(makeReadSong([0, 2, 1]))).toMatchObject({
+      chart: { id: 'page-1' },
+      count: 2,
+    });
+    expect(findChordDoubt(makeReadSong([0]))).toBeUndefined();
+  });
+
+  it('should count only what the page itself has wrong when it is played in its own key', () => {
+    expect(findChordDoubt(makeReadSong([3], {}, 'G'))).toBeUndefined();
+    expect(findChordDoubt(makeReadSong([3], { misprintCount: 3 }, 'G'))?.count).toBe(3);
+  });
+
+  it('should leave out chords nobody sees because the chart is stuck in another key', () => {
+    expect(findChordDoubt(makeReadSong([2], { status: 'sheet_music' }))).toBeUndefined();
   });
 });
 
@@ -109,33 +110,23 @@ describe('computeRowReadiness', () => {
       );
 
     it.each([
-      [undefined, 'wrong-key'],
-      ['ready', 'ready'],
-      ['reading', 'reading'],
-      ['sheet_music', 'wrong-key'],
-      ['failed', 'wrong-key'],
-    ] as const)('should turn a %s reading into %s', (status, kind) => {
-      expect(readG(status)).toEqual({ kind, key: 'E' });
+      [undefined, { kind: 'wrong-key', key: 'E', chartKey: 'G' }],
+      ['ready', { kind: 'ready', key: 'E' }],
+      ['review', { kind: 'ready', key: 'E' }],
+      ['reading', { kind: 'reading', key: 'E' }],
+      ['sheet_music', { kind: 'wrong-key', key: 'E', chartKey: 'G' }],
+      ['failed', { kind: 'wrong-key', key: 'E', chartKey: 'G' }],
+    ] as const)('should turn a %s reading into %o', (status, readiness) => {
+      expect(readG(status)).toEqual(readiness);
     });
 
-    it('should be ready with chords to check when only chords are unsure', () => {
-      expect(readG('review', { unsureCount: 3 })).toEqual({ kind: 'ready', key: 'E', checkCount: 3 });
-    });
-
-    it('should count only the chords the page has wrong when it is played in its own key', () => {
-      const details = { unsureCount: 3, misprintCount: 2 };
-
-      expect(readG('review', details, 'G')).toEqual({ kind: 'ready', key: 'G', checkCount: 2 });
-      expect(readG('review', { unsureCount: 3 }, 'G')).toEqual({ kind: 'ready', key: 'G' });
-    });
-
-    it('should not ask for a check nobody can make on a chart with sheet music', () => {
-      expect(readG('sheet_music', { misprintCount: 1 }, 'G')).toEqual({ kind: 'ready', key: 'G' });
-    });
-
-    it('should ask which key it is when the page and the saved key disagree', () => {
-      expect(readG('review', { key: 'C' })).toEqual({ kind: 'which-key', key: 'E' });
-      expect(readG('review', { key: 'C' }, 'G')).toEqual({ kind: 'which-key', key: 'G' });
+    it('should go by the chords on the page when the chart was saved under another key', () => {
+      expect(readG('review', { key: 'E' })).toEqual({ kind: 'ready', key: 'E' });
+      expect(readG('sheet_music', { key: 'E' }, 'G')).toEqual({
+        kind: 'wrong-key',
+        key: 'G',
+        chartKey: 'E',
+      });
     });
   });
 
@@ -341,21 +332,29 @@ import type { SetlistAppearance, RowMemo } from '@/types/setlist-readiness';
 describe('computeRowMemo', () => {
   const now = new Date(2026, 4, 20);
 
-  it('returns new-song heads-up when there are no appearances', () => {
+  it('should call a song without appearances new', () => {
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), [], now);
-    expect(memo).toEqual({ kind: 'headsup', variant: 'new-song', text: 'New for the team' });
+    expect(memo).toEqual({ kind: 'neutral', variant: 'new-song', text: 'New for the team' });
   });
 
-  it('returns key-changed heads-up when most recent appearance had a different key', () => {
+  it('should keep the key of last time out of the row, for when someone picks a key', () => {
     const appearances: SetlistAppearance[] = [
       { setlistId: 's1', date: new Date(2026, 3, 12), key: 'G' },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
     expect(memo).toEqual({
-      kind: 'headsup',
-      variant: 'key-changed',
-      text: 'Last played Apr 12, in G',
+      kind: 'neutral',
+      text: 'Last played Apr 12',
+      withKey: 'Last played Apr 12, in G.',
     });
+  });
+
+  it('should not say that a setlist nobody has played yet was played', () => {
+    const appearances: SetlistAppearance[] = [
+      { setlistId: 's1', date: new Date(2026, 4, 24), key: 'G' },
+    ];
+    const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
+    expect(memo).toEqual({ kind: 'neutral', text: 'Also on May 24' });
   });
 
   it('returns neutral memo when most recent appearance had the same key', () => {
@@ -380,19 +379,14 @@ describe('computeRowMemo', () => {
       { setlistId: 'old', date: new Date(2026, 3, 12), key: 'G' },
     ];
     const memo = computeRowMemo(makeSetlistSong({ key: 'E' }), appearances, now);
-    expect(memo.kind).toBe('headsup');
-    if (memo.kind === 'headsup') {
-      expect(memo.text).toContain('May 10');
-      expect(memo.text).toContain('A');
-    }
+    expect(memo).toMatchObject({ withKey: 'Last played May 10, in A.' });
   });
 });
 
 import { applyAllNewSuppression } from './setlist-readiness';
 
 describe('applyAllNewSuppression', () => {
-  const newSong: RowMemo = { kind: 'headsup', variant: 'new-song', text: 'New for the team' };
-  const keyChanged: RowMemo = { kind: 'headsup', variant: 'key-changed', text: 'Last played Apr 12, in G' };
+  const newSong: RowMemo = { kind: 'neutral', variant: 'new-song', text: 'New for the team' };
   const neutral: RowMemo = { kind: 'neutral', text: 'Apr 12 · E' };
 
   it('suppresses every new-song memo when historicalCount < 3 and all memos are new-song', () => {
@@ -407,13 +401,7 @@ describe('applyAllNewSuppression', () => {
     expect(result).toEqual(memos);
   });
 
-  it('does not suppress when memos include non-new-song variants', () => {
-    const memos = [newSong, keyChanged];
-    const result = applyAllNewSuppression(memos, 0);
-    expect(result).toEqual(memos);
-  });
-
-  it('does not suppress when memos include neutral variants', () => {
+  it('does not suppress when the team knows one of the songs', () => {
     const memos = [newSong, neutral];
     const result = applyAllNewSuppression(memos, 0);
     expect(result).toEqual(memos);

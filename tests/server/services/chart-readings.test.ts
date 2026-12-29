@@ -207,8 +207,17 @@ describe("chart readings", () => {
     expect(reading.pages.map((saved) => saved.page)).toEqual([1, 2]);
   });
 
+  it("should end as sheet_music when one page is, and still file the chart under its key", async () => {
+    const { songId, file } = await createChart();
+
+    await readChart(file, createFindings(), createFindings({ kind: "sheet_music", chords: [] }));
+
+    const song = await getSong(context.database, member, { songId });
+
+    expect(song.keyedFiles?.D?.[0].reading).toMatchObject({ status: "sheet_music", unsureCount: 0 });
+  });
+
   it.each([
-    ["sheet_music", [createFindings(), createFindings({ kind: "sheet_music", chords: [] })]],
     ["no_chords", [createFindings({ kind: "no_chords", chords: [] })]],
     ["no_chords", [createFindings({ chords: [] })]],
   ] as const)("should end as %s and leave the chart without a key", async (status, pages) => {
@@ -463,7 +472,7 @@ describe("chart readings", () => {
     expect(keyedFiles?.G).toHaveLength(2);
   });
 
-  it("should ask which key is right when the chords do not match the filed key, and leave the team's keys alone", async () => {
+  it("should name the key the chords are in whatever the chart is filed under, and leave the team's keys alone", async () => {
     const { songId, file } = await createChart("G");
     const created = await createSetlist(context.database, member, {
       organizationId: home.organizationId,
@@ -476,7 +485,7 @@ describe("chart readings", () => {
     });
 
     await readChart(file, createFindings({ key: "D" }));
-    expect(await findReading(file)).toMatchObject({ status: "review", key: "D" });
+    expect(await findReading(file)).toMatchObject({ status: "ready", key: "D" });
 
     await setChartKey(context.database, member, { songFileId: file.id, musicalKey: "D" });
 
@@ -654,7 +663,7 @@ describe("chart readings", () => {
   });
 
   it("should still count a stopped reading as failed after someone sets the page's key", async () => {
-    const { file } = await createChart("G");
+    const { songId, file } = await createChart("G");
 
     await startChartReading(context.database, member, { songFileId: file.id, pageCount: 1 });
     await context.database
@@ -663,6 +672,9 @@ describe("chart readings", () => {
     await setChartKey(context.database, member, { songFileId: file.id, musicalKey: "A" });
 
     expect((await findReading(file)).status).toBe("failed");
+    expect(await getSong(context.database, member, { songId })).toMatchObject({
+      keyedFiles: { A: [{ id: file.id }] },
+    });
   });
 
   it("should give a long chart more time with every page that comes in", async () => {

@@ -10,6 +10,7 @@ const editChords = vi.hoisted(() => vi.fn());
 const listReadings = vi.hoisted(() => vi.fn());
 const onClose = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
+const dismissToasts = vi.hoisted(() => vi.fn());
 
 vi.mock("@/server/functions/chart-readings", () => ({
   editChartChordsFn: editChords,
@@ -18,7 +19,7 @@ vi.mock("@/server/functions/chart-readings", () => ({
 }));
 vi.mock("react-pdf", () => ({ Document: () => null, Page: () => null }));
 vi.mock("@/lib/pdf-worker", () => ({}));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("sonner", () => ({ toast: { dismiss: dismissToasts, error: toastError } }));
 
 const FILE_ID = "6982f653-c11f-4f58-a9fc-3cca9a523e7d";
 
@@ -87,9 +88,17 @@ describe("ChartChordEditor", () => {
     onClose.mockReset();
     listReadings.mockReset().mockResolvedValue([reading]);
     toastError.mockReset();
+    dismissToasts.mockReset();
   });
 
-  it("should ask about each unsure chord, then say who sees the answers and stay open to undo", async () => {
+  it("should put away messages from the page behind, which would lie over the question", async () => {
+    await openEditor();
+
+    expect(dismissToasts).toHaveBeenCalledOnce();
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/Changes here are for everyone\./);
+  });
+
+  it("should ask about each unsure chord, then say it is saved and stay open to undo", async () => {
     const [page] = reading.pages;
 
     await openEditor();
@@ -119,7 +128,7 @@ describe("ChartChordEditor", () => {
     ]);
     fireEvent.click(await screen.findByRole("button", { name: "Yes, Bm7" }));
 
-    expect(await screen.findByText(/saved for the whole team/i)).toBeInTheDocument();
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(editChords).toHaveBeenCalledTimes(2));
     listReadings.mockResolvedValue([
@@ -155,7 +164,7 @@ describe("ChartChordEditor", () => {
     await openEditor({ ...reading, pages: [{ ...page, chords: page.chords.slice(0, 2) }] });
     fireEvent.click(await screen.findByRole("button", { name: "Yes, D/F#" }));
 
-    expect(await screen.findByText(/saving for the whole team/i)).toBeInTheDocument();
+    expect(await screen.findByText("Saving.")).toBeInTheDocument();
     act(() => onlineManager.setOnline(false));
     expect(screen.getByText(/you're offline, so this isn't saved yet/i)).toBeInTheDocument();
     act(() => onlineManager.setOnline(true));
@@ -164,7 +173,7 @@ describe("ChartChordEditor", () => {
       { ...reading, pages: [{ ...page, chords: [page.chords[0], { ...page.chords[1], isSure: true }] }] },
     ]);
     finishSaving();
-    expect(await screen.findByText(/saved for the whole team/i)).toBeInTheDocument();
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
 
   it("should ask once for all unsure chords that were read the same", async () => {
@@ -186,23 +195,29 @@ describe("ChartChordEditor", () => {
     );
   });
 
-  it("should ask once about chords left in another key, and let them be answered one by one", async () => {
+  it.each([
+    ["the key they were left in", ["C/E", "Am7"], "The rest of the chart is in D. These 2 are still in C."],
+    ["no key when they come from different ones", ["C/E", "Gm7"], "The rest of the chart is in D. These 2 are still in another key."],
+  ])("should ask once about chords left over, naming %s", async (_name, printed, text) => {
     const [page] = reading.pages;
-    const leftOver = page.chords.map((chord) =>
-      chord.isSure ? chord : { ...chord, printed: "C" },
-    );
+    const [sure, ...unsure] = page.chords;
+    const leftOver = unsure.map((chord, index) => ({ ...chord, printed: printed[index] }));
 
-    await openEditor({ ...reading, pages: [{ ...page, chords: leftOver }] });
-    expect(await screen.findByRole("button", { name: "Yes, change all 2" })).toBeInTheDocument();
+    await openEditor({ ...reading, pages: [{ ...page, chords: [sure, ...leftOver] }] });
 
-    fireEvent.click(screen.getByRole("button", { name: "Check one by one" }));
-    expect(screen.getByText("Change C to D/F#?")).toBeInTheDocument();
-    expect(screen.getByText(/the rest of the chart is in D\. This one looks left over/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Yes, D/F#" }));
+    expect(await screen.findByText("These 2 chords look wrong")).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Fix all 2" }));
 
     await waitFor(() =>
       expect(editChords).toHaveBeenCalledWith({
-        data: { songFileId: FILE_ID, edits: [{ type: "confirm", id: "first" }] },
+        data: {
+          songFileId: FILE_ID,
+          edits: [
+            { type: "confirm", id: "first" },
+            { type: "confirm", id: "second" },
+          ],
+        },
       }),
     );
   });
@@ -224,8 +239,8 @@ describe("ChartChordEditor", () => {
     listReadings.mockResolvedValue([
       { ...reading, pages: [{ ...page, chords: leftOver.map((chord) => ({ ...chord, isSure: true })) }] },
     ]);
-    fireEvent.click(await screen.findByRole("button", { name: "Yes, change all 2" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fix all 2" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo all 2" }));
 
     await waitFor(() =>
       expect(editChords).toHaveBeenLastCalledWith({
@@ -249,7 +264,7 @@ describe("ChartChordEditor", () => {
     );
 
     await openEditor({ ...reading, pages: [{ ...page, chords: leftOver }] });
-    fireEvent.click(await screen.findByRole("button", { name: "No, keep them all" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Leave them as they are" }));
 
     await waitFor(() =>
       expect(editChords).toHaveBeenCalledWith({
@@ -264,7 +279,7 @@ describe("ChartChordEditor", () => {
     );
   });
 
-  it("should list each change once, with how many chords it covers, and fix all of those together", async () => {
+  it("should list each change once, with how many chords it covers, and the rest on request", async () => {
     const [page] = reading.pages;
     const names = ["E", "E", "B", "A", "F#m", "C#m", "G#m", "B/D#"];
     const chords = names.map((name, index) => ({
@@ -274,13 +289,10 @@ describe("ChartChordEditor", () => {
 
     await openEditor({ ...reading, pages: [{ ...page, chords }] });
 
-    expect(await screen.findByRole("button", { name: "Fix D to E, 2 chords" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Fix A/C# to B/D#, 1 chord" })).not.toBeInTheDocument();
+    expect((await screen.findByText("E", { selector: "span" })).textContent).toBe("D → E ×2");
+    expect(screen.queryByText("B/D#", { selector: "span" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "2 more" }));
-    expect(screen.getByRole("button", { name: "Fix A/C# to B/D#, 1 chord" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Fix D to E, 2 chords" }));
-    expect(screen.getByText("What should these 2 chords be?")).toBeInTheDocument();
+    expect(screen.getByText("B/D#", { selector: "span" }).textContent).toBe("A/C# → B/D#");
   });
 
   it("should keep a name that is being typed when another chord is tapped", async () => {
@@ -288,7 +300,7 @@ describe("ChartChordEditor", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "No" }));
     fireEvent.change(screen.getByLabelText("Chord"), { target: { value: "Gsus" } });
-    fireEvent.click(page, { clientX: 57, clientY: 55 });
+    fireEvent.click(page, { clientX: 257, clientY: 55 });
 
     expect(screen.getByLabelText("Chord")).toHaveValue("Gsus");
   });
@@ -315,8 +327,32 @@ describe("ChartChordEditor", () => {
     );
   });
 
+  it("should leave settled chords alone until someone wants to change one, with one way out", async () => {
+    const [page] = reading.pages;
+    const picker = await openEditor({ ...reading, pages: [{ ...page, chords: page.chords.slice(0, 2) }] });
+
+    listReadings.mockResolvedValue([
+      { ...reading, pages: [{ ...page, chords: page.chords.slice(0, 2).map((chord) => ({ ...chord, isSure: true })) }] },
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, D/F#" }));
+    await screen.findByText("Saved.");
+    expect(screen.getByRole("button", { name: "Close" })).toHaveClass("hidden");
+
+    fireEvent.click(picker, { clientX: 57, clientY: 55 });
+    expect(screen.queryByLabelText("Chord")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change a chord" }));
+    expect(screen.getByText("Saved. Tap a chord to change it.")).toBeInTheDocument();
+    fireEvent.click(picker, { clientX: 57, clientY: 55 });
+    expect(screen.getByLabelText("Chord")).toBeInTheDocument();
+  });
+
   it("should pick the chord nearest to a tap, and save its new name", async () => {
-    const page = await openEditor();
+    const [settled] = reading.pages;
+    const page = await openEditor({
+      ...reading,
+      pages: [{ ...settled, chords: settled.chords.map((chord) => ({ ...chord, isSure: true })) }],
+    });
 
     fireEvent.click(page, { clientX: 70, clientY: 65 });
     fireEvent.change(screen.getByLabelText("Chord"), { target: { value: "Gsus4" } });
@@ -379,7 +415,7 @@ describe("ChartChordEditor", () => {
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(await screen.findByRole("button", { name: "Yes, D/F#" })).toBeInTheDocument();
-    expect(screen.queryByText(/saved for the whole team/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back to the last answer" })).not.toBeInTheDocument();
   });
 });

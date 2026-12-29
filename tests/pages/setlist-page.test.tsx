@@ -73,10 +73,10 @@ vi.mock('@/hooks/use-settings', () => ({
 // Mock the setlist API hooks
 // ------------------------------------------------------------------
 
-// song-great: key=E, keyedFiles has E → ready. Was played in G last time → heads-up "in G → now E"
-// song-holy: no key → no-key blocker
+// song-great: key=E, keyedFiles has E → ready. Was played in G last time, which its row leaves out
+// song-holy: no key → "Set key"
 // song-bethany: key=E, keyedFiles has E → ready. No past appearance → "New for the team"
-// song-with: key=E, but keyedFiles only has G → wrong-key blocker "not in E"
+// song-with: key=E, but keyedFiles only has G → "The chart is in G, not E."
 
 vi.mock('@/api/setlists/get', () => ({
   useGetSetlist: () => ({
@@ -169,7 +169,7 @@ vi.mock('@/api/setlists/get', () => ({
 vi.mock('@/api/setlists/list', () => ({
   useGetSetlistsByOrganization: () => ({
     // 3 past setlists → historicalCount=3 ≥ threshold → suppression disabled
-    // past-1 has Great Are You Lord played in G → key-changed memo for sls-1
+    // past-1 has Great Are You Lord played in G → "Last played" memo for sls-1
     // song-bethany has no past appearance → "New for the team" memo
     data: [
       {
@@ -259,29 +259,26 @@ function renderWithProviders() {
 }
 
 describe('SetlistPage Phase A', () => {
-  it('renders 4 songs and reports 2 need attention', async () => {
+  it('should count the songs and leave what is wrong to their rows', async () => {
     await renderWithProviders();
-    // "4 songs" appears in both the heading area and the status strip — check that at least one is present
-    const songCountEls = await screen.findAllByText(/4 songs/);
-    expect(songCountEls.length).toBeGreaterThanOrEqual(1);
-    // The "2 need attention" label appears in the status strip
-    expect(screen.getByText(/2 need attention/i)).toBeInTheDocument();
+
+    expect((await screen.findAllByText(/4 songs/)).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/attention/i)).not.toBeInTheDocument();
   });
 
-  it('renders blocker chips with their action verbs', async () => {
+  it('should say on its row what a song is missing, with what to do about it', async () => {
     await renderWithProviders();
-    // song-holy has no key → "+ key" chip
-    expect(await screen.findByRole('button', { name: /set a key/i })).toBeInTheDocument();
-    // song-with has key E but only a G chart nobody read → "not in E" chip
-    expect(screen.getByRole('button', { name: /chart can't be shown in e/i })).toBeInTheDocument();
+
+    expect(await screen.findByRole('button', { name: "Set the team's key" })).toBeInTheDocument();
+    expect(screen.getByText('The chart is in G, not E.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See options' })).toBeInTheDocument();
   });
 
-  it('renders heads-up memo for key change and for new-song', async () => {
+  it('should say when a song was last played without a second key in the row', async () => {
     await renderWithProviders();
-    // Great Are You Lord was played in G, now E → the memo names the old key
-    expect(await screen.findByText(/^Last played .+, in G$/)).toBeInTheDocument();
-    // Make Me a Bethany has no past appearance → "New for the team"
-    expect(screen.getByText(/New for the team/)).toBeInTheDocument();
+
+    expect(await screen.findByText(/^Last played [A-Z][a-z]+ \d+(, \d{4})?$/)).toBeInTheDocument();
+    expect(screen.getAllByText('New for the team').length).toBeGreaterThanOrEqual(1);
   });
 
   it('does not render the legacy "View files" toolbar button', async () => {

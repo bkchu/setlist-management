@@ -702,7 +702,8 @@ async function saveChartKey(
     .set({ musicalKey, updatedAt: new Date() })
     .where(eq(songFiles.id, songFileId));
 
-  if (!row) {
+  // A reading that was left halfway counts as failed by its age, and a key says nothing about its pages.
+  if (!row || row.status === "reading") {
     return;
   }
 
@@ -713,8 +714,7 @@ async function saveChartKey(
   await transaction
     .update(chartReadings)
     .set({
-      // A reading that was left halfway counts as failed by its age, and a key says nothing about its pages.
-      ...(row.status === "reading" ? {} : { updatedAt: new Date() }),
+      updatedAt: new Date(),
       ...(isRead ? { ...summarizePages(row.pages), musicalKey: chordKey } : {}),
     })
     .where(eq(chartReadings.songFileId, songFileId));

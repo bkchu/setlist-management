@@ -35,7 +35,6 @@ export type CountdownLabel =
 
 export interface SetlistSummary {
   songCount: number;
-  needsAttention: number;
   /** Songs whose chart is on its way to the team's key. */
   changing: number;
   countdown: CountdownLabel | null;

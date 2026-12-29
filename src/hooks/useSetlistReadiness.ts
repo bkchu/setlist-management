@@ -8,7 +8,6 @@ import {
   computeRowMemo,
   computeRowReadiness,
   findChordDoubt,
-  isBlocked,
 } from '@/lib/setlist-readiness';
 import { formatSetlistCountdown } from '@/lib/dates';
 import type { Setlist } from '@/types/setlist';
@@ -64,15 +63,10 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
 
     const rows = new Map<string, RowState>();
     const isComing = setlistDate >= today;
-    let needsAttention = 0;
     let changing = 0;
 
     songs.forEach((setlistSong, index) => {
       const readiness = computeRowReadiness(setlistSong);
-
-      if (isBlocked(readiness)) {
-        needsAttention += 1;
-      }
 
       if (readiness.kind === 'reading') {
         changing += 1;
@@ -89,7 +83,6 @@ function useSetlistReadiness(setlist: Setlist): ReadinessResult {
       rowsBySetlistSongId: rows,
       summary: {
         songCount: songs.length,
-        needsAttention,
         changing,
         countdown: formatSetlistCountdown(setlistDate, today),
       },

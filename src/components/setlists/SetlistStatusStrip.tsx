@@ -20,8 +20,6 @@ function SetlistStatusStrip({
 }: SetlistStatusStripProps) {
   const songCountLabel = `${summary.songCount} ${summary.songCount === 1 ? 'song' : 'songs'}`;
 
-  // With something to fix, the coral button in its row is the only thing that stands out.
-
   return (
     <div
       className={cn(

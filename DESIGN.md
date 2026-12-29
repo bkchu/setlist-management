@@ -366,14 +366,15 @@ An S drawn in parallel honey lines (`#E8AA4E`) on a superellipse tile. It replac
 
 One name for each thing, on every screen. Say what happened, then what to do next.
 
-- **Chart**: the uploaded PDF or photo. Not "file", "page" or "chord sheet".
-- **Written in D**: the key of the chords on the uploaded chart. Not "page key", and not "original key", which musicians take for the key of the recording.
+- **Chart**: the uploaded PDF or photo. Not "file", "page", "sheet music" or "chord sheet".
+- **Team's key**: the key everyone plays the song in. The large letter, in the setlist and on the chart, is always this one, and it always has these words under it.
+- **Chart in D**: the key of the chords on the uploaded chart. The app goes by those chords, not by the key the chart was saved under. "Fix key" in the chart's menu is the only place to correct it.
 - **Original**: the chart as it was uploaded, with nothing drawn over it.
-- **The song's key**, also "the team's key": the key everyone plays the song in. The large letter in the viewer is always this one. A key someone picks in the viewer is theirs alone, and the text says "Only you see this."
-- **Something a person changed** says so: who did it, when, and a button that undoes it. "You switched your chart to E today." with "Back to C", never "You play E chords", which reads like a fact about the song.
-- **A shapes, capo 3**: what someone with a capo plays. Never "in A" and never "A, capo 3": both read as if the song were in A.
-- **For the whole team**: said wherever an answer or a change reaches other people. Not "for everyone".
-- **Check** chords the app is unsure of, marked "?". **Fix** a chord or a key that is wrong. **Set** a key that is missing.
-- **Remove** a chart. Not "delete".
+- **Capo 3**, with "A shapes" under it: what one guitarist plays. Never "in A" and never "A, capo 3", which read as if the song were in A. In a setlist a person can only pick a capo; another key can only be looked at, on the song page and in quick access.
+- **Everyone** or **only you**: said wherever a change reaches others, or doesn't. A button that changes something for the team ends with "for everyone". Not "for the whole team".
+- **A change says who made it and when**: "You changed the key from C to E today." "You picked capo 4 (C shapes) today, just for you." Never "You play E chords", which reads like a fact about the song.
+- **Check** chords the app isn't sure of, marked "?". **Fix** a chord or a key that is wrong. **Set** a key that is missing. **Remove** a chart. Not "delete".
 - Errors start with "Couldn't" and end with the next step: "Couldn't save the key. Try again."
-- Buttons name what happens: "Check chords", "Remove chart", "Written in E".
+- Buttons name what happens: "Back to C for everyone", "Use capo 4", "Remove chart".
+- **One sentence, one button.** A message says one thing that is the case and offers one thing to do about it. When the button is the other way to do it, it starts with "Or", or the two read as opposite orders. Red is only for a song that can't be played as it is.
+- **Whoever changed the team's key can take it back in one tap.** Everyone else goes through "Change for everyone", because undoing someone else's choice should take a thought.
