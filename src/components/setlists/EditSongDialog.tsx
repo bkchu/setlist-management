@@ -187,7 +187,6 @@ export function EditSongDialog({
                 onSelect={handleKeyChange}
                 uploadedKeys={listUploadedKeys(songInDb?.keyedFiles)}
                 teamKey={openedSong?.key || undefined}
-                isForTeam
                 doubtfulKeys={pick.files.flatMap(listDoubtfulKeys)}
                 detail={
                   notice?.wait ? notice.text : describePickedKey()

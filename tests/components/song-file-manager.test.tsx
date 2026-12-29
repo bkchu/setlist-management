@@ -122,6 +122,17 @@ function renderManager(song: Song) {
   });
 }
 
+/** Picks a key from the list behind the selected one. */
+function pickKey(key: string) {
+  const list = screen.queryByRole('button', { name: /all keys/, expanded: false });
+
+  if (list) {
+    fireEvent.click(list);
+  }
+
+  fireEvent.click(screen.getByRole('button', { name: key }));
+}
+
 describe('SongFileManager', () => {
   beforeEach(() => {
     readings.clear();
@@ -224,10 +235,10 @@ describe('SongFileManager', () => {
 
       expect(screen.queryByText('A/C#')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+      pickKey('A');
       expect(screen.getByText('A/C#')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'G, original' }));
+      pickKey('G, original');
       expect(screen.queryByText('A/C#')).not.toBeInTheDocument();
     });
 
@@ -237,7 +248,7 @@ describe('SongFileManager', () => {
       renderManager(makeSong({ G: [makeReadFile({ status: 'review', unsureCount: 1 })] }));
 
       expect(screen.queryByRole('button', { name: 'Check chords' })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+      pickKey('A');
 
       expect(screen.getByText('A/C#?')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Check chords' })).toBeInTheDocument();
@@ -248,9 +259,9 @@ describe('SongFileManager', () => {
       renderManager(
         makeSong({ G: [makeReadFile({ status: 'review', key: 'D' })] })
       );
-      fireEvent.click(screen.getByRole('button', { name: 'A' }));
 
-      expect(screen.queryByText('A/C#')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /all keys/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Keys' })).not.toBeInTheDocument();
       expect(screen.getByText(/your answer is for the whole team/i)).toBeInTheDocument();
     });
 
@@ -271,7 +282,7 @@ describe('SongFileManager', () => {
       renderManager(makeSong({ G: [makeReadFile({ status: 'failed' })] }));
 
       expect(readChart).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+      pickKey('A');
 
       await waitFor(() => expect(readChart).toHaveBeenCalledTimes(1));
       fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
@@ -282,10 +293,10 @@ describe('SongFileManager', () => {
       readChart.mockReturnValue(new Promise(() => undefined));
       renderManager(makeSong({ G: [makeReadFile()] }));
 
-      fireEvent.click(screen.getByRole('button', { name: 'A' }));
+      pickKey('A');
       expect(await screen.findByText(/changing to A/i)).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'D' }));
+      pickKey('D');
       expect(await screen.findByText(/changing to D/i)).toBeInTheDocument();
       expect(readChart).toHaveBeenCalledTimes(1);
     });
@@ -445,7 +456,7 @@ describe('SongFileManager', () => {
 
       const outgoingImage = screen.getByAltText('g.png');
 
-      fireEvent.click(screen.getByRole('button', { name: 'E, original' }));
+      pickKey('E, original');
 
       const incomingImage = screen.getByAltText('e.png');
 

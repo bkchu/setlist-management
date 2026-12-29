@@ -599,6 +599,7 @@ export function FileViewer({
     return isMovable(slide)
       ? {
           label: unsureCount > 0 ? `Check ${pluralize(unsureCount, "chord")}` : "Fix chords",
+          hasUnsure: unsureCount > 0,
           onOpen: () => setCheckedFileId(slide.id),
         }
       : undefined;
@@ -849,17 +850,17 @@ export function FileViewer({
                     hasDrawnChords(currentSlide)
                       ? {
                           isShown: isOriginalShown,
-                          onToggle: () =>
-                            setOriginalSongId(isOriginalShown ? undefined : currentSlide.song_id),
+                          onShow: () => setOriginalSongId(currentSlide.song_id),
                         }
                       : undefined
                   }
-                  chords={
-                    viewerNotice?.notice.actions.some(({ type }) => type === "check")
+                  chords={getChordsEntry(currentSlide)}
+                  // Chords to check can wait; the panel keeps those under "More".
+                  notice={
+                    timedNotice?.wait || timedNotice?.actions[0]?.type === "check"
                       ? undefined
-                      : getChordsEntry(currentSlide)
+                      : noticeLine
                   }
-                  notice={timedNotice?.wait ? undefined : noticeLine}
                   isNoticeResting={isNoticeResting}
                   waitText={timedNotice?.wait ? timedNotice.text : undefined}
                   penTap={penTap}

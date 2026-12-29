@@ -160,16 +160,20 @@ function countFrets(teamKey: string, shapeKey: string): number | undefined {
     : (team - shape + SEMITONES_PER_OCTAVE) % SEMITONES_PER_OCTAVE;
 }
 
-/** Tells whether a key's chords are the open shapes every guitarist knows. */
-function isOpenShape(key: string): boolean {
-  return OPEN_SHAPES.includes(key);
-}
-
 /** Returns the fret a capo goes on so shapes in one key sound in the team's key, or undefined when that is no capo or too high to play. */
 function getCapoFret(teamKey: string, shapeKey: string): number | undefined {
   const fret = countFrets(teamKey, shapeKey);
 
   return fret && fret > 0 && fret <= HIGHEST_CAPO ? fret : undefined;
+}
+
+/** Lists the open shapes every guitarist knows that a capo turns into a key, the lowest fret first. */
+function listCapoShapes(teamKey: string): Array<{ key: string; fret: number }> {
+  return OPEN_SHAPES.flatMap((key) => {
+    const fret = getCapoFret(teamKey, key);
+
+    return fret ? [{ key, fret }] : [];
+  }).sort((first, second) => first.fret - second.fret);
 }
 
 export {
@@ -178,8 +182,8 @@ export {
   getKeySemitone,
   isChord,
   isLabelForKey,
-  isOpenShape,
   isSameKey,
+  listCapoShapes,
   transposeChord,
 };
 export type { KeyShift };

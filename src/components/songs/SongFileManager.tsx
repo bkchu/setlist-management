@@ -40,7 +40,6 @@ import {
   isMovable,
   isUnread,
   listCharts,
-  listDoubtfulKeys,
   needsKeyAnswer,
 } from "@/lib/chords/chart-key";
 import { getChartNotice, getFixedReason } from "@/lib/chords/chart-notice";
@@ -448,10 +447,6 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
       return notice.text;
     }
 
-    if (openedFile && needsKeyAnswer(openedFile)) {
-      return "First, set the key this chart is written in.";
-    }
-
     if (!shownKey) {
       if (openedFile && isBeingRead(openedFile)) {
         return "Finding its key, about 12 seconds.";
@@ -467,7 +462,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
     }
 
     return isAtOriginal
-      ? `Written in ${shownKey}. Tap another key to see the chart in it.`
+      ? `Written in ${shownKey}. Try it in another key.`
       : [describePreview(openedFile?.musicalKey, shownKey), "Only a preview."]
           .filter(Boolean)
           .join(" ");
@@ -586,14 +581,14 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
                   </Button>
                 ) : null}
               </div>
-            ) : (
+            ) : openedFile && needsKeyAnswer(openedFile) ? null : (
               <KeyPicker
                 className="py-3"
-                // The key on the page is just what nobody is sure of.
-                selectedKey={openedFile && needsKeyAnswer(openedFile) ? "" : shownKey}
+                isCollapsible
+                homeKey={openedFile?.musicalKey}
+                selectedKey={shownKey}
                 onSelect={handlePreviewKey}
                 uploadedKeys={uploadedKeys}
-                doubtfulKeys={openedFile ? listDoubtfulKeys(openedFile) : []}
                 detail={getKeyDetail()}
                 isWaiting={Boolean(notice?.wait)}
               />
