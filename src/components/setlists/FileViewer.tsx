@@ -675,7 +675,7 @@ export function FileViewer({
               // On a phone the top corner is out of the thumb's reach and lies on the chart's first line.
               !isToolbarOpen &&
                 !isKeyPanelOpen &&
-                "max-[559px]:bottom-[calc(12px+env(safe-area-inset-bottom))]! max-[559px]:top-auto! max-[559px]:h-14! max-[559px]:w-14! max-[559px]:rounded-xl max-[559px]:shadow-ambient-modal",
+                "max-[559px]:bottom-[calc(12px+env(safe-area-inset-bottom))]! max-[559px]:top-auto! max-[559px]:h-14! max-[559px]:w-[46px]! max-[559px]:rounded-xl max-[559px]:shadow-ambient-modal",
             ),
         }}
         onEscapeKeyDown={(eventArgs) => {
@@ -850,7 +850,7 @@ export function FileViewer({
                 onPointerUp={penTap.onPointerUp}
                 onClickCapture={penTap.onClickCapture}
                 onClick={() => setIsToolbarOpen(true)}
-                className="absolute bottom-3 right-2 z-60 inline-flex h-14 w-14 max-[559px]:right-[72px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0"
+                className="absolute bottom-3 right-2 z-60 inline-flex h-14 w-14 max-[559px]:right-[60px] max-[559px]:w-[46px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0"
               >
                 <PenLineIcon className="h-5 w-5" strokeWidth={1.75} />
               </button>
@@ -864,7 +864,7 @@ export function FileViewer({
                 onPointerUp={penTap.onPointerUp}
                 onClickCapture={penTap.onClickCapture}
                 onClick={() => setIsVideoOpen(true)}
-                className="absolute bottom-3 right-[72px] z-60 inline-flex h-14 w-14 max-[559px]:right-[136px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0"
+                className="absolute bottom-3 right-[72px] z-60 inline-flex h-14 w-14 max-[559px]:right-[112px] max-[559px]:w-[46px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0"
               >
                 <PlayIcon className="h-5 w-5" strokeWidth={1.75} />
               </button>
