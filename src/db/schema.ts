@@ -60,6 +60,8 @@ const songs = pgTable(
     artist: text("artist").notNull().default(""),
     notes: text("notes"),
     defaultSectionOrder: jsonb("default_section_order").$type<StoredSection[]>(),
+    youtubeId: text("youtube_id"),
+    youtubeStartSeconds: integer("youtube_start_seconds"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -118,6 +120,7 @@ const setlistSongs = pgTable(
     keySetAt: timestamp("key_set_at", { withTimezone: true }),
     notes: text("notes"),
     sectionOrder: jsonb("section_order").$type<StoredSection[]>(),
+    // null follows the song's own video, and an empty text means none in this setlist
     youtubeId: text("youtube_id"),
     youtubeStartSeconds: integer("youtube_start_seconds"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

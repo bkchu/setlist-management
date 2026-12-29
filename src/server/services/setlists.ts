@@ -1,10 +1,11 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Database, DatabaseOrTransaction, Transaction } from "@/db/client";
 import { setlistSongs, setlists, songs, user } from "@/db/schema";
-import type { KeyAuthor, SectionOrder, Setlist, SetlistSong, SongVideo } from "@/types";
+import type { KeyAuthor, SectionOrder, Setlist, SetlistSong, SetlistVideoChange } from "@/types";
 import { isUuid, requireMembership, requireRowMembership } from "./access";
 import type { Actor } from "./access";
 import { ServiceError } from "./errors";
+import { applyVideoChange, toOwnVideo, toSongVideo } from "./song-video";
 import { loadSongFileRows, toSong } from "./songs";
 import type { SongFileRow, SongRow } from "./songs";
 
@@ -17,9 +18,8 @@ type SetlistSongValues = Pick<
   | "musicalKey"
   | "notes"
   | "sectionOrder"
-  | "youtubeId"
-  | "youtubeStartSeconds"
 >;
+type VideoValues = Partial<Pick<SetlistSongRow, "youtubeId" | "youtubeStartSeconds">>;
 
 type KeySetValues = Pick<SetlistSongRow, "previousKey" | "keySetBy" | "keySetAt">;
 
@@ -31,14 +31,15 @@ type SetlistSongInput = {
   key?: string | null;
   notes?: string | null;
   sectionOrder?: SectionOrder | null;
-  video?: SongVideo | null;
+  /** Counts only for a song that is being added; one that is in the setlist already keeps its video. */
+  videoChange?: SetlistVideoChange;
 };
 type UpdateSetlistPayload = Partial<Pick<Setlist, "name" | "date">> & {
   songs?: SetlistSongInput[];
   /** The `updatedAt` of the copy the song list was built from; required with `songs`. */
   expectedUpdatedAt?: string;
 };
-type SetlistSongChanges = Partial<Pick<SetlistSongInput, "key" | "notes" | "sectionOrder" | "video">>;
+type SetlistSongChanges = Partial<Pick<SetlistSongInput, "key" | "notes" | "sectionOrder" | "videoChange">>;
 
 const SETLIST_NOT_FOUND = "Setlist not found";
 const SETLIST_CHANGED = "This setlist changed. Try again.";
@@ -81,30 +82,14 @@ function noteKeySetter(
   };
 }
 
-/** Keeps the stored video when the sender named none, so an app from before videos existed can't clear it. */
-function toVideoValues(
-  video: SongVideo | null | undefined,
-  row: SetlistSongRow | undefined,
-): Pick<SetlistSongValues, "youtubeId" | "youtubeStartSeconds"> {
-  if (video === undefined) {
-    return {
-      youtubeId: row?.youtubeId ?? null,
-      youtubeStartSeconds: row?.youtubeStartSeconds ?? null,
-    };
-  }
-
-  return {
-    youtubeId: video?.youtubeId ?? null,
-    youtubeStartSeconds: video?.startSeconds ?? null,
-  };
-}
-
 function toSetlistSong(
   row: SetlistSongRow,
   songRow: SongRow,
   fileRows: SongFileRow[],
   keyAuthor: KeyAuthor | undefined,
 ): SetlistSong {
+  const ownVideo = toOwnVideo(row);
+
   return {
     id: row.id,
     songId: row.songId,
@@ -115,9 +100,8 @@ function toSetlistSong(
     notes: row.notes || "",
     order: row.position,
     sectionOrder: (row.sectionOrder as SectionOrder | null) || undefined,
-    video: row.youtubeId
-      ? { youtubeId: row.youtubeId, startSeconds: row.youtubeStartSeconds ?? 0 }
-      : undefined,
+    video: ownVideo === undefined ? toSongVideo(songRow) : (ownVideo ?? undefined),
+    ownVideo,
     song: toSong(songRow, fileRows),
   };
 }
@@ -220,8 +204,6 @@ function hasChanged(row: SetlistSongRow, values: SetlistSongValues): boolean {
     row.position !== values.position ||
     row.musicalKey !== values.musicalKey ||
     row.notes !== values.notes ||
-    row.youtubeId !== values.youtubeId ||
-    row.youtubeStartSeconds !== values.youtubeStartSeconds ||
     JSON.stringify(row.sectionOrder) !== JSON.stringify(values.sectionOrder)
   );
 }
@@ -229,7 +211,7 @@ function hasChanged(row: SetlistSongRow, values: SetlistSongValues): boolean {
 async function insertSetlistSongs(
   transaction: Transaction,
   setlistId: string,
-  inserts: Array<{ id?: string; values: SetlistSongValues }>,
+  inserts: Array<{ id?: string; values: SetlistSongValues & VideoValues }>,
   actor: Actor,
 ): Promise<void> {
   if (inserts.length === 0) {
@@ -283,9 +265,9 @@ async function reconcileSetlistSongs(
   const existingById = new Map(existing.map((row) => [row.id, row]));
   const matchedIds = new Set<string>();
   const updates: Array<{ id: string; values: SetlistSongValues & Partial<KeySetValues> }> = [];
-  const inserts: Array<{ id?: string; values: SetlistSongValues }> = [];
+  const inserts: Array<{ id?: string; values: SetlistSongValues & VideoValues }> = [];
 
-  incoming.forEach((song, index) => {
+  for (const [index, song] of incoming.entries()) {
     const row = song.id && !matchedIds.has(song.id) ? existingById.get(song.id) : undefined;
     const values: SetlistSongValues = {
       songId: song.songId,
@@ -293,7 +275,6 @@ async function reconcileSetlistSongs(
       musicalKey: song.key || null,
       notes: song.notes || null,
       sectionOrder: song.sectionOrder || null,
-      ...toVideoValues(song.video, row),
     };
 
     if (row) {
@@ -308,10 +289,13 @@ async function reconcileSetlistSongs(
     } else {
       inserts.push({
         id: isUuid(song.id) && !existingById.has(song.id) ? song.id : undefined,
-        values,
+        values: {
+          ...values,
+          ...(await applyVideoChange(transaction, song.songId, song.videoChange)),
+        },
       });
     }
-  });
+  }
 
   const removedIds = existing.filter((row) => !matchedIds.has(row.id)).map((row) => row.id);
 
@@ -461,6 +445,13 @@ async function updateSetlistSong(
     }
 
     const musicalKey = changes.key === undefined ? entry.musicalKey : changes.key || null;
+    // Before the setlist's song is written, because a past one gets a copy of the song's old video first.
+    const videoValues = await applyVideoChange(
+      transaction,
+      entry.songId,
+      changes.videoChange,
+      entry,
+    );
 
     await transaction
       .update(setlistSongs)
@@ -470,7 +461,7 @@ async function updateSetlistSong(
         notes: changes.notes === undefined ? entry.notes : changes.notes || null,
         sectionOrder:
           changes.sectionOrder === undefined ? entry.sectionOrder : changes.sectionOrder || null,
-        ...toVideoValues(changes.video, entry),
+        ...videoValues,
       })
       .where(eq(setlistSongs.id, entry.id));
 

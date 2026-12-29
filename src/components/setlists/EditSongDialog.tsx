@@ -23,8 +23,11 @@ import {
   describeSongKey,
   describeTeamChange,
 } from "@/lib/chords/chart-notice";
+import { describeSaveError } from "@/lib/server-fn-error";
 import type { LastNotes } from "@/lib/song-notes";
 import { normalizeSectionOrder, SetlistSong } from "@/types";
+import { useSaveProblem } from "@/hooks/use-save-problem";
+import { useVideoDraft } from "@/hooks/use-video-draft";
 import type { LastVideo } from "@/lib/song-video";
 import { Loader2Icon } from "lucide-react";
 import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
@@ -32,7 +35,10 @@ import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
 const NO_SONG = {};
 
 interface EditSongDialogProps {
+  /** The setlist's song as it was when the dialog opened. */
   editingSong: SetlistSong | null;
+  /** The setlist's own video as it is now, which someone else may change while the dialog is open. */
+  ownVideo?: SetlistSong["ownVideo"];
   /** Shows only what someone came for: the key, what keeps the song from being played, or the notes. */
   part?: "key" | "chart" | "notes";
   /** Says when the song was last played in another key. */
@@ -65,15 +71,12 @@ function getChanges(
     changes.sectionOrder = edited.sectionOrder;
   }
 
-  if (JSON.stringify(edited.video) !== JSON.stringify(opened.video)) {
-    changes.video = edited.video ?? null;
-  }
-
   return changes;
 }
 
 export function EditSongDialog({
   editingSong,
+  ownVideo,
   part,
   lastPlayed = "",
   lastVideos,
@@ -88,6 +91,15 @@ export function EditSongDialog({
   );
   const [openedSong, setOpenedSong] = useState<Partial<SetlistSong> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const songInDb = editingSong
+    ? songs.find((s) => s.id === editingSong.songId)
+    : null;
+  const video = useVideoDraft({
+    songVideo: (songInDb ?? editingSong?.song)?.video,
+    ownVideo,
+  });
+  const { videoChange, reset: resetVideo } = video;
+  const { problem, setProblem } = useSaveProblem(Boolean(video.clash));
   // Set by whoever would rather change the team's key than the chart, which is asked the same way as any other change of it.
   const [isKeyPicked, setIsKeyPicked] = useState(false);
   const isKeyOnly = part === "key" || (part === "chart" && isKeyPicked);
@@ -96,6 +108,7 @@ export function EditSongDialog({
 
   useEffect(() => {
     setIsKeyPicked(false);
+    setProblem("");
 
     if (editingSong) {
       // A message from the last save would lie over the Save button.
@@ -111,27 +124,33 @@ export function EditSongDialog({
 
       setOpenedSong(opened);
       setEditableSong(opened);
+      resetVideo();
     } else {
       setOpenedSong(null);
       setEditableSong(null);
     }
-  }, [editingSong]);
+  }, [editingSong, resetVideo, setProblem]);
+
+  const changes: SetlistSongChanges =
+    openedSong && editableSong
+      ? { ...getChanges(openedSong, editableSong), ...(videoChange ? { videoChange } : {}) }
+      : {};
+  const hasChanges = Object.keys(changes).length > 0;
 
   const handleSave = async () => {
     if (openedSong && editableSong?.id) {
-      const changes = getChanges(openedSong, editableSong);
-
-      if (Object.keys(changes).length === 0) {
+      if (!hasChanges) {
         onOpenChange(false);
         return;
       }
 
       setIsSaving(true);
+      setProblem("");
       try {
         await onSave(editableSong.id, changes);
         onOpenChange(false);
-      } catch {
-        // The page has said why; staying open keeps what was typed.
+      } catch (error) {
+        setProblem(describeSaveError(error, "Couldn't save the song. Try again."));
       } finally {
         setIsSaving(false);
       }
@@ -145,15 +164,8 @@ export function EditSongDialog({
     }
   };
 
-  const songInDb = editingSong
-    ? songs.find((s) => s.id === editingSong.songId)
-    : null;
-
   const chartSong = songInDb ?? editingSong?.song ?? NO_SONG;
   const { pick, notice } = useSongNotice(chartSong, editableSong?.key ?? "");
-  const hasChanges = Boolean(
-    openedSong && editableSong && Object.keys(getChanges(openedSong, editableSong)).length > 0,
-  );
   const hasNewKey = Boolean(editableSong?.key) && editableSong?.key !== openedSong?.key;
   // Until the chart is dealt with, the only buttons are the ones that do that.
   const isChartOpen = isChartOnly && (pick.files.length === 0 || Boolean(notice?.isStuck));
@@ -199,11 +211,18 @@ export function EditSongDialog({
   };
 
   return (
-    <Dialog open={!!editingSong} onOpenChange={(open) => onOpenChange(open)}>
+    <Dialog open={!!editingSong} onOpenChange={(open) => !isSaving && onOpenChange(open)}>
       <DialogContent
-        className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto"
+        className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto outline-hidden!"
         // A tap beside the dialog is easy to make by accident, and would drop what was changed.
         onInteractOutside={(eventArgs) => hasChanges && eventArgs.preventDefault()}
+        // The first thing in it is a key, and a ring around C reads as if the key was changed.
+        onOpenAutoFocus={(eventArgs) => {
+          if (!part) {
+            eventArgs.preventDefault();
+            (eventArgs.currentTarget as HTMLElement).focus();
+          }
+        }}
         // One way out is enough where there are buttons at the bottom.
         closeProps={isChartOpen ? undefined : { className: "hidden" }}
       >
@@ -218,7 +237,7 @@ export function EditSongDialog({
               ? `${editingSong?.song.title}, in this setlist.`
               : isNotesOnly
                 ? "How you play it in this setlist."
-                : "Changes here are for everyone."}
+                : "The whole team sees these changes."}
           </DialogDescription>
         </DialogHeader>
 
@@ -243,8 +262,7 @@ export function EditSongDialog({
             {part ? null : (
               <SongVideoField
                 key={editingSong.id}
-                video={editableSong.video}
-                onChange={(video) => setEditableSong((prev) => ({ ...prev, video }))}
+                state={video}
                 songTitle={editingSong.song.title}
                 lastVideo={lastVideos?.get(editingSong.songId)}
               />
@@ -274,7 +292,12 @@ export function EditSongDialog({
             )}
 
             {isChartOpen ? null : (
-              <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
+              <div className="sticky -bottom-5 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
+                {problem ? (
+                  <p role="alert" className="mb-1.5 w-full text-body text-coral">
+                    {problem}
+                  </p>
+                ) : null}
                 {isChartOnly ? null : (
                   <DialogClose asChild>
                     <Button type="button" variant="ghost" disabled={isSaving}>
@@ -285,7 +308,7 @@ export function EditSongDialog({
                 <Button
                   variant={isChartOnly ? "outline" : "default"}
                   onClick={handleSave}
-                  disabled={isSaving || (isKeyOnly && !hasNewKey)}
+                  disabled={isSaving || Boolean(video.clash) || (isKeyOnly && !hasNewKey)}
                 >
                   {isSaving ? (
                     <>

@@ -11,9 +11,12 @@ import { SongSearchCombobox } from "@/components/songs/song-search-combobox";
 import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongNotice } from "@/hooks/use-song-notice";
 import { useSongs } from "@/hooks/use-songs";
+import { useSaveProblem } from "@/hooks/use-save-problem";
+import { useVideoDraft } from "@/hooks/use-video-draft";
 import { toast } from "sonner";
 import { groupChartsByKey, pickCharts } from "@/lib/chords/chart-key";
 import { describeSongKey } from "@/lib/chords/chart-notice";
+import { describeSaveError } from "@/lib/server-fn-error";
 import type { LastNotes } from "@/lib/song-notes";
 import type { LastVideo } from "@/lib/song-video";
 import {
@@ -21,6 +24,7 @@ import {
   normalizeSectionOrder,
   Setlist,
   SetlistSong,
+  SetlistVideoChange,
 } from "@/types";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -32,7 +36,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SongForm } from "@/components/songs/song-form";
 import { useAuth } from "@/hooks/use-auth";
 import { useCreateSong } from "@/api/songs/post";
-import type { SectionOrder, SongVideo } from "@/types/song";
+import type { SectionOrder } from "@/types/song";
 import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
 
 /** The key a newly picked song starts in: its default, else its only key with a chart, else none. */
@@ -57,8 +61,8 @@ interface AddSongDialogProps {
   onOpenChange: (isOpen: boolean) => void;
   setlist: Setlist;
   songsNotInSetlist: Song[];
-  /** Rejects, after telling the person why, when the song was not added. */
-  onSongAdded: (newSong: SetlistSong) => Promise<void>;
+  /** Tells the person that the song was added, or rejects when it was not. */
+  onSongAdded: (newSong: SetlistSong, videoChange?: SetlistVideoChange) => Promise<void>;
   setlists: Setlist[];
   /** The video each song had in an earlier setlist, by song id. */
   lastVideos?: ReadonlyMap<string, LastVideo>;
@@ -85,17 +89,18 @@ export function AddSongDialog({
     key: "",
     notes: "",
     sectionOrder: [] as SectionOrder,
-    video: undefined as SongVideo | undefined,
   });
   const [selectedSongInModal, setSelectedSongInModal] = useState<Song | null>(
     null
   );
-  /** The link given on the "Create new" tab, whose form knows only the song's own fields. */
-  const [newSongVideo, setNewSongVideo] = useState<SongVideo>();
   const [activeTab, setActiveTab] = useState<"create" | "existing">("existing");
   // The list has the newest copy, with a chart that was just added or read.
   const selectedSong =
     songs.find((song) => song.id === selectedSongInModal?.id) ?? selectedSongInModal;
+  const video = useVideoDraft({ songVideo: selectedSong?.video });
+  const { problem, setProblem } = useSaveProblem(Boolean(video.clash));
+  /** The link given on the "Create new" tab, whose form knows only the song's own fields. */
+  const newSongVideo = useVideoDraft({});
 
   const readCharts = useReadCharts();
   const { notice } = useSongNotice(selectedSong ?? NO_SONG, addSongForm.key);
@@ -109,8 +114,10 @@ export function AddSongDialog({
   };
 
   const resetState = () => {
-    setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [], video: undefined });
-    setNewSongVideo(undefined);
+    setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [] });
+    video.reset();
+    newSongVideo.reset();
+    setProblem("");
     setSelectedSongInModal(null);
   };
 
@@ -142,6 +149,7 @@ export function AddSongDialog({
     }
 
     setIsAddingSong(true);
+    setProblem("");
     try {
       const tempId = crypto.randomUUID();
       const newSong: SetlistSong = {
@@ -151,26 +159,20 @@ export function AddSongDialog({
         key: addSongForm.key,
         notes: addSongForm.notes,
         sectionOrder: addSongForm.sectionOrder,
-        video: addSongForm.video,
         title: song.title,
         artist: song.artist,
         song,
       };
 
       try {
-        await onSongAdded(newSong);
-      } catch {
-        // The page has said why; staying open keeps the picked song, key and notes.
+        await onSongAdded(newSong, video.videoChange);
+      } catch (error) {
+        setProblem(describeSaveError(error, "Couldn't add the song. Try again."));
         return;
       }
 
-      // Close and reset form before showing toast to reduce perceived complexity
-      setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [], video: undefined });
-    setNewSongVideo(undefined);
-      setSelectedSongInModal(null);
+      resetState();
       onOpenChange(false);
-
-      toast.success(`${song.title} added in ${addSongForm.key}`);
     } catch (error) {
       // The page has said why.
       console.error("Error adding song to setlist:", error);
@@ -183,6 +185,10 @@ export function AddSongDialog({
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
+        if (isAddingSong) {
+          return;
+        }
+
         if (!open) {
           resetState();
         }
@@ -192,7 +198,7 @@ export function AddSongDialog({
       <DialogContent
         className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto"
         // One way out is enough where there are buttons at the bottom.
-        closeProps={activeTab === "existing" ? { className: "hidden" } : undefined}
+        closeProps={{ className: "hidden" }}
         // A tap beside the dialog is easy to make by accident, and would drop the picked song or what was typed.
         onInteractOutside={(eventArgs) =>
           (addSongForm.songId || activeTab === "create") && eventArgs.preventDefault()
@@ -207,8 +213,8 @@ export function AddSongDialog({
           className="min-w-0 space-y-4"
         >
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="existing">Add existing</TabsTrigger>
-            <TabsTrigger value="create">Create new</TabsTrigger>
+            <TabsTrigger value="existing" disabled={isAddingSong}>Add existing</TabsTrigger>
+            <TabsTrigger value="create" disabled={isAddingSong}>Create new</TabsTrigger>
           </TabsList>
 
           <TabsContent value="create">
@@ -219,7 +225,13 @@ export function AddSongDialog({
             ) : (
               <SongForm
                 variant="inline"
+                onOpenChange={(open) => {
+                  resetState();
+                  onOpenChange(open);
+                }}
                 onSubmit={async (songData, meta) => {
+                  setIsAddingSong(true);
+
                   try {
                     const created = await createSong.mutateAsync({
                       title: songData.title!,
@@ -237,7 +249,6 @@ export function AddSongDialog({
                       order: setlist.songs.length + 1,
                       key,
                       notes: "",
-                      video: newSongVideo,
                       title: created.title,
                       artist: created.artist,
                       song: {
@@ -250,8 +261,9 @@ export function AddSongDialog({
                     };
 
                     try {
-                      await onSongAdded(newSetlistSong);
-                    } catch {
+                      await onSongAdded(newSetlistSong, newSongVideo.videoChange);
+                    } catch (error) {
+                      setProblem(describeSaveError(error, "Couldn't add the song. Try again."));
                       // The song itself was created, so a second try must add that one rather than create it again.
                       setSelectedSongInModal(created);
                       setAddSongForm({
@@ -259,24 +271,24 @@ export function AddSongDialog({
                         key,
                         notes: "",
                         sectionOrder: [],
-                        video: newSongVideo,
                       });
+                      video.reset(newSongVideo.draft);
                       setActiveTab("existing");
                       return;
                     }
 
-                    setNewSongVideo(undefined);
+                    newSongVideo.reset();
                     onOpenChange(false);
-                    toast.success(`${created.title} added in ${key}`);
                   } catch (error) {
                     console.error(error);
                     toast.error("Couldn't add the song. Try again.");
+                  } finally {
+                    setIsAddingSong(false);
                   }
                 }}
               >
                 <SongVideoField
-                  video={newSongVideo}
-                  onChange={setNewSongVideo}
+                  state={newSongVideo}
                   songTitle="this song"
                 />
               </SongForm>
@@ -295,6 +307,7 @@ export function AddSongDialog({
 
                     // A message from the last song added would lie over the Add button.
                     toast.dismiss();
+                    setProblem("");
                     setSelectedSongInModal(selected || null);
                     setAddSongForm((prev) => ({
                       ...prev,
@@ -304,8 +317,8 @@ export function AddSongDialog({
                       sectionOrder: normalizeSectionOrder(
                         selected?.defaultSectionOrder
                       ),
-                      video: undefined,
                     }));
+                    video.reset();
                   }}
                   placeholder="Search for a song to add..."
                 />
@@ -332,8 +345,7 @@ export function AddSongDialog({
                   />
                   <SongVideoField
                     key={selectedSong.id}
-                    video={addSongForm.video}
-                    onChange={(video) => setAddSongForm((prev) => ({ ...prev, video }))}
+                    state={video}
                     songTitle={selectedSong.title}
                     lastVideo={lastVideos?.get(selectedSong.id)}
                   />
@@ -360,9 +372,15 @@ export function AddSongDialog({
         </Tabs>
 
         {activeTab === "existing" && (
-          <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 flex-row justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
+          <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 flex-row flex-wrap justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
+            {problem ? (
+              <p role="alert" className="mb-1.5 w-full text-body text-coral">
+                {problem}
+              </p>
+            ) : null}
             <Button
               variant="ghost"
+              disabled={isAddingSong}
               onClick={() => {
                 resetState();
                 onOpenChange(false);
@@ -372,7 +390,9 @@ export function AddSongDialog({
             </Button>
             <Button
               onClick={handleAddNewSong}
-              disabled={isAddingSong || !selectedSongInModal || !addSongForm.key}
+              disabled={
+                isAddingSong || Boolean(video.clash) || !selectedSongInModal || !addSongForm.key
+              }
             >
               {isAddingSong ? (
                 <>

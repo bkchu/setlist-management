@@ -22,12 +22,13 @@ import { isUnread, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-
 import { describeOwnChart } from "@/lib/chords/chart-notice";
 import { isSameKey } from "@/lib/chords/chord";
 import { getSongNotes, listLastNotes, signNotes } from "@/lib/song-notes";
+import { announceSongVideo } from "@/lib/announce-song-video";
 import { listLastVideos } from "@/lib/song-video";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
 import { isPast, listKeyChanges } from "@/lib/setlist-keys";
-import { isConflictError } from "@/lib/server-fn-error";
-import { SetlistSong, Setlist, Song, SongFile } from "@/types";
+import { describeSaveError } from "@/lib/server-fn-error";
+import { SetlistSong, Setlist, SetlistVideoChange, Song, SongFile, SongVideoChange } from "@/types";
 import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
   GripVertical,
@@ -78,7 +79,7 @@ const MAX_COUNTDOWN_DAYS = 60;
 
 /** Says why a save failed: the server's reason when someone else changed the setlist, else the given message. */
 function showSaveError(error: unknown, fallback: string) {
-  toast.error(isConflictError(error) ? error.message : fallback);
+  toast.error(describeSaveError(error, fallback));
 }
 
 /** Lists the charts a coming setlist needs in another key, so they are ready before anyone opens them. */
@@ -531,7 +532,40 @@ export function SetlistPage() {
     }
   };
 
-  // Rethrows so the dialog stays open with what was typed.
+  /** Says that a song got another video from this setlist, and offers to put back what the song and the setlist had. */
+  const offerVideoUndo = useCallback(
+    (
+      { id, ownVideo }: Pick<SetlistSong, "id" | "ownVideo">,
+      { video, replaces }: SongVideoChange,
+      title?: string
+    ) => {
+      if (!setlist) {
+        return;
+      }
+
+      announceSongVideo(
+        video,
+        () =>
+          updateSetlistSong({
+            id: setlist.id,
+            setlistSongId: id,
+            changes: {
+              videoChange: {
+                scope: "song",
+                video: replaces,
+                replaces: video,
+                ownVideo,
+                replacesHere: "song",
+              },
+            },
+          }),
+        title
+      );
+    },
+    [setlist, updateSetlistSong]
+  );
+
+  // Rejections reach the dialog, which says what failed and stays open.
   const handleSaveSong = useCallback(
     async (setlistSongId: string, changes: SetlistSongChanges) => {
       if (!setlist) return;
@@ -555,8 +589,16 @@ export function SetlistPage() {
       try {
         await updateSetlistSong({ id: setlist.id, setlistSongId, changes });
 
-        // The song's row or its open chart says that the key changed, and has the way back.
-        if (!setlistSong?.key || !key || isSameKey(setlistSong.key, key)) {
+        const { videoChange } = changes;
+
+        if (
+          setlistSong &&
+          videoChange?.scope === "song" &&
+          (videoChange.replaces || setlistSong.ownVideo)
+        ) {
+          offerVideoUndo(setlistSong, videoChange);
+        } else if (!setlistSong?.key || !key || isSameKey(setlistSong.key, key)) {
+          // The song's row or its open chart says that the key changed, and has the way back.
           toast.success("Song saved");
         }
 
@@ -569,31 +611,38 @@ export function SetlistPage() {
         }
       } catch (error) {
         markNotesSeen(setlistSongId);
-        showSaveError(error, "Couldn't save the song. Try again.");
         throw error;
       }
     },
-    [setlist, updateSetlistSong, markKeyChanged, markNotesSeen, editScope]
+    [setlist, updateSetlistSong, offerVideoUndo, markKeyChanged, markNotesSeen, editScope]
   );
 
-  // Rethrows so the dialog stays open and does not report the song as added.
+  // Rejections reach the dialog, which says what failed and stays open.
   const handleAddNewSong = useCallback(
-    async (newSong: SetlistSong) => {
+    async (newSong: SetlistSong, videoChange?: SetlistVideoChange) => {
       if (!setlist) return;
-      try {
-        await updateSetlistSongs({
-          id: setlist.id,
-          change: (setlistSongs) => [
-            ...setlistSongs,
-            { ...newSong, order: setlistSongs.length + 1 },
-          ],
-        });
-      } catch (error) {
-        showSaveError(error, "Couldn't add the song. Try again.");
-        throw error;
+      const { songs: savedSongs } = await updateSetlistSongs({
+        id: setlist.id,
+        change: (setlistSongs) => [
+          ...setlistSongs,
+          { ...newSong, order: setlistSongs.length + 1 },
+        ],
+        added: { setlistSongId: newSong.id, videoChange },
+      });
+      const added = savedSongs.find(({ songId }) => songId === newSong.songId);
+      const title = `${newSong.title} added in ${newSong.key}`;
+
+      if (added && videoChange?.scope === "song" && videoChange.replaces) {
+        offerVideoUndo(
+          { id: added.id },
+          videoChange,
+          `${title}, with ${videoChange.video ? "a new video" : "no video"}`
+        );
+      } else {
+        toast.success(title);
       }
     },
-    [setlist, updateSetlistSongs]
+    [setlist, updateSetlistSongs, offerVideoUndo]
   );
 
   const handleRemoveSong = useCallback(
@@ -873,6 +922,7 @@ export function SetlistPage() {
 
       <EditSongDialog
         editingSong={editingSong}
+        ownVideo={setlist.songs.find(({ id }) => id === editingSong?.id)?.ownVideo}
         part={editScope?.part}
         lastPlayed={getLastPlayed(readiness, editingSong?.id)}
         lastVideos={lastVideos}

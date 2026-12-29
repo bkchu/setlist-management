@@ -2,9 +2,13 @@ import {
   useNavigate,
   useParams,
 } from "@tanstack/react-router";
+import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useGetSong } from "@/api/songs/get";
 import { useUpdateSong } from "@/api/songs/put";
 import type { SongChanges, SongFileChanges } from "@/api/songs/put";
+import { announceSongVideo } from "@/lib/announce-song-video";
+import { listLastVideos } from "@/lib/song-video";
+import { useAuth } from "@/hooks/use-auth";
 import { useDeleteSong } from "@/api/songs/delete";
 import { useState, useEffect, useMemo } from "react";
 import { Header } from "@/components/layout/header";
@@ -26,8 +30,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { SectionOrder, normalizeSectionOrder } from "@/types";
+import { SectionOrder, SongVideoChange, normalizeSectionOrder } from "@/types";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
+import { SongVideoSection } from "@/components/songs/song-video-section";
 import { SongFileManager } from "@/components/songs/SongFileManager";
 import {
   AlertDialog,
@@ -44,6 +49,12 @@ export default function SongPage() {
   const { id } = useParams({ strict: false });
   const navigate = useNavigate();
   const { data: song, isLoading: isSongLoading } = useGetSong({ songId: id });
+  const { user } = useAuth();
+  const { data: teamSetlists } = useGetSetlistsByOrganization(user?.organizationId);
+  const lastVideo = useMemo(
+    () => (id ? listLastVideos(teamSetlists ?? [], undefined).get(id) : undefined),
+    [teamSetlists, id]
+  );
   const updateSongMutation = useUpdateSong();
   const deleteSongMutation = useDeleteSong();
   const [isEditing, setIsEditing] = useState(false);
@@ -116,6 +127,15 @@ export default function SongPage() {
     }
 
     await updateSongMutation.mutateAsync({ id: song.id, payload: changes });
+  };
+
+  // Rejections reach the video's dialog, which says what failed and stays open.
+  const handleVideoChange = async (videoChange: SongVideoChange) => {
+    if (!song) {
+      return;
+    }
+
+    await updateSongMutation.mutateAsync({ id: song.id, payload: { videoChange } });
   };
 
   const handleDeleteSong = async () => {
@@ -211,6 +231,24 @@ export default function SongPage() {
               <SongKeyHistory keyHistory={song.keyHistory} />
             </section>
           ) : null}
+
+          <section className="py-6 border-b border-hairline">
+            <SongVideoSection
+              key={song.id}
+              song={song}
+              lastVideo={lastVideo}
+              onSave={handleVideoChange}
+              onSaved={(saved, replaced) => {
+                if (replaced) {
+                  announceSongVideo(saved, () =>
+                    handleVideoChange({ video: replaced, replaces: saved })
+                  );
+                } else {
+                  toast.success("Video saved");
+                }
+              }}
+            />
+          </section>
 
           {/* Files */}
           <section className="py-6 border-b border-hairline">

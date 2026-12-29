@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createSong, deleteSong, getSong, listSongs, updateSong } from "@/server/services/songs";
 import { idSchema, parseInput } from "./input";
 import { authMiddleware } from "./middleware";
-import { sectionOrderSchema, songFilePartsSchema, songFileSchema } from "./song-schemas";
+import { sectionOrderSchema, songFilePartsSchema, songFileSchema, songVideoChangeSchema } from "./song-schemas";
 
 const songInput = parseInput(z.object({ songId: idSchema }));
 
@@ -57,6 +57,7 @@ const updateSongFn = createServerFn({ method: "POST" })
             .array(z.object({ musicalKey: z.string().nullish(), file: songFileSchema }))
             .optional(),
           removeFilePaths: z.array(z.string()).optional(),
+          videoChange: songVideoChangeSchema.optional(),
           // A page opened before file lists were split into adds and removes still sends these. Dropping them quietly would report a lost upload as saved.
           files: retiredFileList,
           keyedFiles: retiredFileList,

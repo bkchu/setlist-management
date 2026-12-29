@@ -413,7 +413,15 @@ export function SongForm({
           </Button>
         </div>
       ) : (
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="sticky -bottom-5 z-10 -mx-5 -mb-5 flex justify-end gap-1.5 border-t border-hairline bg-surface-overlay px-5 py-3">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={() => onOpenChange?.(false)}
+          >
+            Cancel
+          </Button>
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? (
               <>
@@ -444,7 +452,7 @@ export function SongForm({
             <DrawerTitle>{isEditing ? "Edit song" : "New song"}</DrawerTitle>
             <DrawerDescription>
               {isEditing
-                ? "Changes here are for everyone."
+                ? "The whole team sees these changes."
                 : "Add a song to your library."}
             </DrawerDescription>
           </DrawerHeader>

@@ -70,7 +70,7 @@ describe("saves from a device holding an old copy of a setlist", () => {
     const linked = await updateSetlistSong(context.database, member, {
       setlistId: filled.id,
       setlistSongId: filled.songs[0].id,
-      changes: { video },
+      changes: { videoChange: { scope: "setlist", video } },
     });
     const reordered = await updateSetlist(context.database, member, {
       setlistId: filled.id,
@@ -98,7 +98,10 @@ describe("saves from a device holding an old copy of a setlist", () => {
       setlistId: filled.id,
       payload: {
         expectedUpdatedAt: filled.updatedAt,
-        songs: [...filled.songs, { songId: thirdSong.id, order: 3, video }],
+        songs: [
+          ...filled.songs,
+          { songId: thirdSong.id, order: 3, videoChange: { scope: "setlist", video } },
+        ],
       },
     });
     const change = (changes: SetlistSongChanges) =>
@@ -110,7 +113,7 @@ describe("saves from a device holding an old copy of a setlist", () => {
 
     expect(added.songs[2].video).toEqual(video);
     expect((await change({ notes: "Slow" })).songs[2].video).toEqual(video);
-    expect((await change({ video: null })).songs[2].video).toBeUndefined();
+    expect((await change({ videoChange: { scope: "setlist", video: null } })).songs[2].video).toBeUndefined();
   });
 
   it("should keep Wednesday's key change and added song when an old copy saves a note on Thursday", async () => {

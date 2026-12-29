@@ -90,6 +90,11 @@ export function OneTouchSongs({
     [songs, readCharts]
   );
 
+  const videos = useMemo(
+    () => new Map(songs.flatMap(({ id, video }) => (video ? [[id, video] as const] : []))),
+    [songs]
+  );
+
   // Callback to update PDF page counts when FileViewer discovers them
   const handlePdfPageCountDiscovered = useCallback(
     (path: string, numPages: number) => {
@@ -226,6 +231,7 @@ export function OneTouchSongs({
             onOpenChange={handleFileViewerClose}
             slides={flattenedSlides}
             keys={viewerKeys}
+            videos={videos}
             onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
           />
         )}
@@ -255,6 +261,7 @@ export function OneTouchSongs({
           onOpenChange={handleFileViewerClose}
           slides={flattenedSlides}
           keys={viewerKeys}
+          videos={videos}
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
         />
       )}

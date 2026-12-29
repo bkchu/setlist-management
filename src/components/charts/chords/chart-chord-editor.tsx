@@ -368,7 +368,7 @@ function ChartChordEditor({
             {songTitle ? <span className="text-fg-muted"> · {songTitle}</span> : null}
           </DialogTitle>
           <DialogDescription className="whitespace-pre-line leading-snug">
-            {"This is the original chart.\nChanges here are for everyone."}
+            {"This is the original chart.\nThe whole team sees these changes."}
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-sunken p-3">

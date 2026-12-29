@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { readUploadedCharts } from "@/api/chart-readings/read";
 import { invalidateSetlistSongJoins } from "@/api/setlists/invalidate";
 import { updateSongFn } from "@/server/functions/songs";
-import type { Song, SongFile } from "@/types";
+import type { Song, SongFile, SongVideoChange } from "@/types";
 import { songKeys } from "./keys";
 
 type SongFileChanges = {
@@ -11,7 +11,7 @@ type SongFileChanges = {
   removeFilePaths?: string[];
 };
 type SongChanges = Partial<Pick<Song, "title" | "artist" | "notes" | "defaultSectionOrder">> &
-  SongFileChanges;
+  SongFileChanges & { videoChange?: SongVideoChange };
 type UpdateSongVariables = { id: string; payload: SongChanges };
 
 /** Saves the given fields of a song and adds or removes the named chart files, leaving everything else alone. */
@@ -26,6 +26,7 @@ function updateSongServer(id: string, payload: SongChanges): Promise<Song> {
         defaultSectionOrder: payload.defaultSectionOrder,
         addFiles: payload.addFiles,
         removeFilePaths: payload.removeFilePaths,
+        videoChange: payload.videoChange,
       },
     },
   });
@@ -48,6 +49,12 @@ function useUpdateSong() {
         updated,
         (payload.addFiles ?? []).map(({ file }) => file.path),
       );
+    },
+    onError: async (_error, { id, payload }) => {
+      if (payload.videoChange) {
+        // The next try has to start from the video someone else gave the song.
+        await queryClient.invalidateQueries({ queryKey: songKeys.detail(id) });
+      }
     },
   });
 }

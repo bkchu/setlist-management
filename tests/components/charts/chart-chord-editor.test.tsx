@@ -95,7 +95,7 @@ describe("ChartChordEditor", () => {
     await openEditor();
 
     expect(dismissToasts).toHaveBeenCalledOnce();
-    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/Changes here are for everyone\./);
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(/The whole team sees these changes\./);
   });
 
   it("should ask about each unsure chord, then say it is saved and stay open to undo", async () => {

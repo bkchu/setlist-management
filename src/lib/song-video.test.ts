@@ -110,11 +110,11 @@ describe("video links", () => {
 });
 
 describe("listLastVideos", () => {
-  const toSetlist = (setlistId: string, date: string, video?: SongVideo) =>
+  const toSetlist = (setlistId: string, date: string, video?: SongVideo, songVideo?: SongVideo) =>
     ({
       id: setlistId,
       date,
-      songs: [{ songId: "song-1", video } as SetlistSong],
+      songs: [{ songId: "song-1", video, song: { video: songVideo } } as SetlistSong],
     }) as Setlist;
   const older = { youtubeId: YOUTUBE_ID, startSeconds: 10 };
   const newer = { youtubeId: YOUTUBE_ID, startSeconds: 20 };
@@ -131,5 +131,18 @@ describe("listLastVideos", () => {
     );
 
     expect(lastVideos.get("song-1")).toEqual({ video: newer, date: "2026-12-14T10:00:00.000Z" });
+  });
+
+  it("should skip the video the song has now, which is no other one to go back to", () => {
+    const current = { youtubeId: "9bZkp7q19f0", startSeconds: 0 };
+    const lastVideos = listLastVideos(
+      [
+        toSetlist("old", "2026-11-01T10:00:00.000Z", older, current),
+        toSetlist("recent", "2026-12-14T10:00:00.000Z", current, current),
+      ],
+      undefined,
+    );
+
+    expect(lastVideos.get("song-1")?.video).toEqual(older);
   });
 });

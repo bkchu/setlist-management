@@ -43,6 +43,13 @@
       "when": 1798527538959,
       "tag": "0005_song_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798577598119,
+      "tag": "0006_usual_video",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon, PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatVideoTime, getEmbedUrl, getWatchUrl } from "@/lib/song-video";
+import { formatVideoTime, getEmbedUrl, getThumbnailUrl, getWatchUrl } from "@/lib/song-video";
 import { cn } from "@/lib/utils";
 import type { SetlistSong, SongVideo } from "@/types";
 
@@ -38,6 +38,23 @@ function SongVideoFrame({
       referrerPolicy="strict-origin-when-cross-origin"
       className={cn("aspect-video rounded-md bg-surface-sunken", className)}
     />
+  );
+}
+
+/** Shows a video's still picture, which starts the video on a tap. */
+function SongVideoPicture({ video, onPlay }: { video: SongVideo; onPlay: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Play from ${formatVideoTime(video.startSeconds)}`}
+      onClick={onPlay}
+      className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md border border-hairline bg-surface-sunken focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
+    >
+      <img src={getThumbnailUrl(video)} alt="" className="h-full w-full object-cover" />
+      <span className="absolute inset-0 m-auto inline-flex h-9 w-9 items-center justify-center rounded-full bg-[oklch(0%_0_0/0.65)] text-white">
+        <PlayIcon className="ml-0.5 h-4 w-4 fill-current" strokeWidth={1.75} />
+      </span>
+    </button>
   );
 }
 
@@ -110,4 +127,4 @@ function SongVideoDock({
   );
 }
 
-export { SongVideoDialog, SongVideoDock, SongVideoFrame };
+export { describeStart, SongVideoDialog, SongVideoDock, SongVideoFrame, SongVideoPicture };

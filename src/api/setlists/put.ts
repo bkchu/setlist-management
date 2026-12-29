@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { updateSetlistFn, updateSetlistSongFn } from "@/server/functions/setlists";
-import type { Setlist, SetlistSong, SongVideo } from "@/types";
+import { songKeys } from "@/api/songs/keys";
+import type { Setlist, SetlistSong, SetlistVideoChange, Song } from "@/types";
+import { invalidateSetlistSongJoins } from "./invalidate";
 import { setlistKeys } from "./keys";
 
 type SetlistDetails = Partial<Pick<Setlist, "name" | "date">>;
 type SetlistSongChanges = Partial<Pick<SetlistSong, "key" | "notes" | "sectionOrder">> & {
-  /** `null` takes the video away; a missing one stays as it is. */
-  video?: SongVideo | null;
+  videoChange?: SetlistVideoChange;
 };
 
 type UpdateSetlistVariables = { id: string; payload: SetlistDetails };
@@ -19,6 +21,8 @@ type UpdateSetlistSongsVariables = {
   id: string;
   /** Builds the new song list from the newest one this device has. */
   change: (songs: SetlistSong[]) => SetlistSong[];
+  /** What to do with the video of a song this save adds. */
+  added?: { setlistSongId: string; videoChange?: SetlistVideoChange };
 };
 
 /** Saves a setlist's name and date and leaves its songs alone. */
@@ -42,14 +46,18 @@ function updateSetlistSongServer({
         key: changes.key,
         notes: changes.notes,
         sectionOrder: changes.sectionOrder,
-        video: changes.video,
+        videoChange: changes.videoChange,
       },
     },
   });
 }
 
 /** Saves a setlist's full song list; the server refuses it when `base` is no longer the newest copy. */
-function updateSetlistSongsServer(base: Setlist, songs: SetlistSong[]): Promise<Setlist> {
+function updateSetlistSongsServer(
+  base: Setlist,
+  songs: SetlistSong[],
+  added: UpdateSetlistSongsVariables["added"],
+): Promise<Setlist> {
   return updateSetlistFn({
     data: {
       setlistId: base.id,
@@ -63,11 +71,31 @@ function updateSetlistSongsServer(base: Setlist, songs: SetlistSong[]): Promise<
           key: song.key,
           notes: song.notes,
           sectionOrder: song.sectionOrder,
-          video: song.video ?? null,
+          videoChange: song.id === added?.setlistSongId ? added.videoChange : undefined,
         })),
       },
     },
   });
+}
+
+/** Puts the video each song has after a save into the song lists, so a dialog opened right away starts from the new one. */
+function copyVideosToSongs(queryClient: QueryClient, { songs }: Setlist) {
+  const saved = new Map(songs.map(({ songId, song }) => [songId, song]));
+
+  queryClient.setQueriesData<Song[]>({ queryKey: songKeys.lists() }, (list) =>
+    list?.map((song) => {
+      const { video } = saved.get(song.id) ?? song;
+
+      return { ...song, video };
+    }),
+  );
+}
+
+/** Refreshes everything that shows a song's video, which can be any setlist and the song's own page. */
+function refreshSongVideos(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+  queryClient.invalidateQueries({ queryKey: songKeys.details() });
+  invalidateSetlistSongJoins(queryClient);
 }
 
 /** Shared cache handling for setlist saves: keep what the server returned, and reload after a failure so a retry starts from the newest copy. */
@@ -96,26 +124,62 @@ function useUpdateSetlist() {
 
 /** Mutation that saves one song's key, notes, section order or video in a setlist. */
 function useUpdateSetlistSong() {
-  return useMutation({ mutationFn: updateSetlistSongServer, ...useSetlistSaveCache() });
+  const queryClient = useQueryClient();
+  const { onSuccess, onError } = useSetlistSaveCache();
+
+  return useMutation({
+    mutationFn: updateSetlistSongServer,
+    onSuccess: async (updated, { changes }) => {
+      await onSuccess(updated);
+
+      if (changes.videoChange) {
+        copyVideosToSongs(queryClient, updated);
+        refreshSongVideos(queryClient);
+      }
+    },
+    onError: async (error, variables) => {
+      await Promise.all([
+        onError(error, variables),
+        // The next try has to start from the video someone else gave the song.
+        variables.changes.videoChange &&
+          queryClient.invalidateQueries({ queryKey: songKeys.lists() }),
+      ]);
+    },
+  });
 }
 
 /** Mutation that adds, removes or reorders a setlist's songs. */
 function useUpdateSetlistSongs() {
   const queryClient = useQueryClient();
+  const { onSuccess, onError } = useSetlistSaveCache();
 
   return useMutation({
     // One at a time, so two quick taps build on each other instead of the second being refused as an old copy.
     scope: { id: "setlist-songs" },
-    mutationFn: ({ id, change }: UpdateSetlistSongsVariables) => {
+    mutationFn: ({ id, change, added }: UpdateSetlistSongsVariables) => {
       const base = queryClient.getQueryData<Setlist>(setlistKeys.detail(id));
 
       if (!base) {
         throw new Error("Setlist is not loaded");
       }
 
-      return updateSetlistSongsServer(base, change(base.songs));
+      return updateSetlistSongsServer(base, change(base.songs), added);
     },
-    ...useSetlistSaveCache(),
+    onSuccess: async (updated, { added }) => {
+      await onSuccess(updated);
+
+      if (added?.videoChange) {
+        copyVideosToSongs(queryClient, updated);
+        refreshSongVideos(queryClient);
+      }
+    },
+    onError: async (error, variables) => {
+      await Promise.all([
+        onError(error, variables),
+        variables.added?.videoChange &&
+          queryClient.invalidateQueries({ queryKey: songKeys.lists() }),
+      ]);
+    },
   });
 }
 

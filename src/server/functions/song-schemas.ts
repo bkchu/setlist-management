@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_VIDEO_START_SECONDS, YOUTUBE_ID } from "@/lib/song-video";
 import type { SongSection } from "@/types";
 
 const songFileSchema = z.object({
@@ -27,4 +28,20 @@ const songFilePartsSchema = {
   keyedFiles: z.record(z.string(), z.array(songFileSchema).optional()).optional(),
 };
 
-export { sectionOrderSchema, songFilePartsSchema, songFileSchema };
+const songVideoSchema = z.object({
+  youtubeId: z.string().regex(YOUTUBE_ID),
+  startSeconds: z.number().int().min(0).max(MAX_VIDEO_START_SECONDS),
+});
+
+const songVideoChangeSchema = z.object({
+  video: songVideoSchema.nullable(),
+  replaces: songVideoSchema.nullable(),
+});
+
+export {
+  sectionOrderSchema,
+  songFilePartsSchema,
+  songFileSchema,
+  songVideoChangeSchema,
+  songVideoSchema,
+};

@@ -2,13 +2,14 @@ import { and, asc, desc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import type { Database, DatabaseOrTransaction, Transaction } from "@/db/client";
 import { chartReadings, setlistSongs, setlists, songFiles, songs } from "@/db/schema";
 import { getStorage } from "@/server/storage";
-import type { KeyedSongFiles, SectionOrder, Song, SongFile } from "@/types";
+import type { KeyedSongFiles, SectionOrder, Song, SongFile, SongVideoChange } from "@/types";
 import { isUuid, requireMembership, requireRowMembership } from "./access";
 import type { Actor } from "./access";
 import { readingSummaryColumns, toReadingSummary } from "./chart-reading-summary";
 import type { ReadingSummaryRow } from "./chart-reading-summary";
 import { ServiceError } from "./errors";
 import { isUploadPath } from "./song-files";
+import { changeSongVideo, toSongVideo } from "./song-video";
 
 type SongRow = typeof songs.$inferSelect;
 type SongFileRow = typeof songFiles.$inferSelect & { reading: ReadingSummaryRow | null };
@@ -34,6 +35,7 @@ type AddedSongFile = { musicalKey?: string | null; file: SongFile };
 type SongPatch = Partial<Pick<Song, "title" | "artist" | "notes" | "defaultSectionOrder">> & {
   addFiles?: AddedSongFile[];
   removeFilePaths?: string[];
+  videoChange?: SongVideoChange;
 };
 type NewSongFile = {
   id?: string;
@@ -86,6 +88,7 @@ function toSong(row: SongRow, fileRows: SongFileRow[], keyHistoryRows?: KeyHisto
     files,
     keyedFiles: keyedFiles as KeyedSongFiles,
     defaultSectionOrder: (row.defaultSectionOrder as SectionOrder | null) || undefined,
+    video: toSongVideo(row),
     ...(keyHistoryRows
       ? {
           keyHistory: keyHistoryRows.map((historyRow) => ({
@@ -410,6 +413,10 @@ async function updateSong(
   }
 
   const { updated, removedPaths } = await database.transaction(async (transaction) => {
+    if (patch.videoChange) {
+      await changeSongVideo(transaction, existing.id, patch.videoChange);
+    }
+
     // Writing the song row first also locks it, so two saves of one song change its files one after the other.
     const [row] = await transaction
       .update(songs)

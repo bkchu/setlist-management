@@ -127,7 +127,7 @@ function getThumbnailUrl({ youtubeId }: SongVideo): string {
   return `https://i.ytimg.com/vi/${youtubeId}/mqdefault.jpg`;
 }
 
-/** Finds the video each song was last given in another setlist, by song id. */
+/** Finds the video each song last had in another setlist, other than the one it has now, by song id. */
 function listLastVideos(
   setlists: Setlist[],
   currentSetlistId: string | undefined,
@@ -135,10 +135,14 @@ function listLastVideos(
   const lastVideos = new Map<string, LastVideo>();
 
   for (const { id: setlistId, date, songs } of setlists) {
-    for (const { songId, video } of setlistId === currentSetlistId ? [] : songs) {
+    for (const { songId, video, song } of setlistId === currentSetlistId ? [] : songs) {
       const known = lastVideos.get(songId);
 
-      if (video && (!known || new Date(known.date) < new Date(date))) {
+      if (
+        video &&
+        video.youtubeId !== song.video?.youtubeId &&
+        (!known ||  new Date(known.date) < new Date(date))
+      ) {
         lastVideos.set(songId, { video, date });
       }
     }

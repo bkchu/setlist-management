@@ -131,6 +131,8 @@ export interface Song {
   files?: SongFile[]; // Keep for backward compatibility during migration
   keyedFiles?: KeyedSongFiles; // New key-specific files structure
   defaultSectionOrder?: SectionOrder;
+  /** Shows in every setlist that has none of its own. */
+  video?: SongVideo;
   keyHistory?: Array<{
     id: string;
     key: string;
@@ -155,6 +157,22 @@ export interface SongVideo {
   startSeconds: number;
 }
 
+/** Another video for a song, or `null` to take it away; `replaces` names the video the sender saw, so nobody overwrites one they never knew of. */
+export type SongVideoChange = { video: SongVideo | null; replaces: SongVideo | null };
+
+/** What to do with a song's video from inside a setlist: change it every time, or only here, where `null` means none and `"song"` goes back to the song's own. */
+export type SetlistVideoChange = {
+  /** What the sender saw the setlist itself do, so nobody overwrites a video given to it meanwhile; a song that is being added has nothing to compare. */
+  replacesHere?: SongVideo | null | "song";
+} & (
+  | ({
+      scope: "song";
+      /** What the setlist itself gets, for an undo; it follows the song when missing. */
+      ownVideo?: SongVideo | null;
+    } & SongVideoChange)
+  | { scope: "setlist"; video: SongVideo | null | "song" }
+);
+
 export interface SetlistSong
   extends Omit<Song, "id" | "createdAt" | "updatedAt"> {
   id: string;
@@ -164,11 +182,19 @@ export interface SetlistSong
   keyAuthor?: KeyAuthor;
   notes?: string;
   sectionOrder?: SectionOrder;
-  /** What the leader wants the team to listen to for this setlist. */
+  /** The video the team sees here, which is the song's unless the setlist has its own. */
   video?: SongVideo;
+  /** The setlist's own video, `null` for none here, or missing when it follows the song. */
+  ownVideo?: SongVideo | null;
   song: Pick<
     Song,
-    "id" | "title" | "artist" | "files" | "keyedFiles" | "defaultSectionOrder"
+    | "id"
+    | "title"
+    | "artist"
+    | "files"
+    | "keyedFiles"
+    | "defaultSectionOrder"
+    | "video"
   >;
 }
 

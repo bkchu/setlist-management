@@ -1,5 +1,4 @@
 import { MAX_NOTES_LENGTH, MAX_TITLE_LENGTH } from "@/lib/limits";
-import { MAX_VIDEO_START_SECONDS, YOUTUBE_ID } from "@/lib/song-video";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -12,9 +11,11 @@ import {
 } from "@/server/services/setlists";
 import { idSchema, parseInput } from "./input";
 import { authMiddleware } from "./middleware";
-import { sectionOrderSchema } from "./song-schemas";
+import { sectionOrderSchema, songVideoChangeSchema, songVideoSchema } from "./song-schemas";
 
 const setlistInput = parseInput(z.object({ setlistId: idSchema }));
+
+const videoHereSchema = z.union([songVideoSchema, z.null(), z.literal("song")]);
 
 const setlistSongSchema = z.object({
   id: z.string().optional(),
@@ -23,12 +24,20 @@ const setlistSongSchema = z.object({
   key: z.string().nullish(),
   notes: z.string().max(MAX_NOTES_LENGTH).nullish(),
   sectionOrder: sectionOrderSchema.nullish(),
-  video: z
-    .object({
-      youtubeId: z.string().regex(YOUTUBE_ID),
-      startSeconds: z.number().int().min(0).max(MAX_VIDEO_START_SECONDS),
-    })
-    .nullish(),
+  videoChange: z
+    .discriminatedUnion("scope", [
+      songVideoChangeSchema.extend({
+        scope: z.literal("song"),
+        ownVideo: songVideoSchema.nullish(),
+        replacesHere: videoHereSchema.optional(),
+      }),
+      z.object({
+        scope: z.literal("setlist"),
+        video: videoHereSchema,
+        replacesHere: videoHereSchema.optional(),
+      }),
+    ])
+    .optional(),
 });
 
 /** Lists an organization's setlists with their songs for one of its members. */
@@ -81,7 +90,7 @@ const updateSetlistSongFn = createServerFn({ method: "POST" })
           key: true,
           notes: true,
           sectionOrder: true,
-          video: true,
+          videoChange: true,
         }),
       }),
     ),

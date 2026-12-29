@@ -37,7 +37,13 @@ function isConflictError(error: unknown): error is ServerFnError {
   return error instanceof ServerFnError && error.code === "conflict";
 }
 
+/** Words a failed save: what the server said when someone else was first, and otherwise what the caller calls it. */
+function describeSaveError(error: unknown, fallback: string): string {
+  return isConflictError(error) ? error.message : fallback;
+}
+
 export {
+  describeSaveError,
   ServerFnError,
   isConflictError,
   isServerFnError,
