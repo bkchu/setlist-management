@@ -183,6 +183,8 @@ export function AddSongDialog({
     >
       <DialogContent
         className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto"
+        // One way out is enough where there are buttons at the bottom.
+        closeProps={activeTab === "existing" ? { className: "hidden" } : undefined}
         // A tap beside the dialog is easy to make by accident, and would drop the picked song or what was typed.
         onInteractOutside={(eventArgs) =>
           (addSongForm.songId || activeTab === "create") && eventArgs.preventDefault()

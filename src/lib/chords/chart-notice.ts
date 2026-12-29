@@ -23,8 +23,8 @@ type NoticeAction =
   /** Plays without a capo. */
   | { type: "keep-team-key"; label: string }
   | { type: "keep-own-key"; label: string; key: string }
-  /** Opens the capos to pick from. */
-  | { type: "pick-capo"; label: string };
+  /** Opens where the song gets another chart. */
+  | { type: "add-chart"; label: string };
 type KeyDoubt = { text: string; confirmLabel: string };
 type ChartNotice = {
   text: string;
@@ -93,18 +93,19 @@ function describeStuckChart({ musicalKey, reading }: NoticeChart, askedKey: stri
   return reading?.status === "no_chords" ? reason : `${reason} Check that this one is in ${askedKey}.`;
 }
 
-/** Tells a player what to do with a chart nobody can move: a capo that makes it fit as it is, else ask for another. */
-function describeStuckForPlayer(writtenKey: string, teamKey: string): string {
-  const fret = getCapoFret(teamKey, writtenKey);
+/** Tells a player about a chart nobody can move, and which capo makes it fit as it is. */
+function describeStuckForPlayer(chartKey: string, teamKey: string): string {
+  const fret = getCapoFret(teamKey, chartKey);
+  const problem = `This chart is in ${chartKey} and can't change to ${teamKey}.`;
 
-  return fret
-    ? `This chart can't change to ${teamKey}. Play it as written with a capo on ${fret}, or ask for one in ${teamKey}.`
-    : `This chart can't change to ${teamKey}. Ask for one in ${teamKey}.`;
+  return fret ? `${problem} With a capo on ${fret} it sounds in ${teamKey}.` : problem;
 }
 
 /** Says how many chords are left to check, and how to find them on the page. */
 function describeUnsure(count: number): string {
-  return `${pluralize(count, "chord")} marked "?" may be wrong.`;
+  return count === 1
+    ? 'The chord marked "?" is a guess.'
+    : `The ${count} chords marked "?" are guesses.`;
 }
 
 /** Tells whether the last try to read a chart went wrong. */
@@ -185,13 +186,13 @@ function getChartNotice({
 
   if (isUnread(chart)) {
     if (isReadingPointless) {
-      return musicalKey ? { text: `This chart is written in ${musicalKey}.`, actions: [] } : undefined;
+      return musicalKey ? { text: `This chart is in ${musicalKey}.`, actions: [] } : undefined;
     }
 
     return hasFailed(chart)
       ? describeFailure(chart)
       : {
-          text: musicalKey ? `This chart is written in ${musicalKey}.` : "This chart has no key yet.",
+          text: musicalKey ? `This chart is in ${musicalKey}.` : "This chart has no key yet.",
           actions: [{ type: "read", label: `Show in ${askedKey}` }],
         };
   }
@@ -248,8 +249,8 @@ function describeSongKey(song: ChartSource, key: string): string {
   }
 
   return isSameKey(writtenKey, key)
-    ? `The chart is written in ${writtenKey}.`
-    : `The chart is written in ${writtenKey}. Everyone sees it in ${key}.`;
+    ? `The chart is in ${writtenKey}.`
+    : `The chart is in ${writtenKey}. Everyone sees it in ${key}.`;
 }
 
 /** Says what a new key means for everyone, before it is saved. */
@@ -261,9 +262,9 @@ function describeTeamChange(oldKey: string, newKey: string): string {
     : `The team's key will be ${newKey}, ${pluralize(Math.abs(halfSteps), "half step")} ${halfSteps > 0 ? "up" : "down"} from ${oldKey}.`;
 }
 
-/** Says that a chart is shown in another key than its own, and that trying one changes nothing for anybody. */
-function describePreview(writtenKey: string, shownKey: string): string {
-  return `Written in ${writtenKey}, shown in ${shownKey}. Only you see this, and nothing is saved.`;
+/** Says that a chart is shown in another key than its own, to one person only. */
+function describePreview(chartKey: string, shownKey: string): string {
+  return `The chart is in ${chartKey}. Only you see it in ${shownKey}.`;
 }
 
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */

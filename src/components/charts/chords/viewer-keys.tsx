@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ChevronDownIcon, FileImageIcon, Music2Icon, PencilIcon } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Music2Icon } from "lucide-react";
 import { KeyDetail, KeyGrid } from "@/components/songs/key-picker";
 import { Button } from "@/components/ui/button";
 import type { usePenTap } from "@/components/charts/ink/use-pen-tap";
@@ -35,7 +34,7 @@ interface ViewerKeysProps {
   /** Missing while nothing is drawn over the page. */
   original?: { isShown: boolean; onShow: () => void };
   /** Missing while the chart has no chords to work on. */
-  chords?: { label: string; hasUnsure: boolean; onOpen: () => void };
+  chords?: { label: string; onOpen: () => void };
   /** What the chart has to say; the panel covers the bar that says it otherwise. */
   notice?: ReactNode;
   /** The chart has something to ask, and the bar that asks it is put away. */
@@ -49,15 +48,8 @@ const TILE =
   "inline-flex min-w-[68px] items-center justify-center rounded-xl border bg-surface-overlay shadow-ambient-modal transition-transform duration-fast ease-out-quart active:scale-[0.96] motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 type PickInput = Pick<ViewerKeysProps, "askedKey" | "teamKey" | "keyOnScreen">;
-type MoreItemProps = {
-  icon: LucideIcon;
-  label: string;
-  /** Says whose chart it touches. */
-  scope: string;
-  onClick: () => void;
-};
 
-/** Says what to do with a picked capo, or that the page is not in the asked key; nothing while the page shows what the team plays. */
+/** Says what to do with the picked capo or without one, or that the page is not in the asked key. */
 function describePick({ askedKey, teamKey, keyOnScreen }: PickInput): string | undefined {
   if (keyOnScreen && !isSameKey(keyOnScreen, askedKey)) {
     return `The chart is still in ${keyOnScreen}.`;
@@ -65,9 +57,11 @@ function describePick({ askedKey, teamKey, keyOnScreen }: PickInput): string | u
 
   const fret = teamKey ? getCapoFret(teamKey, askedKey) : undefined;
 
-  return fret
-    ? `Put the capo on fret ${fret} and play what you see. It sounds in ${teamKey}.`
-    : undefined;
+  if (!teamKey || !keyOnScreen) {
+    return undefined;
+  }
+
+  return `${fret ? `Put the capo on fret ${fret} and play` : "Play"} what you see. It sounds in ${teamKey}.`;
 }
 
 /** Says how the chords on the page differ from the team's key, or nothing when they don't. */
@@ -85,21 +79,6 @@ function getPageNote({
   return fret
     ? { title: `Capo ${fret}`, detail: `${keyOnScreen} shapes` }
     : { title: `Chart in ${keyOnScreen}` };
-}
-
-/** One line of the "More" list. */
-function MoreItem({ icon: Icon, label, scope, onClick }: MoreItemProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-left text-body text-fg transition-colors duration-fast ease-out-quart hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-honey"
-    >
-      <Icon className="h-4 w-4 shrink-0 text-fg-muted" strokeWidth={1.75} />
-      {label}
-      <span className="ml-auto text-label text-fg-muted">{scope}</span>
-    </button>
-  );
 }
 
 /** The key at the bottom left of the chart viewer, and the panel behind it: the team's key, then this person's capo. */
@@ -128,7 +107,6 @@ function ViewerKeys({
   const usesKeyboardRef = useRef(false);
   // Safari rings a button that gets the focus from a script, even after a tap.
   const [isFocusQuiet, setIsFocusQuiet] = useState(false);
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const pageNote = getPageNote({ askedKey, teamKey, keyOnScreen });
   const hasOwnCapo =
     Boolean(teamKey) && keyOnScreen === askedKey && !isSameKey(askedKey, teamKey ?? "");
@@ -146,21 +124,27 @@ function ViewerKeys({
   const canPick = !fixedReason;
   // Once it shows, the notice has the way back.
   const canShowOriginal = Boolean(original) && !original?.isShown;
-  const hasMore = canShowOriginal || Boolean(chords);
-  const meaning =
-    waitText ??
-    describePick({
-      askedKey,
-      teamKey,
-      // Looking at the original is a choice, not a change that failed.
-      keyOnScreen: original?.isShown ? askedKey : keyOnScreen,
-    });
+  const showOriginal = canShowOriginal ? (
+    <Button
+      type="button"
+      variant="outline"
+      className="h-11 shrink-0"
+      onClick={() => {
+        original?.onShow();
+        onOpenChange(false);
+      }}
+    >
+      Show original
+    </Button>
+  ) : null;
+  // The notice says what the original is, and it is no change that failed.
+  const meaning = original?.isShown
+    ? undefined
+    : (waitText ?? describePick({ askedKey, teamKey, keyOnScreen }));
 
   // The panel takes the button's place, so the keyboard would otherwise be left on nothing.
   useEffect(() => {
     if (isOpen) {
-      // Every visit starts with the one thing most people came for.
-      setIsMoreOpen(false);
       panelRef.current?.focus({ preventScroll: true });
     } else if (wasOpenRef.current) {
       setIsFocusQuiet(!usesKeyboardRef.current);
@@ -231,20 +215,39 @@ function ViewerKeys({
           {notice}
           {canPick || notice ? null : <p className="text-body text-fg">{fixedReason}</p>}
           {canPick && teamKey ? (
-            <CapoPicker teamKey={teamKey} shownKey={isStuck ? "" : askedKey} onPick={onPickKey}>
+            <CapoPicker
+              teamKey={teamKey}
+              shownKey={isStuck || original?.isShown ? "" : askedKey}
+              onPick={onPickKey}
+              action={showOriginal}
+            >
               {meaning ? <KeyDetail isWaiting={Boolean(waitText)}>{meaning}</KeyDetail> : null}
             </CapoPicker>
           ) : null}
           {canPick && !teamKey ? (
             <>
-              <KeyDetail isWaiting={Boolean(waitText)}>
-                {meaning ??
-                  (isAway
-                    ? describePreview(originalKey ?? "", litKey)
-                    : litKey
-                      ? `Written in ${litKey}. Tap a key to see it in that one.`
-                      : "Tap a key to see the chart in it.")}
-              </KeyDetail>
+              <div className="flex min-h-11 items-center justify-between gap-3">
+                <KeyDetail isWaiting={Boolean(waitText)} className="flex-1">
+                  {meaning ??
+                    (isAway
+                      ? describePreview(originalKey ?? "", litKey)
+                      : litKey
+                        ? `The chart is in ${litKey}. Tap a key to see it in that one.`
+                        : "Tap a key to see the chart in it.")}
+                </KeyDetail>
+                {isAway ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 shrink-0"
+                    onClick={() => onPickKey(originalKey)}
+                  >
+                    Back to {originalKey}
+                  </Button>
+                ) : (
+                  showOriginal
+                )}
+              </div>
               <KeyGrid
                 selectedKey={litKey}
                 onSelect={onPickKey}
@@ -252,65 +255,15 @@ function ViewerKeys({
               />
             </>
           ) : null}
-          {isMoreOpen ? (
-            <div className="flex flex-col border-t border-hairline pt-1">
-              {canShowOriginal ? (
-                <MoreItem
-                  icon={FileImageIcon}
-                  label="Show the original chart"
-                  scope="Only you"
-                  onClick={() => {
-                    original?.onShow();
-                    onOpenChange(false);
-                  }}
-                />
-              ) : null}
-              {chords ? (
-                <MoreItem
-                  icon={PencilIcon}
-                  label={chords.label}
-                  scope="Everyone"
-                  onClick={chords.onOpen}
-                />
-              ) : null}
-            </div>
-          ) : null}
-          <div className="flex items-center gap-1">
-            {isAway && canPick ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 px-3"
-                onClick={() => onPickKey(originalKey)}
-              >
-                Back to {originalKey}
-              </Button>
-            ) : null}
-            {hasMore ? (
+          <div className="flex items-center gap-1 border-t border-hairline pt-3">
+            {chords ? (
               <Button
                 type="button"
                 variant="ghost"
-                aria-expanded={isMoreOpen}
-                className={cn(
-                  "relative h-11 gap-1.5 px-3",
-                  isMoreOpen && "bg-surface-elevated text-fg",
-                )}
-                onClick={() => setIsMoreOpen((isShown) => !isShown)}
+                className="h-11 px-2!"
+                onClick={chords.onOpen}
               >
-                More
-                {chords?.hasUnsure ? (
-                  <span
-                    aria-hidden
-                    className="absolute right-1 top-2 h-1.5 w-1.5 rounded-full bg-coral"
-                  />
-                ) : null}
-                <ChevronDownIcon
-                  className={cn(
-                    "h-3.5 w-3.5 text-fg-muted transition-transform duration-fast ease-out-quart motion-reduce:transition-none",
-                    isMoreOpen && "rotate-180",
-                  )}
-                  strokeWidth={1.75}
-                />
+                {chords.label}
               </Button>
             ) : null}
             <Button

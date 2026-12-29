@@ -85,6 +85,19 @@ function describeQuestion(chords: ChartChord[]): string {
     : `These ${chords.length} chords look wrong`;
 }
 
+/** Finds the key that left over chords are still in, or undefined when they come from different ones. */
+function findLeftOverKey(chords: ChartChord[], pageKey: string): string | undefined {
+  const keys = new Set(
+    chords.map(({ chord, printed }) => {
+      const [from, to] = [chord, printed].map((name) => name?.match(/^[A-G][#b]?/)?.[0]);
+
+      return from && to ? transposeChord(pageKey, { from, to }) : undefined;
+    }),
+  );
+
+  return keys.size === 1 ? [...keys][0] : undefined;
+}
+
 /** Explains why the app doubts chords, so the answer needs no guessing. */
 function describeDoubt(
   chords: ChartChord[],
@@ -94,16 +107,21 @@ function describeDoubt(
   const [{ chord: name, printed }] = chords;
 
   if (printed) {
+    const oldKey = pageKey ? findLeftOverKey(chords, pageKey) : undefined;
+    const isOne = chords.length === 1;
+
     return [
       pageKey ? `This is the original chart, in ${pageKey}.` : "",
-      `${chords.length === 1 ? "This chord looks" : `These ${chords.length} look`} left over from another key.`,
+      isOne ? "This chord" : `These ${chords.length} chords`,
+      isOne ? "is" : "are",
+      oldKey ? `still in ${oldKey}.` : "left over from another key.",
     ]
       .filter(Boolean)
       .join(" ");
   }
 
   return [
-    pageKey && `The chart is written in ${pageKey}.`,
+    pageKey && `The chart is in ${pageKey}.`,
     describeShown(
       chords.map(() => name),
       shift,

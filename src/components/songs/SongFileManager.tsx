@@ -464,7 +464,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
 
     return isAtOriginal
       ? undefined
-      : describePreview(openedFile?.musicalKey ?? "", shownKey);
+      : `${describePreview(openedFile?.musicalKey ?? "", shownKey)} Nothing is saved.`;
   };
 
   // Deferred swap: `displayedPath` is the chart currently painted on screen;

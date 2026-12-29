@@ -75,7 +75,6 @@ interface SetlistSongRowProps {
   onEdit: (song: SetlistSong) => void;
   onRemove: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
-  onCheckChords?: (songId: string) => void;
   isOverlay?: boolean;
   rowState: RowState;
   /** Says how this person's chart differs from the team's, when it does. */
@@ -90,7 +89,6 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onEdit,
   onRemove,
   onResolveBlocker = () => {},
-  onCheckChords,
   isOverlay = false,
   rowState,
   ownChart,
@@ -249,7 +247,6 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
           <SetlistRowChip
             state={rowState.readiness}
             onResolveBlocker={(target) => onResolveBlocker(song.id, target)}
-            onCheckChords={() => onCheckChords?.(song.songId)}
           />
         </div>
 
@@ -397,7 +394,6 @@ interface SetlistSongListProps {
   onUseTeamKey?: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
   /** Opens the chords to check on a song's chart. */
-  onCheckChords?: (songId: string) => void;
 }
 
 const NO_NOTICES: ReadonlyMap<string, string> = new Map();
@@ -420,7 +416,6 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   ownCharts,
   onUseTeamKey,
   onResolveBlocker = () => {},
-  onCheckChords,
 }: SetlistSongListProps) {
   if (songs.length === 0) {
     return (
@@ -458,7 +453,6 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onEdit={onEdit}
               onRemove={onRemove}
               onResolveBlocker={onResolveBlocker}
-              onCheckChords={onCheckChords}
               ownChart={ownCharts?.get(song.songId)}
               onUseTeamKey={onUseTeamKey}
               rowState={withKeyChange(rowState, keyChangeNotices.get(song.songId))}

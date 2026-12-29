@@ -79,6 +79,8 @@ type ViewerKeyControls = {
   lastOwnKeys?: Record<string, string>;
   /** Opens where the team's key of a song is changed; missing where no setlist sets one. */
   onEditTeamKey?: (songId: string) => void;
+  /** Opens where a song gets another chart. */
+  onAddChart?: (songId: string) => void;
   /** Called when a song's chart is on screen. */
   onSongShown: (songId: string) => void;
 };
@@ -541,8 +543,8 @@ export function FileViewer({
       handlePickKey(action.key);
     } else if (action.type === "keep-team-key") {
       handlePickKey(undefined);
-    } else if (action.type === "pick-capo") {
-      setIsKeyPanelOpen(true);
+    } else if (action.type === "add-chart" && currentSongId) {
+      keys?.onAddChart?.(currentSongId);
     }
   };
 
@@ -610,8 +612,10 @@ export function FileViewer({
 
     return isMovable(slide)
       ? {
-          label: unsureCount > 0 ? `Check ${pluralize(unsureCount, "chord")}` : "Fix chords",
-          hasUnsure: unsureCount > 0,
+          label:
+            unsureCount > 0
+              ? `Check ${pluralize(unsureCount, "chord")}`
+              : "Fix chords for everyone",
           onOpen: () => setCheckedFileId(slide.id),
         }
       : undefined;
@@ -864,9 +868,10 @@ export function FileViewer({
                       : undefined
                   }
                   chords={getChordsEntry(currentSlide)}
-                  // The panel says a wait beside the capos, has the capos to pick, and keeps chords to check under "More".
+                  // The panel says a wait beside the capos, and has the capos and the chords to check itself.
                   notice={
-                    timedNotice?.wait || ["check", "pick-capo"].includes(timedNotice?.actions[0]?.type ?? "")
+                    timedNotice?.wait ||
+                    timedNotice?.actions.some(({ type }) => type === "check" || type === "keep-team-key")
                       ? undefined
                       : noticeLine
                   }

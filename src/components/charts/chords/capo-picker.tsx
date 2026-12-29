@@ -9,12 +9,14 @@ interface CapoPickerProps {
   shownKey: string;
   /** Gets no key for playing without a capo. */
   onPick: (shapeKey: string | undefined) => void;
+  /** Something else that only changes this person's chart. */
+  action?: ReactNode;
   /** What the picked capo means. */
   children?: ReactNode;
 }
 
 /** Offers the capos that turn open shapes into the song's key. */
-function CapoPicker({ teamKey, shownKey, onPick, children }: CapoPickerProps) {
+function CapoPicker({ teamKey, shownKey, onPick, action, children }: CapoPickerProps) {
   const isTeamKey = isSameKey(shownKey, teamKey);
   const shapes = listCapoShapes(teamKey);
   const ownFret = getCapoFret(teamKey, shownKey);
@@ -27,9 +29,12 @@ function CapoPicker({ teamKey, shownKey, onPick, children }: CapoPickerProps) {
 
   return (
     <div className="flex flex-col gap-2 border-t border-hairline pt-3">
-      <div>
-        <p className="text-body leading-snug text-fg">Your capo</p>
-        <p className="text-label text-fg-muted">Only your chart changes</p>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-body leading-snug text-fg">Your capo</p>
+          <p className="text-label text-fg-muted">Only your chart changes</p>
+        </div>
+        {action}
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Your capo">
         {[{ key: undefined, fret: 0 }, ...options].map(({ key, fret }) => {
@@ -65,7 +70,8 @@ function CapoPicker({ teamKey, shownKey, onPick, children }: CapoPickerProps) {
           );
         })}
       </div>
-      {children}
+      {/* Room for two lines, so a pick moves nothing. */}
+      <div className="min-h-10">{children}</div>
     </div>
   );
 }

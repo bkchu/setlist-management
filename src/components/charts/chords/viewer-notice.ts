@@ -70,17 +70,20 @@ function offerLastKey(
     : undefined;
 }
 
-/** Asks someone what to do with the capo that no longer fits the team's key: the same shapes on another fret, else other shapes. */
-function offerDroppedCapo({ oldFret, shapeKey, fret }: DroppedCapo): ChartNotice {
+/** Tells someone that the team's new key took their capo off, and offers the one that fits now. */
+function offerDroppedCapo({ fret, shapeKey, keepsShapes }: DroppedCapo): ChartNotice {
+  if (!fret) {
+    return {
+      text: `You can play ${shapeKey} shapes without your capo now.`,
+      actions: [{ type: "keep-team-key", label: "OK" }],
+    };
+  }
+
   return {
-    text: fret
-      ? `Move your capo from ${oldFret} to ${fret} to keep your ${shapeKey} shapes.`
-      : `Your capo on ${oldFret} doesn't fit anymore.`,
+    text: `Your capo is off. Capo ${fret} ${keepsShapes ? "keeps your" : "gives you"} ${shapeKey} shapes.`,
     actions: [
-      fret
-        ? { type: "keep-own-key", label: `Move capo to ${fret}`, key: shapeKey }
-        : { type: "pick-capo", label: "Pick another capo" },
-      { type: "keep-team-key", label: "Remove capo" },
+      { type: "keep-own-key", label: `Use capo ${fret}`, key: shapeKey },
+      { type: "keep-team-key", label: "No capo" },
     ],
   };
 }
@@ -97,7 +100,7 @@ function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartN
   const fret = teamKey && slide.keyInfo ? getCapoFret(teamKey, slide.keyInfo) : undefined;
 
   return {
-    text: "This is the original chart.",
+    text: `This is the original chart, in ${slide.musicalKey}.`,
     actions: [
       { type: "hide-original", label: fret ? `Back to capo ${fret}` : `Back to ${slide.keyInfo}` },
     ],
@@ -105,9 +108,19 @@ function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartN
 }
 
 /** Words a chart that can't leave its key for the person who has to play from it. */
-function wordForPlayer({ chart, notice }: { chart: ShownChart; notice: ChartNotice }, teamKey: string): ViewerNotice {
+function wordForPlayer(
+  { chart, notice }: { chart: ShownChart; notice: ChartNotice },
+  teamKey: string,
+): ViewerNotice {
   return notice.isStuck && chart.musicalKey
-    ? { chart, notice: { ...notice, text: describeStuckForPlayer(chart.musicalKey, teamKey) } }
+    ? {
+        chart,
+        notice: {
+          ...notice,
+          text: describeStuckForPlayer(chart.musicalKey, teamKey),
+          actions: [{ type: "add-chart", label: `Add a chart in ${teamKey}` }],
+        },
+      }
     : { chart, notice };
 }
 

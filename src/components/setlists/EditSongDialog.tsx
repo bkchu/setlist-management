@@ -195,8 +195,8 @@ export function EditSongDialog({
         className="w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto"
         // A tap beside the dialog is easy to make by accident, and would drop what was changed.
         onInteractOutside={(eventArgs) => hasChanges && eventArgs.preventDefault()}
-        // One question has one way to leave it, and that is Cancel.
-        closeProps={isKeyOnly ? { className: "hidden" } : undefined}
+        // One way out is enough where there are buttons at the bottom.
+        closeProps={isChartOpen ? undefined : { className: "hidden" }}
       >
         <DialogHeader>
           <DialogTitle className="truncate">

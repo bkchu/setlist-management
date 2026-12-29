@@ -15,15 +15,15 @@ import { useReadAhead, useReadCharts } from "@/hooks/use-read-charts";
 import { useSetlistKeys } from "@/hooks/use-setlist-keys";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
-import { isUnread, listCharts, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
+import { isUnread, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
 import { describeOwnChart } from "@/lib/chords/chart-notice";
-import { isBlocked, listChartsToCheck } from "@/lib/setlist-readiness";
+import { isBlocked } from "@/lib/setlist-readiness";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
 import { isConflictError } from "@/lib/server-fn-error";
 import { SetlistSong, Setlist, Song, SongFile } from "@/types";
 import { startOfDay } from "date-fns";
-import type { ChartToCheck, CountdownLabel } from "@/types/setlist-readiness";
+import type { CountdownLabel } from "@/types/setlist-readiness";
 import {
   GripVertical,
   Pencil as EditIcon,
@@ -32,7 +32,6 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import React from "react";
 import { AddSongDialog } from "@/components/setlists/AddSongDialog";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
-import { SetlistChordCheck } from "@/components/setlists/setlist-chord-check";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
 import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
 import { FileViewer } from "@/components/setlists/FileViewer";
@@ -204,21 +203,6 @@ export function SetlistPage() {
   /** Limits the song's dialog to one part; `returnSongId` is set by whoever leaves the viewer for it, so they come back to the same chart. */
   const [editScope, setEditScope] = useState<{ part: "key" | "chart"; returnSongId?: string }>();
   const [viewerSongId, setViewerSongId] = useState<string>();
-  const [chartsToCheck, setChartsToCheck] = useState<ChartToCheck[]>([]);
-  const [checkPosition, setCheckPosition] = useState(0);
-  // One that someone deletes meanwhile is passed over.
-  const remainingCharts = chartsToCheck.flatMap(({ songId, fileId }, position) => {
-    const setlistSong = setlist?.songs.find((song) => song.songId === songId);
-    const file =
-      setlistSong && listCharts(setlistSong.song).find(({ id: chartId }) => chartId === fileId);
-
-    return file ? [{ setlistSong, file, position }] : [];
-  });
-  const chartToCheck = remainingCharts.find(({ position }) => position >= checkPosition);
-  const nextChartToCheck = remainingCharts.find(
-    ({ position }) => chartToCheck && position > chartToCheck.position,
-  );
-
   const {
     teamKeys,
     droppedCapos,
@@ -247,9 +231,10 @@ export function SetlistPage() {
     (songId: string) => handlePickKey(songId, undefined),
     [handlePickKey]
   );
-  const handleEditTeamKey = useCallback(
-    (songId: string) => {
-      setEditScope({ part: "key", returnSongId: songId });
+  /** Swaps the viewer for one part of the song's dialog, which comes back to the same chart. */
+  const leaveViewerFor = useCallback(
+    (part: "key" | "chart", songId: string) => {
+      setEditScope({ part, returnSongId: songId });
       setShowCarousel(false);
       // Radix leaves the page unclickable when one dialog opens in the same tick another one closes.
       setTimeout(
@@ -258,6 +243,14 @@ export function SetlistPage() {
       );
     },
     [setlist]
+  );
+  const handleEditTeamKey = useCallback(
+    (songId: string) => leaveViewerFor("key", songId),
+    [leaveViewerFor]
+  );
+  const handleAddChart = useCallback(
+    (songId: string) => leaveViewerFor("chart", songId),
+    [leaveViewerFor]
   );
   const ownCharts = useMemo(
     () =>
@@ -281,6 +274,7 @@ export function SetlistPage() {
       teamKeys,
       onPickKey: handlePickKey,
       onEditTeamKey: handleEditTeamKey,
+      onAddChart: handleAddChart,
       changeNotices,
       droppedCapos,
       lastOwnKeys,
@@ -290,6 +284,7 @@ export function SetlistPage() {
       teamKeys,
       handlePickKey,
       handleEditTeamKey,
+      handleAddChart,
       changeNotices,
       droppedCapos,
       lastOwnKeys,
@@ -640,20 +635,6 @@ export function SetlistPage() {
   const chartsDisabled =
     hasNoChart || isFileSlidesLoading || flattenedSlides.length === 0;
 
-  /** Goes through the charts that have chords to check, from the given song on. */
-  const handleCheckChords = useCallback(
-    (songId: string) => {
-      const charts = listChartsToCheck(setlist?.songs ?? []);
-      const start = Math.max(0, charts.findIndex((chart) => chart.songId === songId));
-
-      setCheckPosition(0);
-      setChartsToCheck([...charts.slice(start), ...charts.slice(0, start)]);
-    },
-    [setlist]
-  );
-
-  const handleCloseCheck = useCallback(() => setChartsToCheck([]), []);
-
   /** Opens the first song that can't be played yet. */
   const handleResolveFirst = () => {
     const first = setlist?.songs.find(({ id: setlistSongId }) => {
@@ -782,23 +763,6 @@ export function SetlistPage() {
         onSave={handleSaveSong}
       />
 
-      {chartToCheck ? (
-        <SetlistChordCheck
-          song={chartToCheck.setlistSong.song}
-          file={chartToCheck.file}
-          teamKey={chartToCheck.setlistSong.key ?? ""}
-          progress={
-            remainingCharts.length > 1
-              ? `${remainingCharts.indexOf(chartToCheck) + 1} of ${remainingCharts.length}`
-              : undefined
-          }
-          onNext={
-            nextChartToCheck ? () => setCheckPosition(nextChartToCheck.position) : undefined
-          }
-          onClose={handleCloseCheck}
-        />
-      ) : null}
-
       <SetlistForm
         open={isEditingMetadata}
         onOpenChange={setIsEditingMetadata}
@@ -838,7 +802,6 @@ export function SetlistPage() {
                 keyChangeNotices={changeNotices}
                 ownCharts={ownCharts}
                 onUseTeamKey={handleUseTeamKey}
-                onCheckChords={handleCheckChords}
                 onResolveBlocker={handleResolveBlocker}
               />
             </SortableContext>

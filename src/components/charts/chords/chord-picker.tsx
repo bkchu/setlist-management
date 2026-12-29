@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 import { PAGE_UNITS } from "@/components/charts/ink/ink-types";
 import { usePageHeight } from "@/components/charts/use-page-height";
 import type { ChartBox, ChartChord } from "@/types/chart-reading";
-import { isCorrected, measureName } from "./chord-layout";
+import { measureName } from "./chord-layout";
 
 interface ChordPickerProps {
   chords: ChartChord[];
@@ -69,16 +69,11 @@ function placeNames(named: ChartChord[], chords: ChartChord[]): Map<string, Char
   return spots;
 }
 
-/** Tells whether the app has something else for a chord than the page shows, so its name is worth a look. */
-function isDifferent(chord: ChartChord): boolean {
-  return !chord.isSure || isCorrected(chord);
-}
-
-/** Outlines every chord found on a page, names the ones that differ from what is printed, and picks the one nearest to a tap. */
+/** Outlines every chord found on a page, names the ones nobody is sure of, and picks the one nearest to a tap. */
 function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: ChordPickerProps) {
   const { svgRef, pageHeight } = usePageHeight();
   const firstFocusedRef = useRef<SVGGElement>(null);
-  const nameSpots = placeNames(focusedIds ? [] : chords.filter(isDifferent), chords);
+  const nameSpots = placeNames(focusedIds ? [] : chords.filter(({ isSure }) => !isSure), chords);
   const firstFocusedId = chords.find(({ id }) => focusedIds?.has(id))?.id;
 
   useEffect(() => {

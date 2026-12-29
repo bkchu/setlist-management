@@ -1,5 +1,5 @@
 import { describeKeyChange } from "@/lib/chords/chart-notice";
-import { getCapoFret, isSameKey } from "@/lib/chords/chord";
+import { getCapoFret, isSameKey, listCapoShapes } from "@/lib/chords/chord";
 
 /** `key` names the shapes someone plays with a capo; it is the same as `teamKey` for someone who chose to play without one. */
 type OwnKey = {
@@ -11,13 +11,14 @@ type OwnKey = {
 /** What this device remembers about one setlist, by song id: the team keys already seen and the person's own keys. */
 type SetlistKeyMemory = { seen: Record<string, string>; own: Record<string, OwnKey> };
 type TeamKeys = Record<string, string>;
-/** The capo someone played with until the team's key changed under it. */
+/** What someone can do about their capo once the team's key changed under it. */
 type DroppedCapo = {
-  oldFret: number;
-  /** The key of the shapes they played. */
-  shapeKey: string;
-  /** Where the capo has to go to keep those shapes; missing when no fret does. */
+  /** Where the capo goes now; missing when the shapes are those of the team's key and need none. */
   fret?: number;
+  /** The key of the shapes that gives. */
+  shapeKey: string;
+  /** These are the shapes they played before. */
+  keepsShapes: boolean;
 };
 
 const STORAGE_PREFIX = "setlist-keys:";
@@ -101,18 +102,32 @@ function describeChange(
   return seenKey && teamKey ? describeKeyChange(seenKey, teamKey) : undefined;
 }
 
-/** Returns the capo a person played with until the team's key changed, and where it has to go now. */
+/** Finds the capo that fits the team's new key for someone who lost theirs to it: with the same shapes, else on the lowest fret that gives open ones. */
 function getDroppedCapo(
   memory: SetlistKeyMemory,
   songId: string,
   teamKey: string | undefined,
 ): DroppedCapo | undefined {
   const own = memory.own[songId];
-  const oldFret = own ? getCapoFret(own.teamKey, own.key) : undefined;
 
-  return own && teamKey && oldFret && !isSameKey(own.teamKey, teamKey)
-    ? { oldFret, shapeKey: own.key, fret: getCapoFret(teamKey, own.key) }
-    : undefined;
+  if (
+    !own ||
+    !teamKey ||
+    !getCapoFret(own.teamKey, own.key) ||
+    isSameKey(own.teamKey, teamKey)
+  ) {
+    return undefined;
+  }
+
+  const fret = getCapoFret(teamKey, own.key);
+
+  if (fret || isSameKey(teamKey, own.key)) {
+    return { fret, shapeKey: own.key, keepsShapes: true };
+  }
+
+  const [lowest] = listCapoShapes(teamKey);
+
+  return lowest && { fret: lowest.fret, shapeKey: lowest.key, keepsShapes: false };
 }
 
 /** Forgets the notice for a song and the own key it cost, because its chart is open in the team's current key. */

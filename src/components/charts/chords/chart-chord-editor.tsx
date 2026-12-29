@@ -20,6 +20,7 @@ import { cn, isImage } from "@/lib/utils";
 import type { SongFile } from "@/types";
 import type { ChartBox, ChartChord, ChartChordEdit } from "@/types/chart-reading";
 import { ChordFix, ChordQuestion } from "./chord-check";
+import { ChordLayer } from "./chord-layer";
 import { ChordPicker } from "./chord-picker";
 
 interface ChartChordEditorProps {
@@ -29,10 +30,6 @@ interface ChartChordEditorProps {
   shift?: KeyShift;
   onClose: () => void;
   songTitle?: string;
-  /** Says which of several charts this is. */
-  progress?: string;
-  /** Goes on to the next chart that has chords to check; missing on the last one. */
-  onNext?: () => void;
   /** Where to put the screen in the page, for a viewer that may be fullscreen. */
   container?: HTMLElement | null;
 }
@@ -92,8 +89,6 @@ function ChartChordEditor({
   shift,
   onClose,
   songTitle,
-  progress,
-  onNext,
   container,
 }: ChartChordEditorProps) {
   const songFileIds = useMemo(() => [file.id], [file.id]);
@@ -228,12 +223,12 @@ function ChartChordEditor({
 
     if (pendingCount > 0) {
       return isOnline
-        ? "Saving for everyone."
+        ? "Saving."
         : "You're offline, so this isn't saved yet. Keep the app open.";
     }
 
     return answers.length > 0
-      ? "Saved for everyone. Tap a chord to change it."
+      ? "Saved. Tap a chord to change it."
       : "Tap a chord to fix it.";
   };
 
@@ -340,7 +335,7 @@ function ChartChordEditor({
         </p>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {answers.length > 0 ? (
-            <Button type="button" variant="outline" className="h-11" onClick={undoAnswer}>
+            <Button type="button" variant="ghost" className="h-11" onClick={undoAnswer}>
               {lastCount > 1 ? `Undo all ${lastCount}` : "Undo"}
             </Button>
           ) : null}
@@ -352,8 +347,8 @@ function ChartChordEditor({
           >
             Add a chord
           </Button>
-          <Button type="button" className="h-11" onClick={onNext ?? onClose}>
-            {onNext ? "Next chart" : "Done"}
+          <Button type="button" variant="outline" className="h-11" onClick={onClose}>
+            Done
           </Button>
         </div>
       </div>
@@ -375,11 +370,7 @@ function ChartChordEditor({
             {isCheck ? "Check chords" : "Fix chords"}
             {songTitle ? <span className="text-fg-muted"> · {songTitle}</span> : null}
           </DialogTitle>
-          <DialogDescription>
-            {progress
-              ? `Chart ${progress}. Changes here are for everyone.`
-              : "Changes here are for everyone."}
-          </DialogDescription>
+          <DialogDescription>Changes here are for everyone.</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-sunken p-3">
           <div ref={setPageArea} className="flex flex-col items-center gap-3">
@@ -393,6 +384,8 @@ function ChartChordEditor({
                 imageClassName="h-auto w-full max-w-[800px]"
                 onPicture={(picture) => setPictures((known) => ({ ...known, [page]: picture }))}
               >
+                {/* A settled chord shows the way everyone will see it. */}
+                <ChordLayer chords={pageChords.filter(({ isSure }) => isSure)} />
                 <ChordPicker
                   chords={pageChords}
                   focusedIds={focusedIds}

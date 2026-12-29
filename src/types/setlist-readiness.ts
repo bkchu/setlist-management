@@ -1,17 +1,13 @@
 import type { MusicalKey } from '@/types/song';
 
 export type RowReadiness =
-  /** `checkCount` is how many chords on the chart may be wrong in this key. */
-  | { kind: 'ready'; key: MusicalKey; checkCount?: number }
+  | { kind: 'ready'; key: MusicalKey }
   | { kind: 'no-key' }
   | { kind: 'no-chart'; key: MusicalKey }
   /** A chart was just added and its chords are being read. */
   | { kind: 'reading'; key: MusicalKey }
   /** There is a chart, but it is in another key and can't be moved; one that could not be read has no `chartKey`. */
   | { kind: 'wrong-key'; key: MusicalKey; chartKey?: string };
-
-/** One chart with chords someone should check, and the song it belongs to. */
-export type ChartToCheck = { songId: string; fileId: string };
 
 export type RowMemo =
   | { kind: 'none' }

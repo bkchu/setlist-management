@@ -63,7 +63,7 @@ function ChartRow({
   const hasPages = isPDF(file.name) || isImage(file.name);
   const chordsLabel = getChordsLabel(file);
   // The open chart says below that its key is being found.
-  const keyLabel = file.musicalKey ? "Key" : isReading ? (isOpen ? "" : "Finding key") : "No key";
+  const keyLabel = file.musicalKey ? "Chart in" : isReading ? (isOpen ? "" : "Finding key") : "No key";
 
   // Radix leaves the page unclickable when a dialog opens in the same tick its dropdown menu closes.
   const afterMenu = (action: () => void) => () => {

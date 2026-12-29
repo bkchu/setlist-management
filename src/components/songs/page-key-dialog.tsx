@@ -59,7 +59,7 @@ function PageKeyDialog({ file, onClose, onSaved, container }: PageKeyDialogProps
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent container={container} className="z-70 w-[calc(100vw-2rem)] max-w-md">
         <DialogHeader>
-          <DialogTitle>Which key are the chords written in?</DialogTitle>
+          <DialogTitle>Which key is this chart in?</DialogTitle>
           <DialogDescription>
             Go by the chords printed on the chart. This doesn't change the key the team plays in.
           </DialogDescription>

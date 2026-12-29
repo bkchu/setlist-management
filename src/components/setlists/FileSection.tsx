@@ -85,7 +85,7 @@ function FileSection({ selectedSong, selectedKey, onPickKey }: FileSectionProps)
             className="h-11 flex-1"
             onClick={() => onPickKey(stuckKey)}
           >
-            Play it in {stuckKey}
+            Change key to {stuckKey}
           </Button>
           <Button
             type="button"

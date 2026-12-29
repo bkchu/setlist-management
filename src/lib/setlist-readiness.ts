@@ -1,44 +1,12 @@
 import { format, startOfDay } from 'date-fns';
-import {
-  isMovable,
-  isReadingStatus,
-  listCharts,
-  pickCharts,
-} from '@/lib/chords/chart-key';
-import type { ChartPick } from '@/lib/chords/chart-key';
-import type { MusicalKey, SetlistSong, SongFile } from '@/types/song';
+import { isReadingStatus, listCharts, pickCharts } from '@/lib/chords/chart-key';
+import type { MusicalKey, SetlistSong } from '@/types/song';
 import type {
-  ChartToCheck,
   RowMemo,
   RowReadiness,
   SetlistAppearance,
 } from '@/types/setlist-readiness';
 import type { Setlist } from '@/types/setlist';
-
-/** Counts the chords on a chart that may be wrong the way it is shown; in its own key only the ones the page itself has wrong. */
-function countChecks(file: SongFile, shift: ChartPick['shift']): number {
-  const { reading } = file;
-
-  // Nobody can answer for a chart that has sheet music on another page.
-  return isMovable(file) ? ((shift ? reading?.unsureCount : reading?.misprintCount) ?? 0) : 0;
-}
-
-/** Lists the charts of a setlist's songs that have chords to check, in the order they are played. */
-function listChartsToCheck(setlistSongs: readonly SetlistSong[]): ChartToCheck[] {
-  return setlistSongs.flatMap((setlistSong) => {
-    const readiness = computeRowReadiness(setlistSong);
-
-    if (readiness.kind !== 'ready' || !readiness.checkCount) {
-      return [];
-    }
-
-    const { files, shift } = pickCharts(setlistSong.song, setlistSong.key);
-
-    return files
-      .filter((file) => countChecks(file, shift) > 0)
-      .map((file) => ({ songId: setlistSong.songId, fileId: file.id }));
-  });
-}
 
 function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
   if (!setlistSong.key) {
@@ -46,16 +14,14 @@ function computeRowReadiness(setlistSong: SetlistSong): RowReadiness {
   }
 
   const key = setlistSong.key as MusicalKey;
-  const { files, shift, isWrongKey } = pickCharts(setlistSong.song, key);
+  const { files, isWrongKey } = pickCharts(setlistSong.song, key);
 
   if (files.length === 0) {
     return { kind: 'no-chart', key };
   }
 
   if (!isWrongKey) {
-    const checkCount = files.reduce((count, file) => count + countChecks(file, shift), 0);
-
-    return checkCount > 0 ? { kind: 'ready', key, checkCount } : { kind: 'ready', key };
+    return { kind: 'ready', key };
   }
 
   if (listCharts(setlistSong.song).some(isReadingStatus)) {
@@ -178,5 +144,4 @@ export {
   countSongsNeedingAttention,
   formatMemoDate,
   isBlocked,
-  listChartsToCheck,
 };
