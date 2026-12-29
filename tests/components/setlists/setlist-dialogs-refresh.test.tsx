@@ -43,7 +43,7 @@ describe("EditSongDialog", () => {
         <EditSongDialog editingSong={setlistSong} onOpenChange={onOpenChange} onSave={onSave} />
       </QueryClientProvider>,
     );
-    fireEvent.change(screen.getByPlaceholderText(/skip verse 2/i), {
+    fireEvent.change(screen.getByLabelText("Notes"), {
       target: { value: "Skip the bridge" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -67,7 +67,7 @@ describe("EditSongDialog", () => {
       expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled(),
     );
     expect(onOpenChange).not.toHaveBeenCalled();
-    expect(screen.getByPlaceholderText(/skip verse 2/i)).toHaveValue("Skip the bridge");
+    expect(screen.getByLabelText("Notes")).toHaveValue("Skip the bridge");
   });
 
   it("should say that a new key is for everyone and that nobody gets a message, before it is saved", async () => {

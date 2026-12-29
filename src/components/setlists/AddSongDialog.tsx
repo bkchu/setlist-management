@@ -7,7 +7,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { SongSearchCombobox } from "@/components/songs/song-search-combobox";
 import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongNotice } from "@/hooks/use-song-notice";
@@ -15,6 +14,7 @@ import { useSongs } from "@/hooks/use-songs";
 import { toast } from "sonner";
 import { groupChartsByKey, pickCharts } from "@/lib/chords/chart-key";
 import { describeSongKey } from "@/lib/chords/chart-notice";
+import type { LastNotes } from "@/lib/song-notes";
 import type { LastVideo } from "@/lib/song-video";
 import {
   Song,
@@ -25,13 +25,13 @@ import {
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { SuggestedKeys } from "@/components/setlists/SuggestedKeys";
+import { SongNotesField } from "@/components/setlists/song-notes-field";
 import { SongVideoField } from "@/components/setlists/song-video-field";
 import { FileSection } from "@/components/setlists/FileSection";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SongForm } from "@/components/songs/song-form";
 import { useAuth } from "@/hooks/use-auth";
 import { useCreateSong } from "@/api/songs/post";
-import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 import type { SectionOrder, SongVideo } from "@/types/song";
 import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
 
@@ -62,6 +62,8 @@ interface AddSongDialogProps {
   setlists: Setlist[];
   /** The video each song had in an earlier setlist, by song id. */
   lastVideos?: ReadonlyMap<string, LastVideo>;
+  /** What was noted for each song in an earlier setlist, by song id. */
+  lastNotes?: ReadonlyMap<string, LastNotes>;
 }
 
 export function AddSongDialog({
@@ -72,6 +74,7 @@ export function AddSongDialog({
   onSongAdded,
   setlists,
   lastVideos,
+  lastNotes,
 }: AddSongDialogProps) {
   const { songs } = useSongs();
   const { user } = useAuth();
@@ -89,7 +92,6 @@ export function AddSongDialog({
   );
   /** The link given on the "Create new" tab, whose form knows only the song's own fields. */
   const [newSongVideo, setNewSongVideo] = useState<SongVideo>();
-  const [showNotes, setShowNotes] = useState(false);
   const [activeTab, setActiveTab] = useState<"create" | "existing">("existing");
   // The list has the newest copy, with a chart that was just added or read.
   const selectedSong =
@@ -110,7 +112,6 @@ export function AddSongDialog({
     setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [], video: undefined });
     setNewSongVideo(undefined);
     setSelectedSongInModal(null);
-    setShowNotes(false);
   };
 
   const handleAddNewSong = async () => {
@@ -167,7 +168,6 @@ export function AddSongDialog({
       setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [], video: undefined });
     setNewSongVideo(undefined);
       setSelectedSongInModal(null);
-      setShowNotes(false);
       onOpenChange(false);
 
       toast.success(`${song.title} added in ${addSongForm.key}`);
@@ -306,7 +306,6 @@ export function AddSongDialog({
                       ),
                       video: undefined,
                     }));
-                    setShowNotes(false);
                   }}
                   placeholder="Search for a song to add..."
                 />
@@ -345,69 +344,17 @@ export function AddSongDialog({
                   />
                 </div>
               )}
-              {addSongForm.songId && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label>Section order</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setAddSongForm((prev) => ({
-                          ...prev,
-                          sectionOrder: normalizeSectionOrder(
-                            selectedSongInModal?.defaultSectionOrder
-                          ),
-                        }))
-                      }
-                      disabled={
-                        !selectedSongInModal?.defaultSectionOrder ||
-                        selectedSongInModal.defaultSectionOrder.length === 0
-                      }
-                    >
-                      Use default
-                    </Button>
-                  </div>
-                  <SectionOrderEditor
-                    value={addSongForm.sectionOrder}
-                    onChange={(sectionOrder) =>
-                      setAddSongForm((prev) => ({ ...prev, sectionOrder }))
-                    }
-                    hideHeader
+              {selectedSong ? (
+                <div className="flex min-w-0 flex-col gap-5">
+                  <SongNotesField
+                    key={selectedSong.id}
+                    value={{ notes: addSongForm.notes, sectionOrder: addSongForm.sectionOrder }}
+                    onChange={(songNotes) => setAddSongForm((prev) => ({ ...prev, ...songNotes }))}
+                    defaultOrder={selectedSong.defaultSectionOrder}
+                    lastNotes={lastNotes?.get(selectedSong.id)}
                   />
                 </div>
-              )}
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label>Notes</Label>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowNotes((v) => !v)}
-                  >
-                    {showNotes ? "Hide" : "Add notes"}
-                  </Button>
-                </div>
-                {showNotes && (
-                  <div className="space-y-1.5">
-                    <Textarea
-                      value={addSongForm.notes || ""}
-                      onChange={(e) =>
-                        setAddSongForm((prev) => ({
-                          ...prev,
-                          notes: e.target.value,
-                        }))
-                      }
-                      placeholder="Skip verse 2, watch the tempo change"
-                      className="min-h-[120px] text-sm"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Only for this setlist. They show with the chart.
-                    </p>
-                  </div>
-                )}
-              </div>
+              ) : null}
             </div>
           </TabsContent>
         </Tabs>

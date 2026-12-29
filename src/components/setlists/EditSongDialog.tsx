@@ -1,4 +1,3 @@
-import { MAX_NOTES_LENGTH } from "@/lib/limits";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,8 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import type { SetlistSongChanges } from "@/api/setlists/put";
+import { SongNotesField } from "@/components/setlists/song-notes-field";
 import { SongVideoField } from "@/components/setlists/song-video-field";
 import { FileSection } from "@/components/setlists/FileSection";
 import { useReadCharts } from "@/hooks/use-read-charts";
@@ -24,29 +23,24 @@ import {
   describeSongKey,
   describeTeamChange,
 } from "@/lib/chords/chart-notice";
-import {
-  normalizeSectionOrder,
-  SetlistSong,
-  SectionOrder,
-} from "@/types";
+import type { LastNotes } from "@/lib/song-notes";
+import { normalizeSectionOrder, SetlistSong } from "@/types";
 import type { LastVideo } from "@/lib/song-video";
-import {
-  Loader2Icon,
-  StickyNoteIcon,
-} from "lucide-react";
+import { Loader2Icon } from "lucide-react";
 import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
-import { SectionOrderEditor } from "@/components/songs/section-order-editor";
 
 const NO_SONG = {};
 
 interface EditSongDialogProps {
   editingSong: SetlistSong | null;
-  /** Shows only what someone came for: the key, or what keeps the song from being played. */
-  part?: "key" | "chart";
+  /** Shows only what someone came for: the key, what keeps the song from being played, or the notes. */
+  part?: "key" | "chart" | "notes";
   /** Says when the song was last played in another key. */
   lastPlayed?: string;
   /** The video each song had in an earlier setlist, by song id. */
   lastVideos?: ReadonlyMap<string, LastVideo>;
+  /** What was noted for each song in an earlier setlist, by song id. */
+  lastNotes?: ReadonlyMap<string, LastNotes>;
   onOpenChange: (isOpen: boolean) => void;
   /** Gets only the fields that were edited; the dialog stays open when it rejects. */
   onSave: (setlistSongId: string, changes: SetlistSongChanges) => Promise<void>;
@@ -83,6 +77,7 @@ export function EditSongDialog({
   part,
   lastPlayed = "",
   lastVideos,
+  lastNotes,
   onOpenChange,
   onSave,
 }: EditSongDialogProps) {
@@ -97,6 +92,7 @@ export function EditSongDialog({
   const [isKeyPicked, setIsKeyPicked] = useState(false);
   const isKeyOnly = part === "key" || (part === "chart" && isKeyPicked);
   const isChartOnly = part === "chart" && !isKeyPicked;
+  const isNotesOnly = part === "notes";
 
   useEffect(() => {
     setIsKeyPicked(false);
@@ -107,7 +103,10 @@ export function EditSongDialog({
 
       const opened = {
         ...editingSong,
-        sectionOrder: normalizeSectionOrder(editingSong.sectionOrder),
+        // The song's own order counts until the setlist has one, so that is the one to change.
+        sectionOrder: normalizeSectionOrder(
+          editingSong.sectionOrder ?? editingSong.song.defaultSectionOrder
+        ),
       };
 
       setOpenedSong(opened);
@@ -143,27 +142,6 @@ export function EditSongDialog({
     if (editableSong) {
       setEditableSong((prev) => ({ ...prev, key }));
       readCharts(pickCharts(songInDb ?? editableSong.song ?? {}, key).unread ?? []);
-    }
-  };
-
-  const handleNotesChange = (notes: string) => {
-    if (editableSong) {
-      setEditableSong((prev) => ({ ...prev, notes }));
-    }
-  };
-
-  const handleSectionOrderChange = (sectionOrder: SectionOrder) => {
-    if (editableSong) {
-      setEditableSong((prev) => ({ ...prev, sectionOrder }));
-    }
-  };
-
-  const handleResetSectionOrder = () => {
-    if (songInDb && editableSong) {
-      setEditableSong((prev) => ({
-        ...prev,
-        sectionOrder: normalizeSectionOrder(songInDb.defaultSectionOrder),
-      }));
     }
   };
 
@@ -208,6 +186,10 @@ export function EditSongDialog({
         : `${openedSong?.key ? "Change" : "Set"} key`;
     }
 
+    if (isNotesOnly) {
+      return "Save for everyone";
+    }
+
     if (hasNewKey) {
       return `Save in ${editableSong?.key}`;
     }
@@ -234,13 +216,15 @@ export function EditSongDialog({
           <DialogDescription>
             {isKeyOnly
               ? `${editingSong?.song.title}, in this setlist.`
-              : "Changes here are for everyone."}
+              : isNotesOnly
+                ? "How you play it in this setlist."
+                : "Changes here are for everyone."}
           </DialogDescription>
         </DialogHeader>
 
         {editingSong && editableSong && (
           <div className="flex min-w-0 flex-col gap-5">
-            {isChartOnly ? null : (
+            {isChartOnly || isNotesOnly ? null : (
               <div className="flex flex-col gap-2">
                 {isKeyOnly ? null : <Label>Team's key</Label>}
                 <KeyPicker
@@ -266,7 +250,7 @@ export function EditSongDialog({
               />
             )}
 
-            {isKeyOnly ? null : (
+            {isKeyOnly || isNotesOnly ? null : (
               <FileSection
                 selectedSong={songInDb ?? editingSong.song}
                 selectedKey={editableSong.key ?? ""}
@@ -277,50 +261,16 @@ export function EditSongDialog({
               />
             )}
 
-            {part ? null : (
-              <>
-                {/* Section order */}
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <Label>Section order</Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={
-                        !songInDb?.defaultSectionOrder ||
-                        songInDb.defaultSectionOrder.length === 0
-                      }
-                      onClick={handleResetSectionOrder}
-                    >
-                      Use default
-                    </Button>
-                  </div>
-                  <SectionOrderEditor
-                    value={editableSong.sectionOrder || []}
-                    onChange={handleSectionOrderChange}
-                    hideHeader
-                  />
-                </div>
-
-                {/* Notes */}
-                <div className="flex flex-col gap-2">
-                  <Label className="inline-flex items-center gap-2">
-                    <StickyNoteIcon className="h-3 w-3" strokeWidth={1.75} />
-                    Notes
-                  </Label>
-                  <Textarea
-                    maxLength={MAX_NOTES_LENGTH}
-                    value={editableSong.notes || ""}
-                    onChange={(eventArgs) => handleNotesChange(eventArgs.target.value)}
-                    placeholder="Skip verse 2, watch the tempo change"
-                    className="min-h-[80px] resize-none"
-                  />
-                  <p className="text-label text-fg-muted">
-                    Only for this setlist. They show with the chart.
-                  </p>
-                </div>
-              </>
+            {part && !isNotesOnly ? null : (
+              <SongNotesField
+                value={{
+                  notes: editableSong.notes ?? "",
+                  sectionOrder: editableSong.sectionOrder ?? [],
+                }}
+                onChange={(songNotes) => setEditableSong((prev) => ({ ...prev, ...songNotes }))}
+                defaultOrder={(songInDb ?? editingSong.song).defaultSectionOrder}
+                lastNotes={lastNotes?.get(editingSong.songId)}
+              />
             )}
 
             {isChartOpen ? null : (

@@ -24,7 +24,6 @@ import {
 
 interface QuickAccessSongsProps {
   onSongSelect?: (songId: string) => void;
-  onSaveNotes?: (songId: string, notes: string) => void;
   className?: string;
   asFloatingButton?: boolean;
 }
@@ -34,7 +33,6 @@ const showEveryChart = () => true;
 
 export function OneTouchSongs({
   onSongSelect,
-  onSaveNotes,
   className,
   asFloatingButton = false,
 }: QuickAccessSongsProps) {
@@ -156,12 +154,6 @@ export function OneTouchSongs({
     setSelectedKey(null);
   };
 
-  const handleSaveNotesInViewer = async (songId: string, notes: string) => {
-    if (onSaveNotes) {
-      onSaveNotes(songId, notes);
-    }
-  };
-
   // Popover content with Command list and inline key selection
   const songListContent = (
     <div>
@@ -234,7 +226,6 @@ export function OneTouchSongs({
             onOpenChange={handleFileViewerClose}
             slides={flattenedSlides}
             keys={viewerKeys}
-            onSaveNotes={handleSaveNotesInViewer}
             onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
           />
         )}
@@ -264,7 +255,6 @@ export function OneTouchSongs({
           onOpenChange={handleFileViewerClose}
           slides={flattenedSlides}
           keys={viewerKeys}
-          onSaveNotes={handleSaveNotesInViewer}
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
         />
       )}

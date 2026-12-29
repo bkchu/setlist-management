@@ -8,7 +8,6 @@ import {
   GripVertical,
   PlusIcon,
   Loader2Icon,
-  PlayIcon,
 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -41,11 +40,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { OwnChart } from "@/lib/chords/chart-notice";
 import type { KeyChangeLine } from "@/lib/setlist-keys";
-import { formatVideoTime } from "@/lib/song-video";
+import { getSongNotes } from "@/lib/song-notes";
 import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
 import type { RowState } from "@/types/setlist-readiness";
 import { SetlistRowBlocker, SetlistRowDoubt, SetlistRowKey } from "./SetlistRowChip";
+import { SetlistRowExtras } from "./setlist-row-extras";
 import { SetlistRowLine } from "./setlist-row-line";
 import { SetlistRowMemo } from "./SetlistRowMemo";
 
@@ -82,6 +82,9 @@ interface SetlistSongRowProps {
   /** Goes through the chords the app guessed at in a song's chart. */
   onCheckChords?: (setlistSongId: string) => void;
   onWatch?: (song: SetlistSong) => void;
+  hasNewNotes?: boolean;
+  onReadNotes?: (setlistSongId: string) => void;
+  onEditNotes?: (setlistSongId: string) => void;
   isOverlay?: boolean;
   rowState: RowState;
   /** The last change of the team's key. */
@@ -101,7 +104,10 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onRemove,
   onResolveBlocker = () => {},
   onCheckChords = () => {},
-  onWatch,
+  onWatch = () => {},
+  hasNewNotes = false,
+  onReadNotes = () => {},
+  onEditNotes = () => {},
   isOverlay = false,
   rowState,
   keyChange,
@@ -182,7 +188,8 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0 }}
-        layout
+        // The row's own height is animated by what opens in it, and stretching the row would warp its text.
+        layout="position"
         transition={{ duration: 0.15, ease: [0.25, 1, 0.5, 1] }}
         className={cn(
           "group relative border-b border-hairline px-2 py-3 sm:flex sm:items-start sm:gap-3",
@@ -261,25 +268,14 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
                 onAction={() => onUseTeamKey?.(song.songId)}
               />
             ) : null}
-            {song.video && onWatch ? (
-              <button
-                type="button"
-                onClick={() => onWatch(song)}
-                // Reaches 44px for a finger without making the row taller.
-                className="relative inline-flex items-center gap-1.5 self-start rounded-sm text-body leading-snug text-fg transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-honey focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
-              >
-                <PlayIcon className="h-3 w-3 shrink-0 fill-current" strokeWidth={1.75} />
-                {song.video.startSeconds > 0
-                  ? `Watch from ${formatVideoTime(song.video.startSeconds)}`
-                  : "Watch the video"}
-              </button>
-            ) : null}
-            {song.notes ? (
-              <p className="line-clamp-2 whitespace-pre-line text-body leading-snug text-fg-muted wrap-anywhere">
-                <span className="text-fg-dim">Notes </span>
-                {song.notes.trim()}
-              </p>
-            ) : null}
+            <SetlistRowExtras
+              video={song.video}
+              onWatch={() => onWatch(song)}
+              notes={getSongNotes(song)}
+              hasNewNotes={hasNewNotes}
+              onReadNotes={() => onReadNotes(song.id)}
+              onEditNotes={() => onEditNotes(song.id)}
+            />
           </div>
         </div>
 
@@ -438,6 +434,10 @@ interface SetlistSongListProps {
   onCheckChords?: (setlistSongId: string) => void;
   /** Plays a song's video. */
   onWatch?: (song: SetlistSong) => void;
+  /** The songs whose notes changed since this person last read them, by their id in the setlist. */
+  newNotesIds?: ReadonlySet<string>;
+  onReadNotes?: (setlistSongId: string) => void;
+  onEditNotes?: (setlistSongId: string) => void;
 }
 
 export const SetlistSongList = React.memo(function SetlistSongList({
@@ -454,6 +454,9 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onResolveBlocker = () => {},
   onCheckChords = () => {},
   onWatch,
+  newNotesIds,
+  onReadNotes,
+  onEditNotes,
 }: SetlistSongListProps) {
   if (songs.length === 0) {
     return (
@@ -497,6 +500,9 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               ownChart={ownCharts?.get(song.songId)}
               onUseTeamKey={onUseTeamKey}
               onWatch={onWatch}
+              hasNewNotes={newNotesIds?.has(song.id)}
+              onReadNotes={onReadNotes}
+              onEditNotes={onEditNotes}
               rowState={rowState}
             />
           );

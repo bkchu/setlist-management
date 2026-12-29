@@ -58,14 +58,22 @@ interface FileViewerProps {
   initialSongId?: string;
   initialSlide?: number;
   onPdfPageCountDiscovered?: (path: string, numPages: number) => void;
-  onSaveNotes?: (songId: string, notes: string) => void;
   /** Ink drawn in the viewer belongs to this setlist; without it, ink stays on the chart. */
   setlistId?: string;
   /** Lets the person pick the key they see; without it the viewer has no key button. */
   keys?: ViewerKeyControls;
   /** The video to play along with, by song id. */
   videos?: ReadonlyMap<string, SongVideo>;
+  noteControls?: ViewerNoteControls;
 }
+
+/** All by song id. */
+type ViewerNoteControls = {
+  /** The songs whose notes changed since this person last read them. */
+  newSongIds: ReadonlySet<string>;
+  onRead: (songId: string) => void;
+  onEdit: (songId: string) => void;
+};
 
 type ViewerKeyControls = {
   /** The key the team plays each song in, by song id. */
@@ -136,6 +144,7 @@ export function FileViewer({
   setlistId,
   keys,
   videos,
+  noteControls,
 }: FileViewerProps) {
   const inkFileIds = useMemo(
     () => [...new Set(slides.map((slide) => slide.id).filter(canHoldInk))].sort(),
@@ -549,6 +558,16 @@ export function FileViewer({
   };
 
   const hasNotes = Boolean(currentSlide?.notes || currentSlide?.sectionOrder?.length);
+
+  const hasNewNotes = Boolean(currentSongId && noteControls?.newSongIds.has(currentSongId));
+  const areNotesOnScreen = isOpen && hasNotes && !areNotesHidden && !isToolbarOpen && !isKeyPanelOpen;
+  const onReadNotes = noteControls?.onRead;
+
+  useEffect(() => {
+    if (areNotesOnScreen && hasNewNotes && currentSongId) {
+      onReadNotes?.(currentSongId);
+    }
+  }, [areNotesOnScreen, hasNewNotes, currentSongId, onReadNotes]);
 
   /** Hides or shows the notes for every song, and remembers it on this device. */
   const handleNotesHiddenChange = (isHidden: boolean) => {
@@ -991,6 +1010,11 @@ export function FileViewer({
                   sectionOrder={currentSlide.sectionOrder}
                   isHidden={areNotesHidden}
                   onHide={() => handleNotesHiddenChange(true)}
+                  onEdit={
+                    noteControls && currentSongId
+                      ? () => noteControls.onEdit(currentSongId)
+                      : undefined
+                  }
                 />
               )}
 
@@ -998,6 +1022,7 @@ export function FileViewer({
               <NotesButton
                 isAboveBar={Boolean(noticeLine) && !isNoticeResting}
                 hasNotes={Boolean(currentSlide?.notes)}
+                isNew={hasNewNotes}
                 onClick={() => handleNotesHiddenChange(false)}
               />
             ) : null}

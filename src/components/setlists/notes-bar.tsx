@@ -16,6 +16,8 @@ interface NotesBarProps {
   /** Leaves only the notice, which is not the person's to put away. */
   isHidden: boolean;
   onHide: () => void;
+  /** Opens where the notes are written; missing where there is no setlist to write them for. */
+  onEdit?: () => void;
 }
 
 interface NotesButtonProps {
@@ -23,6 +25,8 @@ interface NotesButtonProps {
   hasNotes: boolean;
   /** On a phone a notice takes the place right above the key. */
   isAboveBar: boolean;
+  /** They changed since this person last read them. */
+  isNew?: boolean;
   onClick: () => void;
 }
 
@@ -45,7 +49,7 @@ function saveNotesHidden(isHidden: boolean): void {
 }
 
 /** Shows a song's notes and section order under its chart. */
-function NotesBar({ notes, className, style, sectionOrder, notice, isHidden, onHide }: NotesBarProps) {
+function NotesBar({ notes, className, style, sectionOrder, notice, isHidden, onHide, onEdit }: NotesBarProps) {
   const hasOrder = !isHidden && Boolean(sectionOrder?.length);
   const hasNotes = !isHidden && Boolean(notes);
 
@@ -61,33 +65,44 @@ function NotesBar({ notes, className, style, sectionOrder, notice, isHidden, onH
           {notice ? <div className="px-3 py-[5px]">{notice}</div> : null}
           {hasOrder || hasNotes ? (
             <div
-              className={cn(
-                "flex items-start gap-1 pl-3",
-                // The team's own words are no part of what the app has to say.
-                notice && "border-t border-hairline",
-              )}
+              // The team's own words are no part of what the app has to say.
+              className={cn(notice && "border-t border-hairline")}
             >
-              <div className="flex max-h-[30dvh] min-w-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain py-2.5">
-                {hasOrder ? (
-                  <SectionOrderDisplay order={sectionOrder} aria-label="Section order" />
+              <div className="flex items-start gap-1 pl-3">
+                <div className="max-h-[15dvh] min-w-0 flex-1 overflow-y-auto overscroll-contain py-2.5">
+                  {hasOrder ? (
+                    <SectionOrderDisplay order={sectionOrder} aria-label="Section order" />
+                  ) : (
+                    <p className="text-label leading-6 text-fg-muted">Notes</p>
+                  )}
+                </div>
+                {onEdit ? (
+                  <button
+                    type="button"
+                    aria-label={notes ? "Edit notes" : "Edit section order"}
+                    onClick={onEdit}
+                    className="inline-flex h-11 shrink-0 items-center rounded-md px-2.5 text-body text-fg-muted transition-colors duration-fast ease-out-quart hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-honey"
+                  >
+                    Edit
+                  </button>
                 ) : null}
-                {hasNotes ? (
-                  <div>
-                    <p className="mb-1 text-label text-fg-muted">Notes</p>
-                    <p className="whitespace-pre-wrap text-body leading-snug text-fg wrap-anywhere">
-                      {notes?.trim()}
-                    </p>
-                  </div>
-                ) : null}
+                <button
+                  type="button"
+                  aria-label={notes ? "Hide notes" : "Hide section order"}
+                  onClick={onHide}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors duration-fast ease-out-quart hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-honey"
+                >
+                  <ChevronDownIcon className="h-4 w-4" strokeWidth={1.75} />
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label={notes ? "Hide notes" : "Hide section order"}
-                onClick={onHide}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors duration-fast ease-out-quart hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-honey"
-              >
-                <ChevronDownIcon className="h-4 w-4" strokeWidth={1.75} />
-              </button>
+              {hasNotes ? (
+                <div className="max-h-[24dvh] overflow-y-auto overscroll-contain px-3 pb-3">
+                  {hasOrder ? <p className="mb-1 text-label text-fg-muted">Notes</p> : null}
+                  <p className="whitespace-pre-wrap text-body leading-snug text-fg wrap-anywhere">
+                    {notes?.trim()}
+                  </p>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -97,19 +112,20 @@ function NotesBar({ notes, className, style, sectionOrder, notice, isHidden, onH
 }
 
 /** Brings back the notes someone put away; it sits above the key and fades with the other buttons. */
-function NotesButton({ hasNotes, isAboveBar, onClick }: NotesButtonProps) {
+function NotesButton({ hasNotes, isAboveBar, isNew = false, onClick }: NotesButtonProps) {
   return (
     <button
       type="button"
-      aria-label={hasNotes ? "Show notes" : "Show section order"}
+      aria-label={`Show ${isNew ? "new " : ""}${hasNotes ? "notes" : "section order"}`}
       onClick={onClick}
       className={cn(
-        "absolute bottom-[76px] left-2 z-60 inline-flex h-11 items-center gap-1.5 rounded-xl border border-hairline bg-surface-overlay px-3 text-body text-fg-muted shadow-ambient-low transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0",
+        "absolute bottom-[76px] left-2 z-60 inline-flex h-11 items-center gap-1.5 rounded-xl border border-hairline bg-surface-overlay px-3 text-body shadow-ambient-low transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0",
+        isNew ? "text-fg" : "text-fg-muted",
         isAboveBar && "max-[559px]:hidden",
       )}
     >
       <StickyNoteIcon className="h-4 w-4" strokeWidth={1.75} />
-      {hasNotes ? "Notes" : "Order"}
+      {isNew ? `New ${hasNotes ? "notes" : "order"}` : hasNotes ? "Notes" : "Order"}
     </button>
   );
 }

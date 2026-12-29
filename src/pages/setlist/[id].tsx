@@ -14,12 +14,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
 import { useReadAhead, useReadCharts } from "@/hooks/use-read-charts";
+import { useNewNotes } from "@/hooks/use-new-notes";
 import { useSetlistKeys } from "@/hooks/use-setlist-keys";
 import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { isUnread, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
 import { describeOwnChart } from "@/lib/chords/chart-notice";
 import { isSameKey } from "@/lib/chords/chord";
+import { getSongNotes, listLastNotes, signNotes } from "@/lib/song-notes";
 import { listLastVideos } from "@/lib/song-video";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
@@ -219,7 +221,7 @@ export function SetlistPage() {
   const [editingSong, setEditingSong] = useState<SetlistSong | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   /** Limits the song's dialog to one part; `returnSongId` is set by whoever leaves the viewer for it, so they come back to the same chart. */
-  const [editScope, setEditScope] = useState<{ part: "key" | "chart"; returnSongId?: string }>();
+  const [editScope, setEditScope] = useState<{ part: "key" | "chart" | "notes"; returnSongId?: string }>();
   const [viewerSongId, setViewerSongId] = useState<string>();
   const [watchedSong, setWatchedSong] = useState<SetlistSong>();
   const {
@@ -266,7 +268,7 @@ export function SetlistPage() {
   );
   /** Swaps the viewer for one part of the song's dialog, which comes back to the same chart. */
   const leaveViewerFor = useCallback(
-    (part: "key" | "chart", songId: string) => {
+    (part: "key" | "chart" | "notes", songId: string) => {
       setEditScope({ part, returnSongId: songId });
       setShowCarousel(false);
       // Radix leaves the page unclickable when one dialog opens in the same tick another one closes.
@@ -284,6 +286,32 @@ export function SetlistPage() {
   const handleAddChart = useCallback(
     (songId: string) => leaveViewerFor("chart", songId),
     [leaveViewerFor]
+  );
+  const { newNotesIds, markNotesSeen } = useNewNotes(setlist);
+  const noteControls = useMemo(
+    () => ({
+      newSongIds: new Set(
+        setlist?.songs.flatMap(({ id: setlistSongId, songId }) =>
+          newNotesIds.has(setlistSongId) ? [songId] : []
+        )
+      ),
+      onRead: (songId: string) => {
+        const setlistSong = setlist?.songs.find((song) => song.songId === songId);
+
+        if (setlistSong) {
+          markNotesSeen(setlistSong.id);
+        }
+      },
+      onEdit: (songId: string) => leaveViewerFor("notes", songId),
+    }),
+    [setlist?.songs, newNotesIds, markNotesSeen, leaveViewerFor]
+  );
+  const handleEditNotes = useCallback(
+    (setlistSongId: string) => {
+      setEditScope({ part: "notes" });
+      setEditingSong(setlist?.songs.find((song) => song.id === setlistSongId) ?? null);
+    },
+    [setlist?.songs]
   );
   /** Gives everyone the key back that a song had before this person changed it. */
   const handleUndoTeamKey = useCallback(
@@ -418,7 +446,7 @@ export function SetlistPage() {
   const notesResolver = useCallback(
     (song: Song) => {
       const setlistSong = setlist?.songs.find((s) => s.songId === song.id);
-      return setlistSong?.notes || "";
+      return setlistSong?.notes?.trim() ?? "";
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [setlistSongsJson]
@@ -507,11 +535,25 @@ export function SetlistPage() {
   const handleSaveSong = useCallback(
     async (setlistSongId: string, changes: SetlistSongChanges) => {
       if (!setlist) return;
+      const setlistSong = setlist.songs.find((song) => song.id === setlistSongId);
+      const { key, notes, sectionOrder } = changes;
+
+      // Before the save, or the row calls someone's own notes new for a moment.
+      if (setlistSong && (notes !== undefined || sectionOrder !== undefined)) {
+        markNotesSeen(
+          setlistSongId,
+          signNotes(
+            getSongNotes({
+              song: setlistSong.song,
+              notes: notes ?? setlistSong.notes,
+              sectionOrder: sectionOrder ?? setlistSong.sectionOrder,
+            })
+          )
+        );
+      }
+
       try {
         await updateSetlistSong({ id: setlist.id, setlistSongId, changes });
-
-        const setlistSong = setlist.songs.find((song) => song.id === setlistSongId);
-        const { key } = changes;
 
         // The song's row or its open chart says that the key changed, and has the way back.
         if (!setlistSong?.key || !key || isSameKey(setlistSong.key, key)) {
@@ -526,11 +568,12 @@ export function SetlistPage() {
           markKeyChanged(setlistSong.songId, key);
         }
       } catch (error) {
+        markNotesSeen(setlistSongId);
         showSaveError(error, "Couldn't save the song. Try again.");
         throw error;
       }
     },
-    [setlist, updateSetlistSong, markKeyChanged, editScope]
+    [setlist, updateSetlistSong, markKeyChanged, markNotesSeen, editScope]
   );
 
   // Rethrows so the dialog stays open and does not report the song as added.
@@ -632,24 +675,6 @@ export function SetlistPage() {
     document.body.style.overflow = "";
   }, []);
 
-  const handleSaveNotesInViewer = useCallback(
-    async (songId: string, notes: string) => {
-      const setlistSong = setlist?.songs.find((song) => song.songId === songId);
-      if (!setlist || !setlistSong) return;
-      try {
-        await updateSetlistSong({
-          id: setlist.id,
-          setlistSongId: setlistSong.id,
-          changes: { notes },
-        });
-        toast.success("Notes saved");
-      } catch (error) {
-        showSaveError(error, "Failed to save notes");
-      }
-    },
-    [setlist, updateSetlistSong]
-  );
-
   // Memoize callbacks passed to child components
   const handleShowCarousel = useCallback((open: boolean) => {
     setShowCarousel(open);
@@ -702,6 +727,10 @@ export function SetlistPage() {
   const { data: teamSetlists } = useGetSetlistsByOrganization(user?.organizationId);
   const lastVideos = useMemo(
     () => listLastVideos(teamSetlists ?? [], setlist?.id),
+    [teamSetlists, setlist?.id]
+  );
+  const lastNotes = useMemo(
+    () => listLastNotes(teamSetlists ?? [], setlist?.id),
     [teamSetlists, setlist?.id]
   );
 
@@ -827,6 +856,7 @@ export function SetlistPage() {
           setlistId={setlist.id}
           keys={viewerKeys}
           videos={videos}
+          noteControls={noteControls}
         />
       ) : null}
 
@@ -838,6 +868,7 @@ export function SetlistPage() {
         onSongAdded={handleAddNewSong}
         setlists={setlistArray}
         lastVideos={lastVideos}
+        lastNotes={lastNotes}
       />
 
       <EditSongDialog
@@ -845,6 +876,7 @@ export function SetlistPage() {
         part={editScope?.part}
         lastPlayed={getLastPlayed(readiness, editingSong?.id)}
         lastVideos={lastVideos}
+        lastNotes={lastNotes}
         onOpenChange={handleCloseEditDialog}
         onSave={handleSaveSong}
       />
@@ -901,6 +933,9 @@ export function SetlistPage() {
                 ownCharts={ownCharts}
                 onUseTeamKey={handleUseTeamKey}
                 onWatch={setWatchedSong}
+                newNotesIds={newNotesIds}
+                onReadNotes={markNotesSeen}
+                onEditNotes={handleEditNotes}
                 onResolveBlocker={handleResolveBlocker}
                 onCheckChords={handleCheckChords}
               />
@@ -916,7 +951,7 @@ export function SetlistPage() {
         </div>
       </main>
 
-      <OneTouchSongs onSaveNotes={handleSaveNotesInViewer} asFloatingButton />
+      <OneTouchSongs asFloatingButton />
     </div>
   );
 }

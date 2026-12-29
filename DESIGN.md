@@ -374,6 +374,7 @@ One name for each thing, on every screen. Say what happened, then what to do nex
 - **Everyone** or **only you**: said wherever a change reaches others, or doesn't. A button that changes something for the team ends with "for everyone". Not "for the whole team".
 - **A change says who made it and when**: "You changed the key from C to E today." "You picked capo 4 (C shapes) today, just for you." Never "You play E chords", which reads like a fact about the song.
 - **Check** chords the app isn't sure of, marked "?". **Fix** a chord or a key that is wrong. **Set** a key that is missing. **Remove** a chart. Not "delete".
+- **Notes**: what the team should know about a song in one setlist. **Section order**: the parts in the order they're played, which can be typed in the notes. In a setlist both stay behind one "Notes" button and open in place; the row never shows their text on its own. "New notes" means they changed since this person last read them, on this device.
 - Errors start with "Couldn't" and end with the next step: "Couldn't save the key. Try again."
 - Buttons name what happens: "Back to C for everyone", "Use capo 4", "Remove chart".
 - **One sentence, one button.** A message says one thing that is the case and offers one thing to do about it. When the button is the other way to do it, it starts with "Or", or the two read as opposite orders. Red is only for a song that can't be played as it is.
