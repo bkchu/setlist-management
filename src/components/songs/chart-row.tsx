@@ -16,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { isMovable } from "@/lib/chords/chart-key";
-import { pluralize } from "@/lib/pluralize";
 import { cn, isImage, isPDF } from "@/lib/utils";
 import type { SongFile } from "@/types";
 
@@ -39,9 +38,7 @@ const FILE_NAME_TAIL = 14;
 /** Names what there is to do about a chart's chords, or returns undefined when nobody can work on them. */
 function getChordsLabel(file: SongFile): string | undefined {
   if (isMovable(file)) {
-    const unsureCount = file.reading?.unsureCount ?? 0;
-
-    return unsureCount > 0 ? `Check ${pluralize(unsureCount, "chord")}` : "Fix chords";
+    return "Check chords";
   }
 
   return file.reading?.status === "no_chords" ? "Add chords" : undefined;
@@ -91,7 +88,7 @@ function ChartRow({
           strokeWidth={1.75}
         />
         {keyLabel ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-hairline px-1.5 py-0.5 text-label text-fg-muted">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-label text-fg-muted">
             {keyLabel}
             {file.musicalKey ? <span className="font-mono text-fg">{file.musicalKey}</span> : null}
           </span>

@@ -3,7 +3,7 @@ import type { MouseEvent } from "react";
 import { PAGE_UNITS } from "@/components/charts/ink/ink-types";
 import { usePageHeight } from "@/components/charts/use-page-height";
 import type { ChartBox, ChartChord } from "@/types/chart-reading";
-import { measureName } from "./chord-layout";
+import { layOutChords, measureName } from "./chord-layout";
 
 interface ChordPickerProps {
   chords: ChartChord[];
@@ -74,6 +74,13 @@ function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: Chord
   const { svgRef, pageHeight } = usePageHeight();
   const firstFocusedRef = useRef<SVGGElement>(null);
   const nameSpots = placeNames(focusedIds ? [] : chords.filter(({ isSure }) => !isSure), chords);
+  // A corrected name can be wider than the one it replaced on the page.
+  const nameEnds = new Map(
+    layOutChords(
+      chords.filter(({ isSure }) => isSure),
+      undefined,
+    ).map(({ id, text, left, fontSize }) => [id, left + measureName(text) * fontSize]),
+  );
   const firstFocusedId = chords.find(({ id }) => focusedIds?.has(id))?.id;
 
   useEffect(() => {
@@ -111,7 +118,8 @@ function ChordPicker({ chords, focusedIds, onSelect, onPlace, placedBox }: Chord
     >
       {chords.map((found) => {
         const { id, chord, isSure } = found;
-        const [left, top, right, bottom] = found.box;
+        const [left, top, printedRight, bottom] = found.box;
+        const right = Math.max(printedRight, nameEnds.get(id) ?? 0);
         const nameSpot = nameSpots.get(id);
         const isFocused = Boolean(focusedIds?.has(id));
         const isBackground = Boolean(focusedIds) && !isFocused;

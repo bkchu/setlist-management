@@ -23,6 +23,8 @@ function useSetlistKeys(setlist: Setlist | undefined) {
     memory: readSetlistKeys(setlistId ?? ""),
   }));
   const [ownSongKeys, setOwnSongKeys] = useState(readOwnSongKeys);
+  /** The team keys this person just took back, by song id, which are no news to them. */
+  const [undone, setUndone] = useState<Record<string, { from: string; to: string }>>({});
   const memory = stored.memory;
   const teamKeys = useMemo<TeamKeys>(
     () => Object.fromEntries((setlist?.songs ?? []).map(({ songId, key }) => [songId, key ?? ""])),
@@ -103,16 +105,25 @@ function useSetlistKeys(setlist: Setlist | undefined) {
     [change],
   );
 
+  /** Spares the person who takes a change of the team's key back the news of that; call it before the key is saved, or the open chart gets there first. */
+  const markKeyUndone = useCallback(
+    (songId: string, key: string) =>
+      setUndone((earlier) => ({ ...earlier, [songId]: { from: teamKeys[songId] ?? "", to: key } })),
+    [teamKeys],
+  );
+
   const changeNotices = useMemo(
     () =>
       new Map(
         Object.entries(teamKeys).flatMap(([songId, key]) => {
           const notice = describeChange(memory, songId, key);
+          const isUndone =
+            undone[songId]?.from === memory.seen[songId] && undone[songId]?.to === key;
 
-          return notice ? [[songId, notice] as const] : [];
+          return notice && !isUndone ? [[songId, notice] as const] : [];
         }),
       ),
-    [memory, teamKeys],
+    [memory, teamKeys, undone],
   );
 
   const droppedCapos = useMemo(
@@ -136,6 +147,7 @@ function useSetlistKeys(setlist: Setlist | undefined) {
     pickOwnKey,
     markKeySeen,
     markKeyChanged,
+    markKeyUndone,
     changeNotices,
   };
 }

@@ -33,10 +33,10 @@ interface ViewerKeysProps {
   onEditTeamKey?: () => void;
   /** Missing while nothing is drawn over the page. */
   original?: { isShown: boolean; onShow: () => void };
-  /** Missing while the chart has no chords to work on. */
-  chords?: { label: string; onOpen: () => void };
   /** What the chart has to say; the panel covers the bar that says it otherwise. */
   notice?: ReactNode;
+  /** The bar beside the key says something, so the key need not say which key the chart is still in. */
+  isNoticeShown?: boolean;
   /** The chart has something to ask, and the bar that asks it is put away. */
   isNoticeResting?: boolean;
   /** Called with how much room the key takes along the bottom, which its capo and the key's own letters change. */
@@ -95,8 +95,8 @@ function ViewerKeys({
   onPickKey,
   onEditTeamKey,
   original,
-  chords,
   notice,
+  isNoticeShown,
   isNoticeResting,
   onTileWidthChange,
   penTap,
@@ -107,9 +107,10 @@ function ViewerKeys({
   const usesKeyboardRef = useRef(false);
   // Safari rings a button that gets the focus from a script, even after a tap.
   const [isFocusQuiet, setIsFocusQuiet] = useState(false);
-  const pageNote = getPageNote({ askedKey, teamKey, keyOnScreen });
   const hasOwnCapo =
     Boolean(teamKey) && keyOnScreen === askedKey && !isSameKey(askedKey, teamKey ?? "");
+  const pageNote =
+    isNoticeShown && !hasOwnCapo ? undefined : getPageNote({ askedKey, teamKey, keyOnScreen });
   // A key that could not be shown must not look picked while the page is in another.
   const isStuck =
     !isChanging &&
@@ -123,20 +124,7 @@ function ViewerKeys({
   // With one key possible there is nothing to pick.
   const canPick = !fixedReason;
   // Once it shows, the notice has the way back.
-  const canShowOriginal = Boolean(original) && !original?.isShown;
-  const showOriginal = canShowOriginal ? (
-    <Button
-      type="button"
-      variant="outline"
-      className="h-11 shrink-0"
-      onClick={() => {
-        original?.onShow();
-        onOpenChange(false);
-      }}
-    >
-      Show original
-    </Button>
-  ) : null;
+  const canShowOriginal = Boolean(original) && !original?.isShown && !isAway;
   // The notice says what the original is, and it is no change that failed.
   const meaning = original?.isShown
     ? undefined
@@ -219,7 +207,6 @@ function ViewerKeys({
               teamKey={teamKey}
               shownKey={isStuck || original?.isShown ? "" : askedKey}
               onPick={onPickKey}
-              action={showOriginal}
             >
               {meaning ? <KeyDetail isWaiting={Boolean(waitText)}>{meaning}</KeyDetail> : null}
             </CapoPicker>
@@ -244,9 +231,7 @@ function ViewerKeys({
                   >
                     Back to {originalKey}
                   </Button>
-                ) : (
-                  showOriginal
-                )}
+                ) : null}
               </div>
               <KeyGrid
                 selectedKey={litKey}
@@ -256,14 +241,17 @@ function ViewerKeys({
             </>
           ) : null}
           <div className="flex items-center gap-1 border-t border-hairline pt-3">
-            {chords ? (
+            {canShowOriginal ? (
               <Button
                 type="button"
-                variant="ghost"
-                className="h-11 px-2!"
-                onClick={chords.onOpen}
+                variant="outline"
+                className="h-11"
+                onClick={() => {
+                  original?.onShow();
+                  onOpenChange(false);
+                }}
               >
-                {chords.label}
+                Show original chart
               </Button>
             ) : null}
             <Button

@@ -36,12 +36,10 @@ import { ViewerKeys } from "@/components/charts/chords/viewer-keys";
 import { useIsIdle } from "@/hooks/use-is-idle";
 import { useReadAhead } from "@/hooks/use-read-charts";
 import { useTimedNotice } from "@/hooks/use-timed-notice";
-import { isMovable } from "@/lib/chords/chart-key";
 import { getFixedReason } from "@/lib/chords/chart-notice";
 import { getCapoFret } from "@/lib/chords/chord";
 import type { NoticeAction } from "@/lib/chords/chart-notice";
 import type { DroppedCapo } from "@/lib/setlist-keys";
-import { pluralize } from "@/lib/pluralize";
 import { InkLayer } from "@/components/charts/ink/ink-layer";
 import { InkToolbar } from "@/components/charts/ink/ink-toolbar";
 import type { InkPageRef, InkSettings } from "@/components/charts/ink/ink-types";
@@ -81,6 +79,9 @@ type ViewerKeyControls = {
   onEditTeamKey?: (songId: string) => void;
   /** Opens where a song gets another chart. */
   onAddChart?: (songId: string) => void;
+  /** The team keys from before this person changed them a moment ago, by song id. */
+  undoKeys?: ReadonlyMap<string, string>;
+  onUndoTeamKey?: (songId: string) => void;
   /** Called when a song's chart is on screen. */
   onSongShown: (songId: string) => void;
 };
@@ -222,10 +223,11 @@ export function FileViewer({
 
     return true;
   };
-  const [shownChange, setShownChange] = useState<KeyChange & { songId: string }>();
+  const [shownChange, setShownChange] = useState<KeyChange & { songId: string; teamKey?: string }>();
   const currentSongId = currentSlide?.song_id;
   const currentNotice = currentSongId ? keys?.changeNotices.get(currentSongId) : undefined;
   const currentDropped = currentSongId ? keys?.droppedCapos?.get(currentSongId) : undefined;
+  const currentTeamKey = currentSongId ? keys?.teamKeys[currentSongId] : undefined;
   const onSongShown = keys?.onSongShown;
   const fixedReason = currentSlide
     ? getFixedReason(currentSlide.charts ?? [], currentSlide.uploadedKeys ?? [])
@@ -245,19 +247,30 @@ export function FileViewer({
     if (currentNotice) {
       setShownChange({
         songId: currentSongId,
+        teamKey: currentTeamKey,
         text: currentNotice,
         dropped: currentDropped,
       });
     } else {
-      // The team went back to the old key, so nothing is lost anymore.
-      setShownChange((change) => (change?.dropped ? undefined : change));
+      // The team went back to the old key, so there is nothing to tell anymore.
+      setShownChange((change) =>
+        change?.dropped || change?.teamKey !== currentTeamKey ? undefined : change,
+      );
     }
 
     // Swiping on is no answer, so the question about a capo comes back until there is one.
     if (!isCapoOpen) {
       onSongShown(currentSongId);
     }
-  }, [isOpen, currentSongId, currentNotice, currentDropped, isCapoOpen, onSongShown]);
+  }, [
+    isOpen,
+    currentSongId,
+    currentTeamKey,
+    currentNotice,
+    currentDropped,
+    isCapoOpen,
+    onSongShown,
+  ]);
 
   // Its chart is gone, so the chord screen must not come back when another song's chart does.
   useEffect(() => {
@@ -503,20 +516,21 @@ export function FileViewer({
     ) : null;
   };
 
-  const teamKey = currentSongId ? keys?.teamKeys[currentSongId] : undefined;
   const isOriginalShown = Boolean(currentSongId) && originalSongId === currentSongId;
   const viewerNotice =
     keys && currentSlide
       ? getViewerNotice({
           slide: currentSlide,
-          teamKey,
+          teamKey: currentTeamKey,
           isOriginalShown,
           change: shownChange?.songId === currentSongId ? shownChange : undefined,
           lastOwnKey: currentSongId ? keys.lastOwnKeys?.[currentSongId] : undefined,
+          undoKey: currentSongId ? keys.undoKeys?.get(currentSongId) : undefined,
         })
       : undefined;
   const keyOnScreen = currentSlide ? getKeyOnScreen(currentSlide, isOriginalShown) : "";
-  const fretOnScreen = teamKey && keyOnScreen ? getCapoFret(teamKey, keyOnScreen) : undefined;
+  const fretOnScreen =
+    currentTeamKey && keyOnScreen ? getCapoFret(currentTeamKey, keyOnScreen) : undefined;
   const isCapoOnScreen = Boolean(fretOnScreen) && keyOnScreen === currentSlide?.keyInfo;
 
   const handlePickKey = (key: string | undefined) => {
@@ -545,6 +559,8 @@ export function FileViewer({
       handlePickKey(undefined);
     } else if (action.type === "add-chart" && currentSongId) {
       keys?.onAddChart?.(currentSongId);
+    } else if (action.type === "undo-key" && currentSongId) {
+      keys?.onUndoTeamKey?.(currentSongId);
     }
   };
 
@@ -605,21 +621,6 @@ export function FileViewer({
 
     return () => observer.disconnect();
   }, [isKeyPanelOpen, zoom.scale, chartAreaSize.height, currentSlide]);
-
-  /** Names what the key panel offers to do about the chart's chords. */
-  const getChordsEntry = (slide: SlideItem) => {
-    const unsureCount = slide.reading?.unsureCount ?? 0;
-
-    return isMovable(slide)
-      ? {
-          label:
-            unsureCount > 0
-              ? `Check ${pluralize(unsureCount, "chord")}`
-              : "Fix chords for everyone",
-          onOpen: () => setCheckedFileId(slide.id),
-        }
-      : undefined;
-  };
 
   // The zoom pill and the "These markings show every time" label use the same strip along the top, and both matter more in the moment.
   const isSetInkHintHidden = zoom.scale > 1 || (isToolbarOpen && isLastingInk);
@@ -847,7 +848,7 @@ export function FileViewer({
                 <ViewerKeys
                   keyOnScreen={keyOnScreen}
                   askedKey={currentSlide.keyInfo ?? ""}
-                  teamKey={teamKey}
+                  teamKey={currentTeamKey}
                   originalKey={currentSlide.musicalKey}
                   isChanging={isChangingKey(currentSlide)}
                   fixedReason={fixedReason}
@@ -867,16 +868,20 @@ export function FileViewer({
                         }
                       : undefined
                   }
-                  chords={getChordsEntry(currentSlide)}
-                  // The panel says a wait beside the capos, and has the capos and the chords to check itself.
+                  // The panel says a wait beside the capos and has the capos itself, and guesses can wait until it closes.
                   notice={
                     timedNotice?.wait ||
-                    timedNotice?.actions.some(({ type }) => type === "check" || type === "keep-team-key")
+                    timedNotice?.actions.some(({ type }) => type === "keep-team-key") ||
+                    timedNotice?.actions[0]?.type === "check"
                       ? undefined
                       : noticeLine
                   }
+                  isNoticeShown={Boolean(noticeLine) && !isNoticeResting}
                   // What only had to be said once needs no mark that it is still there.
-                  isNoticeResting={isNoticeResting && Boolean(timedNotice?.actions.length)}
+                  isNoticeResting={
+                    isNoticeResting &&
+                    Boolean(timedNotice?.actions.some(({ type }) => type !== "undo-key"))
+                  }
                   onTileWidthChange={setKeyTileWidth}
                   waitText={timedNotice?.wait ? timedNotice.text : undefined}
                   penTap={penTap}
@@ -969,7 +974,7 @@ export function FileViewer({
             file={checkedSlide}
             url={checkedSlide.url}
             // The answers are for everyone, so they are asked in the key everyone plays.
-            shift={getTeamShift(checkedSlide, teamKey) ?? checkedSlide.shift}
+            shift={getTeamShift(checkedSlide, currentTeamKey) ?? checkedSlide.shift}
             songTitle={checkedSlide.songTitle}
             container={dialogContentRef.current}
             onClose={() => setCheckedFileId(undefined)}

@@ -1,6 +1,6 @@
 import { isMovable, isReadingStatus } from "@/lib/chords/chart-key";
 import { describeStuckForPlayer, findNoticedChart } from "@/lib/chords/chart-notice";
-import type { ChartNotice } from "@/lib/chords/chart-notice";
+import type { ChartNotice, NoticeAction } from "@/lib/chords/chart-notice";
 import { getCapoFret, isSameKey } from "@/lib/chords/chord";
 import type { KeyShift } from "@/lib/chords/chord";
 import type { DroppedCapo } from "@/lib/setlist-keys";
@@ -20,6 +20,8 @@ type ViewerNoticeInput = {
   change?: KeyChange;
   /** The own key this person last played the song in, in any setlist. */
   lastOwnKey?: string;
+  /** The team's key from before this person changed it a moment ago. */
+  undoKey?: string;
 };
 type ShownChart = Pick<SongFile, "id" | "name" | "musicalKey" | "reading">;
 type ViewerNotice = { chart: Pick<SongFile, "id" | "name">; notice: ChartNotice };
@@ -70,17 +72,17 @@ function offerLastKey(
     : undefined;
 }
 
-/** Tells someone that the team's new key took their capo off, and offers the one that fits now. */
-function offerDroppedCapo({ fret, shapeKey, keepsShapes }: DroppedCapo): ChartNotice {
+/** Tells someone what to do with their capo now that the team's key changed under it. */
+function offerDroppedCapo({ fret, shapeKey }: DroppedCapo): ChartNotice {
   if (!fret) {
     return {
-      text: `You can play ${shapeKey} shapes without your capo now.`,
+      text: `Take your capo off and play the same ${shapeKey} shapes.`,
       actions: [{ type: "keep-team-key", label: "OK" }],
     };
   }
 
   return {
-    text: `Your capo is off. Capo ${fret} ${keepsShapes ? "keeps your" : "gives you"} ${shapeKey} shapes.`,
+    text: `Take your capo off, or move it to ${fret} for ${shapeKey} shapes.`,
     actions: [
       { type: "keep-own-key", label: `Use capo ${fret}`, key: shapeKey },
       { type: "keep-team-key", label: "No capo" },
@@ -88,12 +90,14 @@ function offerDroppedCapo({ fret, shapeKey, keepsShapes }: DroppedCapo): ChartNo
   };
 }
 
-/** Names the chart as it was uploaded, and the way back to what this person had on screen. */
+/** Names the chart as it was uploaded, with the way back to what this person had on screen and to the chords that look different from it. */
 function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartNotice {
+  const check: NoticeAction[] = isMovable(slide) ? [{ type: "check", label: "Check chords" }] : [];
+
   if (!isMoved(slide)) {
     return {
-      text: "This is the original, without the fixed chords.",
-      actions: [{ type: "hide-original", label: "Show fixed chords" }],
+      text: "This is the original chart, without the fixed chords.",
+      actions: [{ type: "hide-original", label: "Show fixed chords" }, ...check],
     };
   }
 
@@ -103,6 +107,7 @@ function describeOriginal(slide: SlideItem, teamKey: string | undefined): ChartN
     text: `This is the original chart, in ${slide.musicalKey}.`,
     actions: [
       { type: "hide-original", label: fret ? `Back to capo ${fret}` : `Back to ${slide.keyInfo}` },
+      ...check,
     ],
   };
 }
@@ -118,7 +123,7 @@ function wordForPlayer(
         notice: {
           ...notice,
           text: describeStuckForPlayer(chart.musicalKey, teamKey),
-          actions: [{ type: "add-chart", label: `Add a chart in ${teamKey}` }],
+          actions: [{ type: "add-chart", label: "Add one for everyone" }],
         },
       }
     : { chart, notice };
@@ -143,6 +148,7 @@ function getViewerNotice({
   isOriginalShown,
   change,
   lastOwnKey,
+  undoKey,
 }: ViewerNoticeInput): ViewerNotice | undefined {
   if (slide.isLoadingChords) {
     return undefined;
@@ -182,7 +188,10 @@ function getViewerNotice({
     notice: {
       ...rest,
       text: [change.text, rest?.text].filter(Boolean).join(" "),
-      actions: rest?.actions ?? [],
+      actions: [
+        ...(rest?.actions ?? []),
+        ...(undoKey ? [{ type: "undo-key", label: `Back to ${undoKey}` } as const] : []),
+      ],
     },
   };
 }

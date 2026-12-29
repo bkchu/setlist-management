@@ -27,7 +27,7 @@ function SetlistStatusStrip({
       ? `${summary.needsAttention} ${summary.needsAttention === 1 ? 'needs' : 'need'} attention`
       : null;
 
-  // With something to fix, the coral words are the only thing that stands out.
+  // With something to fix, the coral button in its row is the only thing that stands out.
   const isReady = !chartsDisabled && summary.needsAttention === 0;
 
   return (
@@ -44,7 +44,7 @@ function SetlistStatusStrip({
           <span aria-hidden>·</span>
           <button
             type="button"
-            className="relative whitespace-nowrap rounded-sm text-coral underline decoration-coral/40 underline-offset-4 transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:decoration-coral focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
+            className="relative whitespace-nowrap rounded-sm text-fg underline decoration-fg/40 underline-offset-4 transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] hover:decoration-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
             onClick={onResolveFirst}
           >
             {attentionLabel}

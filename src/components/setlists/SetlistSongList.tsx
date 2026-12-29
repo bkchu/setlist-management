@@ -42,7 +42,7 @@ import type { OwnChart } from "@/lib/chords/chart-notice";
 import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
 import type { RowState } from "@/types/setlist-readiness";
-import { SetlistRowChip } from "./SetlistRowChip";
+import { SetlistRowBlocker, SetlistRowKey } from "./SetlistRowChip";
 import { SetlistRowMemo } from "./SetlistRowMemo";
 
 /**
@@ -170,7 +170,9 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         layout
         transition={{ duration: 0.15, ease: [0.25, 1, 0.5, 1] }}
         className={cn(
-          "group relative flex items-center gap-2 border-b border-hairline px-2 py-3 sm:gap-3",
+          "group relative border-b border-hairline px-2 py-3 sm:flex sm:items-center sm:gap-3",
+          // On a phone the lines under the title run below the key as well, or each would break in two.
+          "max-sm:grid max-sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] max-sm:items-center max-sm:gap-x-2",
           "transition-colors duration-fast ease-out-quart",
           "hover:bg-surface-elevated",
           isDragging && "opacity-40",
@@ -202,11 +204,11 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
         </span>
 
         {/* Title + meta */}
-        <div className="min-w-0 flex-1 flex flex-col">
-          <div className="flex items-baseline gap-2 min-w-0">
+        <div className="min-w-0 flex-1 max-sm:contents sm:flex sm:flex-col">
+          <div className="flex min-w-0 items-baseline gap-2">
             <span
               title={song.song.title}
-              className="min-w-0 block overflow-hidden text-ellipsis whitespace-nowrap text-title text-fg"
+              className="min-w-0 text-title text-fg max-sm:line-clamp-2 sm:block sm:truncate"
             >
               {song.song.title}
             </span>
@@ -216,43 +218,48 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
               </span>
             ) : null}
           </div>
-          <SetlistRowMemo memo={rowState.memo} />
-          {ownChart ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="text-label text-fg-muted">{ownChart.text}</p>
-              {onUseTeamKey ? (
-                <button
-                  type="button"
-                  onClick={() => onUseTeamKey(song.songId)}
-                  // Reaches 44px for a finger without making the row taller.
-                  className="relative whitespace-nowrap rounded-sm border border-hairline px-2 py-0.5 text-label text-fg transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:border-hairline-strong hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
-                >
-                  {ownChart.undoLabel}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          {song.notes ? (
-            <div className="mt-1 flex items-start gap-2">
-              <span className="shrink-0 text-label text-fg-dim">Notes</span>
-              <p className="text-label text-fg-muted line-clamp-2 whitespace-pre-line wrap-anywhere">
-                {song.notes.trim()}
-              </p>
-            </div>
-          ) : null}
+          <div className="flex min-w-0 flex-col gap-1 empty:hidden max-sm:col-start-3 max-sm:-col-end-1 max-sm:row-start-2 sm:mt-0.5">
+            <SetlistRowBlocker
+              state={rowState.readiness}
+              onFixChart={() => onResolveBlocker(song.id, "add-chart")}
+            />
+            <SetlistRowMemo memo={rowState.memo} />
+            {ownChart ? (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className="text-pretty text-label text-fg">{ownChart.text}</p>
+                {onUseTeamKey ? (
+                  <button
+                    type="button"
+                    onClick={() => onUseTeamKey(song.songId)}
+                    // Reaches 44px for a finger without making the row taller.
+                    className="relative whitespace-nowrap rounded-sm border border-hairline px-2 py-0.5 text-label text-fg transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:border-hairline-strong hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
+                  >
+                    {ownChart.undoLabel}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {song.notes ? (
+              <div className="flex items-start gap-2">
+                <span className="shrink-0 text-label text-fg-dim">Notes</span>
+                <p className="text-label text-fg-muted line-clamp-2 whitespace-pre-line wrap-anywhere">
+                  {song.notes.trim()}
+                </p>
+              </div>
+            ) : null}
+          </div>
         </div>
 
-        {/* Key chip — readiness-aware */}
-        <div className="flex items-center shrink-0">
-          <SetlistRowChip
+        <div className="flex shrink-0 items-center max-sm:col-start-4 max-sm:row-start-1">
+          <SetlistRowKey
             state={rowState.readiness}
-            onResolveBlocker={(target) => onResolveBlocker(song.id, target)}
+            onPickKey={() => onResolveBlocker(song.id, "pick-key")}
           />
         </div>
 
         {/* Row actions. Touch and narrow screens: single overflow menu. Wide
             screens with a mouse: inline icons, hover-revealed. */}
-        <div className="md:mouse:hidden shrink-0">
+        <div className="md:mouse:hidden shrink-0 max-sm:col-start-5 max-sm:row-start-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -393,7 +400,6 @@ interface SetlistSongListProps {
   /** Puts a person's own chart back in the team's key. */
   onUseTeamKey?: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
-  /** Opens the chords to check on a song's chart. */
 }
 
 const NO_NOTICES: ReadonlyMap<string, string> = new Map();

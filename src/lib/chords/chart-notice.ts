@@ -23,6 +23,8 @@ type NoticeAction =
   /** Plays without a capo. */
   | { type: "keep-team-key"; label: string }
   | { type: "keep-own-key"; label: string; key: string }
+  /** Gives everyone the key back that this person just changed. */
+  | { type: "undo-key"; label: string }
   /** Opens where the song gets another chart. */
   | { type: "add-chart"; label: string };
 type KeyDoubt = { text: string; confirmLabel: string };
@@ -93,20 +95,16 @@ function describeStuckChart({ musicalKey, reading }: NoticeChart, askedKey: stri
   return reading?.status === "no_chords" ? reason : `${reason} Check that this one is in ${askedKey}.`;
 }
 
-/** Tells a player about a chart nobody can move, and which capo makes it fit as it is. */
+/** Tells a player about a chart nobody can move, and who can play from it anyway. */
 function describeStuckForPlayer(chartKey: string, teamKey: string): string {
   const fret = getCapoFret(teamKey, chartKey);
   const problem = `This chart is in ${chartKey} and can't change to ${teamKey}.`;
 
-  return fret ? `${problem} With a capo on ${fret} it sounds in ${teamKey}.` : problem;
+  return `${problem} ${fret ? `Guitars can use capo ${fret}, others need` : "The team needs"} one in ${teamKey}.`;
 }
 
-/** Says how many chords are left to check, and how to find them on the page. */
-function describeUnsure(count: number): string {
-  return count === 1
-    ? 'The chord marked "?" is a guess.'
-    : `The ${count} chords marked "?" are guesses.`;
-}
+/** Says what the marks on the page mean, and that someone can do something about them. */
+const UNSURE_TEXT = 'Chords marked "?" are guesses. You can fix them for everyone.';
 
 /** Tells whether the last try to read a chart went wrong. */
 function hasFailed(chart: NoticeChart): boolean {
@@ -143,7 +141,7 @@ function getChartNotice({
 
     return misprintCount > 0
       ? {
-          text: describeUnsure(misprintCount),
+          text: UNSURE_TEXT,
           actions: [{ type: "check", label: "Check chords" }],
         }
       : undefined;
@@ -178,7 +176,7 @@ function getChartNotice({
 
     return unsureCount > 0 && !isWrongKey
       ? {
-          text: describeUnsure(unsureCount),
+          text: UNSURE_TEXT,
           actions: [{ type: "check", label: "Check chords" }],
         }
       : undefined;
@@ -264,7 +262,7 @@ function describeTeamChange(oldKey: string, newKey: string): string {
 
 /** Says that a chart is shown in another key than its own, to one person only. */
 function describePreview(chartKey: string, shownKey: string): string {
-  return `The chart is in ${chartKey}. Only you see it in ${shownKey}.`;
+  return `The chart is in ${chartKey}. Only you see it in ${shownKey}. Nothing is saved.`;
 }
 
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */

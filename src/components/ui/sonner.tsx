@@ -19,7 +19,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
           ].join(" "),
           title: "text-title! text-fg!",
           description: "text-body! text-fg-muted!",
-          actionButton: "bg-honey! text-fg-on-accent! rounded-md!",
+          actionButton:
+            "h-11! shrink-0! rounded-md! border! border-hairline-strong! bg-transparent! px-3.5! text-title! text-fg!",
           cancelButton: "bg-transparent! text-fg-muted! rounded-md!",
           success: "text-fg!",
           error: "text-coral!",

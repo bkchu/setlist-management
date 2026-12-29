@@ -17,8 +17,6 @@ type DroppedCapo = {
   fret?: number;
   /** The key of the shapes that gives. */
   shapeKey: string;
-  /** These are the shapes they played before. */
-  keepsShapes: boolean;
 };
 
 const STORAGE_PREFIX = "setlist-keys:";
@@ -122,12 +120,12 @@ function getDroppedCapo(
   const fret = getCapoFret(teamKey, own.key);
 
   if (fret || isSameKey(teamKey, own.key)) {
-    return { fret, shapeKey: own.key, keepsShapes: true };
+    return { fret, shapeKey: own.key };
   }
 
   const [lowest] = listCapoShapes(teamKey);
 
-  return lowest && { fret: lowest.fret, shapeKey: lowest.key, keepsShapes: false };
+  return lowest && { fret: lowest.fret, shapeKey: lowest.key };
 }
 
 /** Forgets the notice for a song and the own key it cost, because its chart is open in the team's current key. */

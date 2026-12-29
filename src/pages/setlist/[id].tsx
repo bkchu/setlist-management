@@ -66,6 +66,8 @@ import {
 } from "@dnd-kit/sortable";
 
 const MAX_COUNTDOWN_DAYS = 60;
+// Long enough to see the key in the list, think twice and reach for the way back.
+const UNDO_TOAST_MS = 8000;
 
 /** Says why a save failed: the server's reason when someone else changed the setlist, else the given message. */
 function showSaveError(error: unknown, fallback: string) {
@@ -212,8 +214,21 @@ export function SetlistPage() {
     pickOwnKey,
     markKeySeen,
     markKeyChanged,
+    markKeyUndone,
     changeNotices,
   } = useSetlistKeys(setlist);
+  /** The team keys this person changed on this page, by song id. */
+  const [keyChanges, setKeyChanges] = useState<Record<string, { from: string; to: string }>>({});
+  // Once someone else has changed the key again, there is nothing of this person's to take back.
+  const undoKeys = useMemo(
+    () =>
+      new Map(
+        Object.entries(keyChanges).flatMap(([songId, { from, to }]) =>
+          from && teamKeys[songId] === to ? [[songId, from] as const] : []
+        )
+      ),
+    [keyChanges, teamKeys]
+  );
   const readCharts = useReadCharts();
   const handlePickKey = useCallback(
     (songId: string, key: string | undefined) => {
@@ -252,6 +267,30 @@ export function SetlistPage() {
     (songId: string) => leaveViewerFor("chart", songId),
     [leaveViewerFor]
   );
+  /** Gives everyone the key back that a song had before this person changed it. */
+  const handleUndoTeamKey = useCallback(
+    async (songId: string, key: string) => {
+      const setlistSong = setlist?.songs.find((song) => song.songId === songId);
+
+      if (!setlist || !setlistSong) {
+        return;
+      }
+
+      markKeyUndone(songId, key);
+
+      try {
+        await updateSetlistSong({
+          id: setlist.id,
+          setlistSongId: setlistSong.id,
+          changes: { key },
+        });
+        markKeyChanged(songId, key);
+      } catch (error) {
+        showSaveError(error, "Couldn't change the key back. Try again.");
+      }
+    },
+    [setlist, updateSetlistSong, markKeyChanged, markKeyUndone]
+  );
   const ownCharts = useMemo(
     () =>
       new Map(
@@ -275,6 +314,14 @@ export function SetlistPage() {
       onPickKey: handlePickKey,
       onEditTeamKey: handleEditTeamKey,
       onAddChart: handleAddChart,
+      undoKeys,
+      onUndoTeamKey: (songId: string) => {
+        const key = undoKeys.get(songId);
+
+        if (key) {
+          void handleUndoTeamKey(songId, key);
+        }
+      },
       changeNotices,
       droppedCapos,
       lastOwnKeys,
@@ -285,6 +332,8 @@ export function SetlistPage() {
       handlePickKey,
       handleEditTeamKey,
       handleAddChart,
+      undoKeys,
+      handleUndoTeamKey,
       changeNotices,
       droppedCapos,
       lastOwnKeys,
@@ -445,21 +494,37 @@ export function SetlistPage() {
 
         const setlistSong = setlist.songs.find((song) => song.id === setlistSongId);
 
-        if (setlistSong && changes.key) {
-          markKeyChanged(setlistSong.songId, changes.key);
+        if (!setlistSong || !changes.key) {
+          toast.success("Song saved");
+          return;
         }
 
-        toast.success(
-          setlistSong && changes.key
-            ? `${setlistSong.song.title} is in ${changes.key} for everyone`
-            : "Song saved"
-        );
+        const { songId, song, key: oldKey = "" } = setlistSong;
+        const { key } = changes;
+
+        setKeyChanges((earlier) => ({ ...earlier, [songId]: { from: oldKey, to: key } }));
+
+        // Back in the viewer, the chart itself says what changed and has the way back.
+        if (editScope?.returnSongId) {
+          return;
+        }
+
+        markKeyChanged(songId, key);
+        toast.success(`${song.title} is in ${key} for everyone`, {
+          duration: UNDO_TOAST_MS,
+          action: oldKey
+            ? {
+                label: `Back to ${oldKey}`,
+                onClick: () => void handleUndoTeamKey(songId, oldKey),
+              }
+            : undefined,
+        });
       } catch (error) {
         showSaveError(error, "Couldn't save the song. Try again.");
         throw error;
       }
     },
-    [setlist, updateSetlistSong, markKeyChanged]
+    [setlist, updateSetlistSong, markKeyChanged, handleUndoTeamKey, editScope]
   );
 
   // Rethrows so the dialog stays open and does not report the song as added.

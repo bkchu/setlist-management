@@ -109,13 +109,6 @@ function ChartChordEditor({
   const reading = readingsByFileId.get(file.id);
   const pages = useMemo(() => reading?.pages ?? [], [reading]);
   const chords = useMemo(() => pages.flatMap((page) => page.chords), [pages]);
-  // The screen keeps the name it opened with, even after the last question.
-  const [isCheck, setIsCheck] = useState(false);
-
-  if (!isCheck && chords.some(({ isSure }) => !isSure)) {
-    setIsCheck(true);
-  }
-
   const questions = useMemo(
     () =>
       groupUnsure(
@@ -227,9 +220,13 @@ function ChartChordEditor({
         : "You're offline, so this isn't saved yet. Keep the app open.";
     }
 
+    if (chords.length === 0) {
+      return "No chords yet.";
+    }
+
     return answers.length > 0
-      ? "Saved. Tap a chord to change it."
-      : "Tap a chord to fix it.";
+      ? "Saved. Tap a box to change its chord."
+      : "Tap a box to fix its chord.";
   };
 
   const renderControls = () => {
@@ -367,7 +364,7 @@ function ChartChordEditor({
       >
         <DialogHeader className="border-b border-hairline px-4 py-3 pr-14">
           <DialogTitle className="truncate">
-            {isCheck ? "Check chords" : "Fix chords"}
+            Check chords
             {songTitle ? <span className="text-fg-muted"> · {songTitle}</span> : null}
           </DialogTitle>
           <DialogDescription>Changes here are for everyone.</DialogDescription>

@@ -160,9 +160,7 @@ export function AddSongDialog({
       onOpenChange(false);
 
       // The song's row and the button above the list say what is left to do.
-      toast.success("Song added", {
-        description: `${song.title} is in ${addSongForm.key}.`,
-      });
+      toast.success(`${song.title} added in ${addSongForm.key}`);
     } catch (error) {
       // The page has said why.
       console.error("Error adding song to setlist:", error);
@@ -256,9 +254,7 @@ export function AddSongDialog({
                     }
 
                     onOpenChange(false);
-                    toast.success("Song added", {
-                      description: `${created.title} is in ${key}.`,
-                    });
+                    toast.success(`${created.title} added in ${key}`);
                   } catch (error) {
                     console.error(error);
                     toast.error("Couldn't add the song. Try again.");
