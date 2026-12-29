@@ -70,10 +70,12 @@ function NotesBar({ notes, className, sectionOrder, notice, isHidden, onHide }: 
                   <SectionOrderDisplay order={sectionOrder} aria-label="Section order" />
                 ) : null}
                 {hasNotes ? (
-                  <p className="whitespace-pre-wrap text-body leading-snug text-fg wrap-anywhere">
-                    <span className="mr-2 text-label text-fg-muted">Notes</span>
-                    {notes?.trim()}
-                  </p>
+                  <div>
+                    <p className="mb-1 text-label text-fg-muted">Notes</p>
+                    <p className="whitespace-pre-wrap text-body leading-snug text-fg wrap-anywhere">
+                      {notes?.trim()}
+                    </p>
+                  </div>
                 ) : null}
               </div>
               <button
