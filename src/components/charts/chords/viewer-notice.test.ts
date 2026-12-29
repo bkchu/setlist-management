@@ -103,10 +103,10 @@ describe("getViewerNotice", () => {
         slide: makeSlide(),
         teamKey: "E",
         isOriginalShown: false,
-        change: { text: "Key changed from G to E", droppedKey: "C" },
+        change: { text: "Team's key changed from G to E", droppedKey: "C" },
       }) ?? {};
 
-    expect(notice?.text).toBe("Key changed from G to E.");
+    expect(notice?.text).toBe("Team's key changed from G to E.");
     expect(notice?.actions).toEqual([
       { type: "keep-own-key", label: "Keep C, capo 4", key: "C" },
       { type: "keep-team-key", label: "Play in E" },
@@ -120,7 +120,7 @@ describe("getViewerNotice", () => {
         slide: makeSlide({ reading }),
         teamKey: "E",
         isOriginalShown: false,
-        change: { text: "Key changed from G to E", droppedKey: "C" },
+        change: { text: "Team's key changed from G to E", droppedKey: "C" },
       }) ?? {};
 
     expect(notice?.actions.map(({ label }) => label)).toEqual(["Check chords", "Keep C, capo 4"]);

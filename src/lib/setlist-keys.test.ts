@@ -19,7 +19,7 @@ describe("setlist keys on this device", () => {
 
     expect(describeChange(opened, "song", "D")).toBeUndefined();
     expect(describeChange(noteFirstKeys(opened, { song: "E" }), "song", "E")).toBe(
-      "Key changed from D to E",
+      "Team's key changed from D to E",
     );
     expect(describeChange(noteFirstKeys(opened, { unkeyed: "G" }), "unkeyed", "G")).toBeUndefined();
   });
@@ -43,7 +43,7 @@ describe("setlist keys on this device", () => {
 
     expect(getOwnKey(own, "song", "E")).toBe("D");
     expect(getOwnKey(own, "song", "F")).toBeUndefined();
-    expect(describeChange(own, "song", "F")).toBe("Key changed from E to F");
+    expect(describeChange(own, "song", "F")).toBe("Team's key changed from E to F");
     expect(getDroppedKey(own, "song", "F")).toBe("D");
     expect(getDroppedKey(own, "song", "D")).toBeUndefined();
 

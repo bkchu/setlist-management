@@ -246,7 +246,7 @@ function describeTeamChange(oldKey: string, newKey: string): string {
 
 /** Says that the team's key changed, or returns undefined when it is the same key under another name. */
 function describeKeyChange(oldKey: string, newKey: string): string | undefined {
-  return isSameKey(oldKey, newKey) ? undefined : `Key changed from ${oldKey} to ${newKey}`;
+  return isSameKey(oldKey, newKey) ? undefined : `Team's key changed from ${oldKey} to ${newKey}`;
 }
 
 /** Names a key with the capo that makes it sound like the team's. */
