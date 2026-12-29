@@ -331,17 +331,17 @@ export function AddSongDialog({
                     }
                     isWaiting={Boolean(notice?.wait)}
                   />
-                  <FileSection
-                    selectedSong={selectedSong}
-                    selectedKey={addSongForm.key}
-                    onPickKey={handleKeyChange}
-                  />
                   <SongVideoField
                     key={selectedSong.id}
                     video={addSongForm.video}
                     onChange={(video) => setAddSongForm((prev) => ({ ...prev, video }))}
                     songTitle={selectedSong.title}
                     lastVideo={lastVideos?.get(selectedSong.id)}
+                  />
+                  <FileSection
+                    selectedSong={selectedSong}
+                    selectedKey={addSongForm.key}
+                    onPickKey={handleKeyChange}
                   />
                 </div>
               )}
