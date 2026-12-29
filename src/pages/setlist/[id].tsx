@@ -17,7 +17,7 @@ import { useSetlistReadiness } from "@/hooks/useSetlistReadiness";
 import { toast } from "sonner";
 import { isUnread, listCharts, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
 import { isSameKey } from "@/lib/chords/chord";
-import { describeShape } from "@/lib/chords/chart-notice";
+import { describeOwnChart } from "@/lib/chords/chart-notice";
 import { getNextStep, isBlocked, listChartsToCheck } from "@/lib/setlist-readiness";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
@@ -229,6 +229,7 @@ export function SetlistPage() {
     droppedKeys,
     lastOwnKeys,
     getViewedKey,
+    getPickedAt,
     pickOwnKey,
     markKeySeen,
     changeNotices,
@@ -246,6 +247,10 @@ export function SetlistPage() {
     },
     [songs, pickOwnKey, readCharts, teamKeys]
   );
+  const handleUseTeamKey = useCallback(
+    (songId: string) => handlePickKey(songId, undefined),
+    [handlePickKey]
+  );
   const handleEditTeamKey = useCallback(
     (songId: string, suggestedKey: string | undefined) => {
       setTeamKeyEdit({ songId, suggestedKey });
@@ -258,18 +263,22 @@ export function SetlistPage() {
     },
     [setlist]
   );
-  const ownShapes = useMemo(
+  const ownCharts = useMemo(
     () =>
       new Map(
         Object.entries(teamKeys).flatMap(([songId, teamKey]) => {
           const viewedKey = getViewedKey(songId);
 
           return teamKey && !isSameKey(viewedKey, teamKey)
-            ? [[songId, describeShape(teamKey, viewedKey)] as const]
+            ? [[songId, describeOwnChart({
+                  teamKey,
+                  key: viewedKey,
+                  pickedAt: getPickedAt(songId),
+                })] as const]
             : [];
         })
       ),
-    [teamKeys, getViewedKey]
+    [teamKeys, getViewedKey, getPickedAt]
   );
   const viewerKeys = useMemo(
     () => ({
@@ -826,7 +835,8 @@ export function SetlistPage() {
                 onAdd={handleShowAddModal}
                 rowsBySetlistSongId={readiness.rowsBySetlistSongId}
                 keyChangeNotices={changeNotices}
-                ownShapes={ownShapes}
+                ownCharts={ownCharts}
+                onUseTeamKey={handleUseTeamKey}
                 onCheckChords={handleCheckChords}
                 onResolveBlocker={handleResolveBlocker}
               />

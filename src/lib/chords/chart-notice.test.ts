@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChartReadingSummary } from "@/types/chart-reading";
 import {
+  describeOwnChart,
   describeShape,
   describeSongKey,
   describeTeamChange,
@@ -193,6 +194,20 @@ describe("describeTeamChange", () => {
   it("should say how far everyone moves, or that only the name changes", () => {
     expect(describeTeamChange("E", "C")).toBe("E to C for the whole team, 4 half steps down.");
     expect(describeTeamChange("F#", "Gb")).toBe("Same key, called Gb for the whole team.");
+  });
+});
+
+describe("describeOwnChart", () => {
+  const now = new Date(2026, 11, 28, 21);
+  const at = (day: number) => new Date(2026, 11, day, 9).toISOString();
+
+  it.each([
+    ["A", at(28), "You picked capo 3, A shapes today.", "Remove capo"],
+    ["A", at(27), "You picked capo 3, A shapes yesterday.", "Remove capo"],
+    ["E", at(20), "You switched your chart to E on Dec 20.", "Back to C"],
+    ["E", undefined, "You switched your chart to E.", "Back to C"],
+  ])("should say who changed a chart to %s and when, picked at %s", (key, pickedAt, text, undoLabel) => {
+    expect(describeOwnChart({ teamKey: "C", key, pickedAt }, now)).toEqual({ text, undoLabel });
   });
 });
 

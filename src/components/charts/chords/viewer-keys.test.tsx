@@ -94,7 +94,14 @@ describe("ViewerKeys", () => {
   it("should call it another key, not a capo, when no capo gets there", () => {
     renderKeys({ keyOnScreen: "F", askedKey: "F" });
 
-    expect(screen.getByText("Only you see this. The team still plays in E.")).toBeInTheDocument();
+    expect(screen.getByText("You switched your chart to F.")).toBeInTheDocument();
+  });
+
+  it("should offer the way back by name from a key no capo reaches", async () => {
+    const { onPickKey } = renderKeys({ keyOnScreen: "F", askedKey: "F" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to E" }));
+    expect(onPickKey).toHaveBeenLastCalledWith(undefined);
   });
 
   it("should offer no capo where no team plays the song", () => {
@@ -144,7 +151,7 @@ describe("ViewerKeys", () => {
   it.each([
     ["the team's key alone", { keyOnScreen: "E", askedKey: "E" }, "Key E"],
     ["the capo beside the song's key", {}, "Key E, capo 4, C shapes"],
-    ["a key no capo reaches", { keyOnScreen: "F", askedKey: "F" }, "Key E, shown in F, Only for you"],
+    ["a key no capo reaches", { keyOnScreen: "F", askedKey: "F" }, "Key E, shown in F, You changed it"],
     ["a chart that is not in the key", { keyOnScreen: "G", askedKey: "E" }, "Key E, chart in G"],
     ["a change on its way", { keyOnScreen: "G", isChanging: true }, "Key E, changing"],
     ["the key on screen where there is no team key", { teamKey: undefined }, "Key C"],

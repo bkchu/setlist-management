@@ -150,7 +150,9 @@ function getViewerNotice({
       ? [
           {
             type: "keep-own-key" as const,
-            label: `Keep ${describeShape(teamKey, change.droppedKey)}`,
+            label: getCapoFret(teamKey, change.droppedKey)
+              ? `Keep ${describeShape(teamKey, change.droppedKey)}`
+              : `Keep my chart in ${change.droppedKey}`,
             key: change.droppedKey,
           },
           {

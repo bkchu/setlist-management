@@ -1,3 +1,5 @@
+import { isSameDay, subDays } from "date-fns";
+import { formatDayWithYear } from "@/lib/dates";
 import type { SongFile } from "@/types";
 import { pluralize } from "@/lib/pluralize";
 import {
@@ -256,9 +258,41 @@ function describeShape(teamKey: string, key: string): string {
   return fret ? `${key} shapes, capo ${fret}` : `${key} chords`;
 }
 
+type OwnChart = {
+  /** Says that it was this person's doing, and when. */
+  text: string;
+  /** Names what a tap does to undo it. */
+  undoLabel: string;
+};
+
+/** Says how long ago someone picked something, in words that finish a sentence. */
+function describeDay(date: Date, now: Date): string {
+  if (isSameDay(date, now)) {
+    return " today";
+  }
+
+  return isSameDay(date, subDays(now, 1))
+    ? " yesterday"
+    : ` on ${formatDayWithYear(date, "MMM d", now)}`;
+}
+
+/** Tells someone on the setlist that they changed their own chart of a song, and how to undo it. */
+function describeOwnChart(
+  { teamKey, key, pickedAt }: { teamKey: string; key: string; pickedAt?: string },
+  now = new Date(),
+): OwnChart {
+  const fret = getCapoFret(teamKey, key);
+  const day = pickedAt ? describeDay(new Date(pickedAt), now) : "";
+
+  return fret
+    ? { text: `You picked capo ${fret}, ${key} shapes${day}.`, undoLabel: "Remove capo" }
+    : { text: `You switched your chart to ${key}${day}.`, undoLabel: `Back to ${teamKey}` };
+}
+
 export {
   describeKeyChange,
   describeKeyDoubt,
+  describeOwnChart,
   describeShape,
   describeSongKey,
   describeTeamChange,
@@ -266,4 +300,4 @@ export {
   getChartNotice,
   getFixedReason,
 };
-export type { ChartNotice, KeyDoubt, NoticeAction };
+export type { ChartNotice, KeyDoubt, NoticeAction, OwnChart };

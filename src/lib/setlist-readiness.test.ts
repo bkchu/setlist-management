@@ -354,7 +354,7 @@ describe('computeRowMemo', () => {
     expect(memo).toEqual({
       kind: 'headsup',
       variant: 'key-changed',
-      text: 'Apr 12 · G → E',
+      text: 'Last played Apr 12, in G',
     });
   });
 
@@ -392,7 +392,7 @@ import { applyAllNewSuppression } from './setlist-readiness';
 
 describe('applyAllNewSuppression', () => {
   const newSong: RowMemo = { kind: 'headsup', variant: 'new-song', text: 'New for the team' };
-  const keyChanged: RowMemo = { kind: 'headsup', variant: 'key-changed', text: 'Apr 12 · G → E' };
+  const keyChanged: RowMemo = { kind: 'headsup', variant: 'key-changed', text: 'Last played Apr 12, in G' };
   const neutral: RowMemo = { kind: 'neutral', text: 'Apr 12 · E' };
 
   it('suppresses every new-song memo when historicalCount < 3 and all memos are new-song', () => {

@@ -90,7 +90,7 @@ function describePick({
 
   return fret
     ? `Put the capo on fret ${fret} and play what you see. It sounds in ${teamKey}.`
-    : `Only you see this. The team still plays in ${teamKey}.`;
+    : `You switched your chart to ${askedKey}.`;
 }
 
 /** Says how the chords on the page differ from the song's key, or nothing when they don't. */
@@ -111,7 +111,7 @@ function getPageNote({
 
   return fret
     ? { title: `Capo ${fret}`, detail: `${keyOnScreen} shapes` }
-    : { title: `Shown in ${keyOnScreen}`, detail: "Only for you" };
+    : { title: `Shown in ${keyOnScreen}`, detail: "You changed it" };
 }
 
 /** One line of the "More" list. */
@@ -200,7 +200,13 @@ function ViewerKeys({
   const litKey = isStuck ? keyOnScreen : askedKey;
   // The large letter is always the song's key, whatever chords this person reads.
   const songKey = keyOnScreen && teamKey ? teamKey : keyOnScreen;
-  const isAway = !teamKey && Boolean(originalKey) && !isInDoubt && !isSameKey(litKey, originalKey ?? "");
+  const homeKey = teamKey ?? originalKey;
+  // "No capo" is the way back from a capo.
+  const isAway =
+    Boolean(homeKey) &&
+    !isInDoubt &&
+    !isSameKey(litKey, homeKey ?? "") &&
+    !(teamKey && getCapoFret(teamKey, litKey));
   // With one key possible, or none settled yet, there is nothing to pick.
   const canPick = !fixedReason && !isInDoubt;
   // Once it shows, the notice has the way back.
@@ -367,9 +373,9 @@ function ViewerKeys({
                 type="button"
                 variant="ghost"
                 className="h-11 px-3 max-[559px]:px-2!"
-                onClick={() => onPickKey(originalKey)}
+                onClick={() => onPickKey(teamKey ? undefined : originalKey)}
               >
-                Back to {originalKey}
+                Back to {homeKey}
               </Button>
             ) : null}
             {hasMore ? (

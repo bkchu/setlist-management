@@ -370,6 +370,7 @@ One name for each thing, on every screen. Say what happened, then what to do nex
 - **Written in D**: the key of the chords on the uploaded chart. Not "page key", and not "original key", which musicians take for the key of the recording.
 - **Original**: the chart as it was uploaded, with nothing drawn over it.
 - **The song's key**, also "the team's key": the key everyone plays the song in. The large letter in the viewer is always this one. A key someone picks in the viewer is theirs alone, and the text says "Only you see this."
+- **Something a person changed** says so: who did it, when, and a button that undoes it. "You switched your chart to E today." with "Back to C", never "You play E chords", which reads like a fact about the song.
 - **A shapes, capo 3**: what someone with a capo plays. Never "in A" and never "A, capo 3": both read as if the song were in A.
 - **For the whole team**: said wherever an answer or a change reaches other people. Not "for everyone".
 - **Check** chords the app is unsure of, marked "?". **Fix** a chord or a key that is wrong. **Set** a key that is missing.

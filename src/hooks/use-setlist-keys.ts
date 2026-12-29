@@ -59,9 +59,17 @@ function useSetlistKeys(setlist: Setlist | undefined) {
     [memory, teamKeys],
   );
 
+  const getPickedAt = useCallback((songId: string) => memory.own[songId]?.pickedAt, [memory]);
+
   const pickOwnKey = useCallback(
     (songId: string, key: string | undefined) => {
-      change((saved) => setOwnKey(saved, songId, { key, teamKey: teamKeys[songId] ?? "" }));
+      change((saved) =>
+        setOwnKey(saved, songId, {
+          key,
+          teamKey: teamKeys[songId] ?? "",
+          pickedAt: new Date().toISOString(),
+        }),
+      );
 
       // Staying with the team this time says nothing about the next setlist.
       if (key && !isSameKey(key, teamKeys[songId] ?? "")) {
@@ -115,6 +123,7 @@ function useSetlistKeys(setlist: Setlist | undefined) {
     droppedKeys,
     lastOwnKeys,
     getViewedKey,
+    getPickedAt,
     pickOwnKey,
     markKeySeen,
     changeNotices,

@@ -173,7 +173,7 @@ function computeRowMemo(
     return {
       kind: 'headsup',
       variant: 'key-changed',
-      text: `${dateLabel} · ${lastKey} → ${currentKey}`,
+      text: `Last played ${dateLabel}, in ${lastKey}`,
     };
   }
 

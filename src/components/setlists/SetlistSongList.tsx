@@ -8,7 +8,6 @@ import {
   GripVertical,
   PlusIcon,
   Loader2Icon,
-  StickyNoteIcon,
 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -39,6 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import type { OwnChart } from "@/lib/chords/chart-notice";
 import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
 import type { RowState } from "@/types/setlist-readiness";
@@ -78,8 +78,9 @@ interface SetlistSongRowProps {
   onCheckChords?: (songId: string) => void;
   isOverlay?: boolean;
   rowState: RowState;
-  /** The key and capo this person plays, when it isn't the team's. */
-  ownShape?: string;
+  /** Says how this person's chart differs from the team's, when it does. */
+  ownChart?: OwnChart;
+  onUseTeamKey?: (songId: string) => void;
 }
 
 const SetlistSongRow = React.memo(function SetlistSongRow({
@@ -92,7 +93,8 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onCheckChords,
   isOverlay = false,
   rowState,
-  ownShape,
+  ownChart,
+  onUseTeamKey,
 }: SetlistSongRowProps) {
   const [showRemoveDialog, setShowRemoveDialog] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -217,15 +219,26 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
             ) : null}
           </div>
           <SetlistRowMemo memo={rowState.memo} />
-          {ownShape ? <p className="text-label text-fg-muted">You play {ownShape}</p> : null}
+          {ownChart ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="text-label text-fg-muted">{ownChart.text}</p>
+              {onUseTeamKey ? (
+                <button
+                  type="button"
+                  onClick={() => onUseTeamKey(song.songId)}
+                  // Reaches 44px for a finger without making the row taller.
+                  className="relative whitespace-nowrap rounded-sm border border-hairline px-2 py-0.5 text-label text-fg transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:border-hairline-strong hover:bg-surface-elevated focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
+                >
+                  {ownChart.undoLabel}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {song.notes ? (
-            <div className="mt-1 flex items-start gap-1.5">
-              <StickyNoteIcon
-                className="h-3 w-3 text-fg-dim shrink-0 mt-0.5"
-                strokeWidth={1.75}
-              />
+            <div className="mt-1 flex items-start gap-2">
+              <span className="shrink-0 text-label text-fg-dim">Notes</span>
               <p className="text-label text-fg-muted line-clamp-2 whitespace-pre-line wrap-anywhere">
-                {song.notes}
+                {song.notes.trim()}
               </p>
             </div>
           ) : null}
@@ -378,8 +391,10 @@ interface SetlistSongListProps {
   rowsBySetlistSongId?: ReadonlyMap<string, RowState>;
   /** Says, by song id, which keys changed since this person last looked. */
   keyChangeNotices?: ReadonlyMap<string, string>;
-  /** The keys and capos this person plays in place of the team's, by song id. */
-  ownShapes?: ReadonlyMap<string, string>;
+  /** Says how this person's charts differ from the team's, by song id. */
+  ownCharts?: ReadonlyMap<string, OwnChart>;
+  /** Puts a person's own chart back in the team's key. */
+  onUseTeamKey?: (songId: string) => void;
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
   /** Opens the chords to check on a song's chart. */
   onCheckChords?: (songId: string) => void;
@@ -402,7 +417,8 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onAdd,
   rowsBySetlistSongId = new Map(),
   keyChangeNotices = NO_NOTICES,
-  ownShapes,
+  ownCharts,
+  onUseTeamKey,
   onResolveBlocker = () => {},
   onCheckChords,
 }: SetlistSongListProps) {
@@ -443,7 +459,8 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onRemove={onRemove}
               onResolveBlocker={onResolveBlocker}
               onCheckChords={onCheckChords}
-              ownShape={ownShapes?.get(song.songId)}
+              ownChart={ownCharts?.get(song.songId)}
+              onUseTeamKey={onUseTeamKey}
               rowState={withKeyChange(rowState, keyChangeNotices.get(song.songId))}
             />
           );

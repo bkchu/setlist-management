@@ -2,7 +2,12 @@ import { describeKeyChange } from "@/lib/chords/chart-notice";
 import { isSameKey } from "@/lib/chords/chord";
 
 /** `key` is the same as `teamKey` for someone who chose to stay in the team's key. */
-type OwnKey = { key: string; teamKey: string };
+type OwnKey = {
+  key: string;
+  teamKey: string;
+  /** Missing on keys picked before this was kept. */
+  pickedAt?: string;
+};
 /** What this device remembers about one setlist, by song id: the team keys already seen and the person's own keys. */
 type SetlistKeyMemory = { seen: Record<string, string>; own: Record<string, OwnKey> };
 type TeamKeys = Record<string, string>;
@@ -125,11 +130,11 @@ function markSeen(
 function setOwnKey(
   memory: SetlistKeyMemory,
   songId: string,
-  { key, teamKey }: { key?: string; teamKey: string },
+  { key, teamKey, pickedAt }: { key?: string; teamKey: string; pickedAt?: string },
 ): SetlistKeyMemory {
   return {
     seen: teamKey ? { ...memory.seen, [songId]: teamKey } : memory.seen,
-    own: { ...memory.own, [songId]: { key: key || teamKey, teamKey } },
+    own: { ...memory.own, [songId]: { key: key || teamKey, teamKey, pickedAt } },
   };
 }
 
