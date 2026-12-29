@@ -38,84 +38,120 @@ function openSection(name: string | RegExp) {
   return userEvent.click(screen.getByRole("button", { name, expanded: false }));
 }
 
+/** Opens the 12 keys, which only few people need. */
+async function openKeys() {
+  await openSection("More");
+  await userEvent.click(screen.getByRole("button", { name: "See it in another key" }));
+}
+
 describe("ViewerKeys", () => {
-  it("should start with one key and keep the rest away until it is asked for", async () => {
+  it("should name the song's key first and keep the other keys away until they are asked for", async () => {
     renderKeys({ onEditTeamKey: vi.fn() });
 
-    expect(screen.getByRole("button", { name: "C, all keys" })).toBeInTheDocument();
+    expect(screen.getByText("The team plays in E.")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Keys" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Change the team's key" })).not.toBeInTheDocument();
 
-    await openSection(/all keys/);
+    await openKeys();
     expect(screen.getByRole("group", { name: "Keys" })).toBeInTheDocument();
+  });
 
-    await openSection("More");
-    expect(screen.queryByRole("group", { name: "Keys" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Change the team's key" })).toBeInTheDocument();
+  it("should say what to do with the capo and that the song still sounds in the team's key", () => {
+    renderKeys();
+
+    expect(screen.getByRole("button", { name: "Capo 4 C shapes", pressed: true })).toBeInTheDocument();
+    expect(
+      screen.getByText("Put the capo on fret 4 and play what you see. It sounds in E."),
+    ).toBeInTheDocument();
   });
 
   it("should go back to the team's key with one tap", async () => {
     const { onPickKey } = renderKeys();
 
-    await userEvent.click(screen.getByRole("button", { name: "Back to E" }));
+    await userEvent.click(screen.getByRole("button", { name: "No capo", pressed: false }));
     expect(onPickKey).toHaveBeenLastCalledWith(undefined);
   });
 
-  it("should offer no way back while the team's key is on screen", () => {
+  it("should show no capo as picked while the team's key is on screen", () => {
     renderKeys({ keyOnScreen: "E", askedKey: "E" });
 
-    expect(screen.queryByRole("button", { name: /^Back to/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "No capo", pressed: true })).toBeInTheDocument();
   });
 
-  it("should go to the key a capo is picked for", async () => {
+  it("should go to the shapes a capo is picked for", async () => {
     const { onPickKey } = renderKeys();
 
-    await openSection("Capo");
-    await userEvent.click(screen.getByRole("button", { name: "Capo 2, play in D" }));
+    await userEvent.click(screen.getByRole("button", { name: "Capo 2 D shapes" }));
 
     expect(onPickKey).toHaveBeenLastCalledWith("D");
+  });
+
+  it("should offer a picked capo that is not among the open shapes too", () => {
+    renderKeys({ keyOnScreen: "Eb", askedKey: "Eb" });
+
+    expect(screen.getByRole("button", { name: "Capo 1 Eb shapes", pressed: true })).toBeInTheDocument();
+  });
+
+  it("should call it another key, not a capo, when no capo gets there", () => {
+    renderKeys({ keyOnScreen: "F", askedKey: "F" });
+
+    expect(screen.getByText("Only you see this. The team still plays in E.")).toBeInTheDocument();
   });
 
   it("should offer no capo where no team plays the song", () => {
     renderKeys({ teamKey: undefined });
 
-    expect(screen.queryByRole("button", { name: "Capo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Capo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "C, all keys" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to G" })).toBeInTheDocument();
   });
 
   it("should light the key that is on the page when the picked one could not be shown", async () => {
     renderKeys({ keyOnScreen: "G", askedKey: "C" });
-    await openSection("G, all keys");
+    expect(screen.getByText("The chart is still in G.")).toBeInTheDocument();
+    await openKeys();
 
     expect(screen.getByRole("button", { name: "G, original", pressed: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "C", pressed: false })).toBeInTheDocument();
   });
 
-  it("should show the picked key while the chart is on its way to it", () => {
+  it("should show the picked capo while the chart is on its way to it", () => {
     renderKeys({ keyOnScreen: "G", askedKey: "C", isChanging: true, waitText: "Changing to C." });
 
-    expect(screen.getByRole("button", { name: "C, all keys" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Capo 4 C shapes", pressed: true })).toBeInTheDocument();
     expect(screen.getByText("Changing to C.")).toBeInTheDocument();
   });
 
-  it("should offer no keys while the page's own is in doubt", () => {
+  it("should offer no keys while the page's own is in doubt", async () => {
     renderKeys({ keyOnScreen: "G", askedKey: "E", doubtfulKeys: ["G", "D"], notice: "G or D?" });
 
     expect(screen.getByText("G or D?")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /all keys/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Capo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Capo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+  });
+
+  it("should not suggest a guitarist's shapes as the team's new key", async () => {
+    const onEditTeamKey = vi.fn();
+
+    renderKeys({ onEditTeamKey });
+    await userEvent.click(screen.getByRole("button", { name: "Change the key for the whole team" }));
+    expect(onEditTeamKey).toHaveBeenLastCalledWith(undefined);
+
+    await openKeys();
+    await userEvent.click(screen.getByRole("button", { name: "Change the whole team to C" }));
+    expect(onEditTeamKey).toHaveBeenLastCalledWith("C");
   });
 
   it.each([
-    ["the key on its way", { keyOnScreen: "G", askedKey: "C", isChanging: true }, "C"],
-    ["no key while the page's own is in doubt", { keyOnScreen: "G", doubtfulKeys: ["G", "D"] }, undefined],
-  ])("should start a change for the team with %s", async (_name, overrides, expected) => {
-    const onEditTeamKey = vi.fn();
+    ["the team's key alone", { keyOnScreen: "E", askedKey: "E" }, "Key E"],
+    ["the capo beside the song's key", {}, "Key E, capo 4, C shapes"],
+    ["a key no capo reaches", { keyOnScreen: "F", askedKey: "F" }, "Key E, shown in F, Only for you"],
+    ["a chart that is not in the key", { keyOnScreen: "G", askedKey: "E" }, "Key E, chart in G"],
+    ["a change on its way", { keyOnScreen: "G", isChanging: true }, "Key E, changing"],
+    ["the key on screen where there is no team key", { teamKey: undefined }, "Key C"],
+  ])("should show %s on the button", (_name, overrides, label) => {
+    renderKeys({ ...overrides, isOpen: false });
 
-    renderKeys({ ...overrides, onEditTeamKey });
-    await openSection("More");
-    await userEvent.click(screen.getByRole("button", { name: "Change the team's key" }));
-
-    expect(onEditTeamKey).toHaveBeenCalledWith(expected);
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   });
 
   it("should say on the key that a message is put away", () => {

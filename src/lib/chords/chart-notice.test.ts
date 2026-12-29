@@ -198,7 +198,7 @@ describe("describeTeamChange", () => {
 
 describe("describeShape", () => {
   it("should name the capo that makes a key sound like the team's", () => {
-    expect(describeShape("E", "D")).toBe("D, capo 2");
-    expect(describeShape("E", "F")).toBe("F");
+    expect(describeShape("E", "D")).toBe("D shapes, capo 2");
+    expect(describeShape("E", "F")).toBe("F chords");
   });
 });

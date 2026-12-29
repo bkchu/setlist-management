@@ -369,7 +369,8 @@ One name for each thing, on every screen. Say what happened, then what to do nex
 - **Chart**: the uploaded PDF or photo. Not "file", "page" or "chord sheet".
 - **Written in D**: the key of the chords on the uploaded chart. Not "page key", and not "original key", which musicians take for the key of the recording.
 - **Original**: the chart as it was uploaded, with nothing drawn over it.
-- **The team's key**: the key everyone plays the song in. A key someone picks in the viewer is theirs alone, and the text says "Only you see this."
+- **The song's key**, also "the team's key": the key everyone plays the song in. The large letter in the viewer is always this one. A key someone picks in the viewer is theirs alone, and the text says "Only you see this."
+- **A shapes, capo 3**: what someone with a capo plays. Never "in A" and never "A, capo 3": both read as if the song were in A.
 - **For the whole team**: said wherever an answer or a change reaches other people. Not "for everyone".
 - **Check** chords the app is unsure of, marked "?". **Fix** a chord or a key that is wrong. **Set** a key that is missing.
 - **Remove** a chart. Not "delete".

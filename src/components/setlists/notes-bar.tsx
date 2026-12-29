@@ -1,63 +1,113 @@
 import type { ReactNode } from "react";
+import { ChevronDownIcon, StickyNoteIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SectionOrderDisplay } from "@/components/songs/section-order-display";
-import { SectionOrder } from "@/types";
+import type { SectionOrder } from "@/types";
+
+const NOTES_HIDDEN_KEY = "chart-notes:hidden";
 
 interface NotesBarProps {
   notes?: string;
-  songTitle: string;
   className?: string;
   sectionOrder?: SectionOrder;
-  /** What the chart has to say about its key; it takes the place of the title. */
+  /** What the chart has to say about its key. */
   notice?: ReactNode;
+  /** Leaves only the notice, which is not the person's to put away. */
+  isHidden: boolean;
+  onHide: () => void;
 }
 
-export function NotesBar({
-  notes,
-  songTitle,
-  className,
-  sectionOrder,
-  notice,
-}: NotesBarProps) {
-  const hasOrder = sectionOrder && sectionOrder.length > 0;
-  const hasNotes = Boolean(notes);
+interface NotesButtonProps {
+  /** Without notes there is only a section order behind the button. */
+  hasNotes: boolean;
+  /** On a phone a notice takes the place right above the key. */
+  isAboveBar: boolean;
+  onClick: () => void;
+}
 
-  if (!hasOrder && !hasNotes && !notice) return null;
+/** Says whether notes were put away on this device; Safari throws on storage access in some private modes. */
+function readNotesHidden(): boolean {
+  try {
+    return window.localStorage.getItem(NOTES_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers on this device whether notes are put away. */
+function saveNotesHidden(isHidden: boolean): void {
+  try {
+    window.localStorage.setItem(NOTES_HIDDEN_KEY, isHidden ? "1" : "0");
+  } catch {
+    // The choice just lasts until the page closes.
+  }
+}
+
+/** Shows a song's notes and section order under its chart. */
+function NotesBar({ notes, className, sectionOrder, notice, isHidden, onHide }: NotesBarProps) {
+  const hasOrder = !isHidden && Boolean(sectionOrder?.length);
+  const hasNotes = !isHidden && Boolean(notes);
+
+  if (!hasOrder && !hasNotes && !notice) {
+    return null;
+  }
 
   return (
     <div className={cn("absolute inset-x-0 bottom-0 z-50", className)}>
-      <div className="mx-auto mb-4 max-w-2xl px-4 max-[559px]:mb-0 max-[559px]:px-2">
-        <div className="rounded-md border border-hairline bg-surface-overlay px-4 py-3">
-          {notice ? (
+      <div className="mx-auto mb-3 max-w-2xl px-4 max-[559px]:mb-0 max-[559px]:px-2">
+        <div className="rounded-md border border-hairline bg-surface-overlay">
+          {notice ? <div className="px-3 py-1">{notice}</div> : null}
+          {hasOrder || hasNotes ? (
             <div
               className={cn(
-                "-my-1.5",
+                "flex items-start gap-1 pl-3",
                 // The team's own words are no part of what the app has to say.
-                (hasOrder || hasNotes) && "mb-2.5 border-b border-hairline pb-1",
+                notice && "border-t border-hairline",
               )}
             >
-              {notice}
+              <div className="flex max-h-[30dvh] min-w-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain py-2.5">
+                {hasOrder ? (
+                  <SectionOrderDisplay order={sectionOrder} aria-label="Section order" />
+                ) : null}
+                {hasNotes ? (
+                  <p className="whitespace-pre-wrap text-body leading-snug text-fg wrap-anywhere">
+                    <span className="mr-2 text-label text-fg-muted">Notes</span>
+                    {notes?.trim()}
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                aria-label={notes ? "Hide notes" : "Hide section order"}
+                onClick={onHide}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors duration-fast ease-out-quart hover:text-fg focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-honey"
+              >
+                <ChevronDownIcon className="h-4 w-4" strokeWidth={1.75} />
+              </button>
             </div>
-          ) : (
-            <p className="mb-1 truncate text-xs text-white/70">{songTitle}</p>
-          )}
-          {hasOrder && (
-            <SectionOrderDisplay
-              order={sectionOrder}
-              className="mb-1 text-[11px] text-white"
-              aria-label="Section order"
-            />
-          )}
-          {hasNotes && (
-            <>
-              <p className="text-label text-fg-muted">Notes</p>
-              <p className="text-sm leading-relaxed text-white whitespace-pre-wrap">
-                {notes}
-              </p>
-            </>
-          )}
+          ) : null}
         </div>
       </div>
     </div>
   );
 }
+
+/** Brings back the notes someone put away; it sits above the key and fades with the other buttons. */
+function NotesButton({ hasNotes, isAboveBar, onClick }: NotesButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={hasNotes ? "Show notes" : "Show section order"}
+      onClick={onClick}
+      className={cn(
+        "absolute bottom-[76px] left-2 z-60 inline-flex h-11 items-center gap-1.5 rounded-xl border border-hairline bg-surface-overlay px-3 text-body text-fg-muted shadow-ambient-low transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0",
+        isAboveBar && "max-[559px]:hidden",
+      )}
+    >
+      <StickyNoteIcon className="h-4 w-4" strokeWidth={1.75} />
+      {hasNotes ? "Notes" : "Order"}
+    </button>
+  );
+}
+
+export { NotesBar, NotesButton, readNotesHidden, saveNotesHidden };

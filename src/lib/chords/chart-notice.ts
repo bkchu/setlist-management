@@ -249,11 +249,11 @@ function describeKeyChange(oldKey: string, newKey: string): string | undefined {
   return isSameKey(oldKey, newKey) ? undefined : `Team's key changed from ${oldKey} to ${newKey}`;
 }
 
-/** Names a key with the capo that makes it sound like the team's. */
+/** Names the chords someone plays in place of the team's. With a capo those are shapes, because calling them a key would pass for the song's. */
 function describeShape(teamKey: string, key: string): string {
   const fret = getCapoFret(teamKey, key);
 
-  return fret ? `${key}, capo ${fret}` : key;
+  return fret ? `${key} shapes, capo ${fret}` : `${key} chords`;
 }
 
 export {

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { SlideItem, SongFile } from "@/types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { NotesBar } from "./notes-bar";
+import { NotesBar, NotesButton, readNotesHidden, saveNotesHidden } from "./notes-bar";
 import { useGetSetInkOnOtherCharts } from "@/api/chart-ink/get";
 import { describeSetInkElsewhere } from "@/components/charts/ink/ink-copy";
 import {
@@ -38,7 +38,8 @@ import { useIsIdle } from "@/hooks/use-is-idle";
 import { useReadAhead } from "@/hooks/use-read-charts";
 import { useTimedNotice } from "@/hooks/use-timed-notice";
 import { isMovable, listDoubtfulKeys } from "@/lib/chords/chart-key";
-import { getFixedReason } from "@/lib/chords/chart-notice";
+import { describeShape, getFixedReason } from "@/lib/chords/chart-notice";
+import { isSameKey } from "@/lib/chords/chord";
 import type { NoticeAction } from "@/lib/chords/chart-notice";
 import { pluralize } from "@/lib/pluralize";
 import { InkLayer } from "@/components/charts/ink/ink-layer";
@@ -195,6 +196,7 @@ export function FileViewer({
   // Use slides directly - expansion is handled by the hook
   const currentSlide = slides[currentSlideIndex];
 
+  const [areNotesHidden, setAreNotesHidden] = useState(readNotesHidden);
   const [isKeyPanelOpen, setIsKeyPanelOpen] = useState(false);
   const [originalSongId, setOriginalSongId] = useState<string>();
   const [checkedFileId, setCheckedFileId] = useState<string>();
@@ -521,6 +523,14 @@ export function FileViewer({
     }
   };
 
+  const hasNotes = Boolean(currentSlide?.notes || currentSlide?.sectionOrder?.length);
+
+  /** Hides or shows the notes for every song, and remembers it on this device. */
+  const handleNotesHiddenChange = (isHidden: boolean) => {
+    setAreNotesHidden(isHidden);
+    saveNotesHidden(isHidden);
+  };
+
   const handleNoticeAction = (action: NoticeAction) => {
     if (action.type === "hide-original") {
       setOriginalSongId(undefined);
@@ -824,7 +834,13 @@ export function FileViewer({
             {keys && currentSlide && !(isToolbarOpen && currentPage) ? (
               <>
                 <p className="sr-only" role="status">
-                  {keyOnScreen && doubtfulKeys.length === 0 ? `Now in ${keyOnScreen}` : ""}
+                  {keyOnScreen && doubtfulKeys.length === 0
+                    ? `Now showing ${
+                        teamKey && !isSameKey(keyOnScreen, teamKey)
+                          ? describeShape(teamKey, keyOnScreen)
+                          : `${keyOnScreen} chords`
+                      }`
+                    : ""}
                 </p>
                 <ViewerKeys
                   keyOnScreen={keyOnScreen}
@@ -843,7 +859,7 @@ export function FileViewer({
                   onPickKey={handlePickKey}
                   onEditTeamKey={
                     keys.onEditTeamKey && currentSongId
-                      ? (litKey) => keys.onEditTeamKey?.(currentSongId, litKey)
+                      ? (suggested) => keys.onEditTeamKey?.(currentSongId, suggested)
                       : undefined
                   }
                   original={
@@ -921,26 +937,33 @@ export function FileViewer({
               !(isToolbarOpen && currentPage) &&
               !isKeyPanelOpen &&
               Boolean(
-                currentSlide.notes ||
-                  currentSlide.sectionOrder?.length ||
-                  (noticeLine && !isNoticeResting),
+                (hasNotes && !areNotesHidden) || (noticeLine && !isNoticeResting),
               ) && (
                 <NotesBar
                   className={cn(
                     ink.status === "unsaved" ? "max-[1023px]:pr-[118px]" : "max-[791px]:pr-14",
                     keys &&
                       (isOffTeamKey(keyOnScreen, teamKey, doubtfulKeys)
-                        ? "max-[1023px]:pl-[152px] max-[1023px]:pr-14"
+                        ? "max-[1023px]:pl-[176px] max-[1023px]:pr-14"
                         : "max-[791px]:pl-[72px]"),
                     // A phone has no room beside the buttons, so there the bar goes above them.
                     keys && "max-[559px]:bottom-[100px] max-[559px]:px-0",
                   )}
                   notice={isNoticeResting ? undefined : noticeLine}
                   notes={currentSlide.notes}
-                  songTitle={currentSlide.songTitle || ""}
                   sectionOrder={currentSlide.sectionOrder}
+                  isHidden={areNotesHidden}
+                  onHide={() => handleNotesHiddenChange(true)}
                 />
               )}
+
+            {hasNotes && areNotesHidden && !isToolbarOpen && !isKeyPanelOpen ? (
+              <NotesButton
+                isAboveBar={Boolean(noticeLine) && !isNoticeResting}
+                hasNotes={Boolean(currentSlide?.notes)}
+                onClick={() => handleNotesHiddenChange(false)}
+              />
+            ) : null}
           </div>
         </div>
         {checkedSlide ? (

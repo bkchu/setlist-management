@@ -69,14 +69,14 @@ function offerLastKey(
 
   return teamKey && lastOwnKey && isOnTeamKey && getCapoFret(teamKey, lastOwnKey)
     ? {
-        text: `You've played this in ${lastOwnKey} before.`,
+        text: `You've played this with ${lastOwnKey} shapes before.`,
         actions: [
           {
             type: "keep-own-key",
-            label: `Play in ${describeShape(teamKey, lastOwnKey)}`,
+            label: `Play ${describeShape(teamKey, lastOwnKey)}`,
             key: lastOwnKey,
           },
-          { type: "keep-team-key", label: `Stay in ${teamKey}` },
+          { type: "keep-team-key", label: "No capo" },
         ],
       }
     : undefined;
@@ -153,7 +153,10 @@ function getViewerNotice({
             label: `Keep ${describeShape(teamKey, change.droppedKey)}`,
             key: change.droppedKey,
           },
-          { type: "keep-team-key" as const, label: `Play in ${teamKey}` },
+          {
+            type: "keep-team-key" as const,
+            label: getCapoFret(teamKey, change.droppedKey) ? "No capo" : `Play in ${teamKey}`,
+          },
         ]
       : [];
 
