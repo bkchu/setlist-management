@@ -1,10 +1,11 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Music2Icon, PenLineIcon } from "lucide-react";
+import { Music2Icon, PenLineIcon, PlayIcon } from "lucide-react";
 import { Document, Page } from "react-pdf";
 import useEmblaCarousel from "embla-carousel-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { SlideItem, SongFile } from "@/types";
+import { SongVideoDock } from "@/components/setlists/song-video-player";
+import { SlideItem, SongFile, SongVideo } from "@/types";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { NotesBar, NotesButton, readNotesHidden, saveNotesHidden } from "./notes-bar";
@@ -62,6 +63,8 @@ interface FileViewerProps {
   setlistId?: string;
   /** Lets the person pick the key they see; without it the viewer has no key button. */
   keys?: ViewerKeyControls;
+  /** The video to play along with, by song id. */
+  videos?: ReadonlyMap<string, SongVideo>;
 }
 
 type ViewerKeyControls = {
@@ -132,6 +135,7 @@ export function FileViewer({
   onPdfPageCountDiscovered,
   setlistId,
   keys,
+  videos,
 }: FileViewerProps) {
   const inkFileIds = useMemo(
     () => [...new Set(slides.map((slide) => slide.id).filter(canHoldInk))].sort(),
@@ -201,6 +205,7 @@ export function FileViewer({
 
   const [areNotesHidden, setAreNotesHidden] = useState(readNotesHidden);
   const [isKeyPanelOpen, setIsKeyPanelOpen] = useState(false);
+  const [isVideoOpen, setIsVideoOpen] = useState(false);
   const [originalSongId, setOriginalSongId] = useState<string>();
   const [checkedFileId, setCheckedFileId] = useState<string>();
   const checkedSlide = slides.find((slide) => slide.id === checkedFileId);
@@ -225,6 +230,8 @@ export function FileViewer({
   };
   const [shownChange, setShownChange] = useState<KeyChange & { songId: string; teamKey?: string }>();
   const currentSongId = currentSlide?.song_id;
+  const currentVideo = currentSongId ? videos?.get(currentSongId) : undefined;
+  const isVideoShown = isVideoOpen && Boolean(currentVideo);
   const currentNotice = currentSongId ? keys?.changeNotices.get(currentSongId) : undefined;
   const currentDropped = currentSongId ? keys?.droppedCapos?.get(currentSongId) : undefined;
   const currentTeamKey = currentSongId ? keys?.teamKeys[currentSongId] : undefined;
@@ -278,6 +285,7 @@ export function FileViewer({
   }, [checkedFileId, isChecking]);
 
   useEffect(() => {
+    setIsVideoOpen(false);
     setIsKeyPanelOpen(false);
     setOriginalSongId(undefined);
     setShownChange((change) => (change?.songId === currentSongId ? change : undefined));
@@ -683,10 +691,17 @@ export function FileViewer({
         className="group/viewer fixed inset-0 z-50 m-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col rounded-none bg-background p-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
       >
         {/* Keeps the stacking of the chart's buttons to itself, so the chord screen can lie over all of them. */}
-        <div className="relative isolate space-y-4 w-full h-full">
+        <div className="relative isolate flex h-full w-full flex-col">
+          {currentVideo && isVideoOpen ? (
+            <SongVideoDock
+              video={currentVideo}
+              title={currentSlide?.songTitle ?? ""}
+              onHide={() => setIsVideoOpen(false)}
+            />
+          ) : null}
           <div
             ref={setChartArea}
-            className={`carousel-container relative h-full ${
+            className={`carousel-container relative min-h-0 flex-1 ${
               zoom.scale > 1 ? "touch-none" : "touch-pan-y"
             }`}
           >
@@ -720,7 +735,11 @@ export function FileViewer({
                               draggable={false}
                               className="h-auto max-w-full rounded-lg object-contain"
                               style={{
-                                maxHeight: `calc(var(--viewer-height, 100dvh) - ${CHART_BOTTOM_INSET}px)`,
+                                maxHeight: `calc(${
+                                  isVideoShown && chartAreaSize.height > 0
+                                    ? `${chartAreaSize.height}px`
+                                    : "var(--viewer-height, 100dvh)"
+                                } - ${CHART_BOTTOM_INSET}px)`,
                                 maxWidth: "100%",
                               }}
                             />
@@ -837,6 +856,20 @@ export function FileViewer({
               </button>
             )}
 
+            {currentVideo && !isVideoOpen && !isToolbarOpen && !isKeyPanelOpen ? (
+              <button
+                type="button"
+                aria-label="Play the video"
+                style={penTap.style}
+                onPointerUp={penTap.onPointerUp}
+                onClickCapture={penTap.onClickCapture}
+                onClick={() => setIsVideoOpen(true)}
+                className="absolute bottom-3 right-[72px] z-60 inline-flex h-14 w-14 max-[559px]:right-[136px] items-center justify-center rounded-xl border border-hairline bg-surface-overlay text-fg-muted shadow-ambient-modal transition-[opacity,transform] duration-fast ease-out-quart active:scale-[0.96] group-data-resting/viewer:pointer-events-none group-data-resting/viewer:opacity-0"
+              >
+                <PlayIcon className="h-5 w-5" strokeWidth={1.75} />
+              </button>
+            ) : null}
+
             {keys && currentSlide && !(isToolbarOpen && currentPage) ? (
               <>
                 <p className="sr-only" role="status">
@@ -945,7 +978,9 @@ export function FileViewer({
               ) && (
                 <NotesBar
                   className={cn(
-                    ink.status === "unsaved" ? "max-[1023px]:pr-[118px]" : "max-[1023px]:pr-14",
+                    ink.status === "unsaved" || (currentVideo && !isVideoOpen)
+                      ? "max-[1023px]:pr-[136px]"
+                      : "max-[1023px]:pr-14",
                     keys && "pl-(--key-tile) min-[1024px]:pr-(--key-tile)",
                     // A phone has no room beside the buttons, so there the bar goes above them.
                     keys && "max-[559px]:bottom-[100px] max-[559px]:px-0",

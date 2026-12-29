@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateSetlistFn, updateSetlistSongFn } from "@/server/functions/setlists";
-import type { Setlist, SetlistSong } from "@/types";
+import type { Setlist, SetlistSong, SongVideo } from "@/types";
 import { setlistKeys } from "./keys";
 
 type SetlistDetails = Partial<Pick<Setlist, "name" | "date">>;
-type SetlistSongChanges = Partial<Pick<SetlistSong, "key" | "notes" | "sectionOrder">>;
+type SetlistSongChanges = Partial<Pick<SetlistSong, "key" | "notes" | "sectionOrder">> & {
+  /** `null` takes the video away; a missing one stays as it is. */
+  video?: SongVideo | null;
+};
 
 type UpdateSetlistVariables = { id: string; payload: SetlistDetails };
 type UpdateSetlistSongVariables = {
@@ -39,6 +42,7 @@ function updateSetlistSongServer({
         key: changes.key,
         notes: changes.notes,
         sectionOrder: changes.sectionOrder,
+        video: changes.video,
       },
     },
   });
@@ -59,6 +63,7 @@ function updateSetlistSongsServer(base: Setlist, songs: SetlistSong[]): Promise<
           key: song.key,
           notes: song.notes,
           sectionOrder: song.sectionOrder,
+          video: song.video ?? null,
         })),
       },
     },
@@ -89,7 +94,7 @@ function useUpdateSetlist() {
   });
 }
 
-/** Mutation that saves one song's key, notes or section order in a setlist. */
+/** Mutation that saves one song's key, notes, section order or video in a setlist. */
 function useUpdateSetlistSong() {
   return useMutation({ mutationFn: updateSetlistSongServer, ...useSetlistSaveCache() });
 }

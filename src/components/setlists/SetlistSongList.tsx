@@ -8,6 +8,7 @@ import {
   GripVertical,
   PlusIcon,
   Loader2Icon,
+  PlayIcon,
 } from "lucide-react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -40,6 +41,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { OwnChart } from "@/lib/chords/chart-notice";
 import type { KeyChangeLine } from "@/lib/setlist-keys";
+import { formatVideoTime } from "@/lib/song-video";
 import { cn } from "@/lib/utils";
 import { SetlistSong } from "@/types";
 import type { RowState } from "@/types/setlist-readiness";
@@ -79,6 +81,7 @@ interface SetlistSongRowProps {
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
   /** Goes through the chords the app guessed at in a song's chart. */
   onCheckChords?: (setlistSongId: string) => void;
+  onWatch?: (song: SetlistSong) => void;
   isOverlay?: boolean;
   rowState: RowState;
   /** The last change of the team's key. */
@@ -98,6 +101,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
   onRemove,
   onResolveBlocker = () => {},
   onCheckChords = () => {},
+  onWatch,
   isOverlay = false,
   rowState,
   keyChange,
@@ -257,6 +261,19 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
                 onAction={() => onUseTeamKey?.(song.songId)}
               />
             ) : null}
+            {song.video && onWatch ? (
+              <button
+                type="button"
+                onClick={() => onWatch(song)}
+                // Reaches 44px for a finger without making the row taller.
+                className="relative inline-flex items-center gap-1.5 self-start rounded-sm text-body leading-snug text-fg transition-colors duration-fast ease-out-quart after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-honey focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-honey"
+              >
+                <PlayIcon className="h-3 w-3 shrink-0 fill-current" strokeWidth={1.75} />
+                {song.video.startSeconds > 0
+                  ? `Watch from ${formatVideoTime(song.video.startSeconds)}`
+                  : "Watch the video"}
+              </button>
+            ) : null}
             {song.notes ? (
               <p className="line-clamp-2 whitespace-pre-line text-body leading-snug text-fg-muted wrap-anywhere">
                 <span className="text-fg-dim">Notes </span>
@@ -300,7 +317,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={handleMenuEdit}>
                 <EditIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Edit key &amp; notes
+                Edit key, video &amp; notes
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -353,7 +370,7 @@ const SetlistSongRow = React.memo(function SetlistSongRow({
                 <span className="sr-only">Edit</span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Edit key &amp; notes</TooltipContent>
+            <TooltipContent>Edit key, video &amp; notes</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -419,6 +436,8 @@ interface SetlistSongListProps {
   onResolveBlocker?: (setlistSongId: string, target: "pick-key" | "add-chart") => void;
   /** Goes through the chords the app guessed at in a song's chart. */
   onCheckChords?: (setlistSongId: string) => void;
+  /** Plays a song's video. */
+  onWatch?: (song: SetlistSong) => void;
 }
 
 export const SetlistSongList = React.memo(function SetlistSongList({
@@ -434,6 +453,7 @@ export const SetlistSongList = React.memo(function SetlistSongList({
   onUseTeamKey,
   onResolveBlocker = () => {},
   onCheckChords = () => {},
+  onWatch,
 }: SetlistSongListProps) {
   if (songs.length === 0) {
     return (
@@ -476,6 +496,7 @@ export const SetlistSongList = React.memo(function SetlistSongList({
               onUndoKey={onUndoKey}
               ownChart={ownCharts?.get(song.songId)}
               onUseTeamKey={onUseTeamKey}
+              onWatch={onWatch}
               rowState={rowState}
             />
           );

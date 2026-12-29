@@ -1,4 +1,5 @@
 import { MAX_NOTES_LENGTH, MAX_TITLE_LENGTH } from "@/lib/limits";
+import { MAX_VIDEO_START_SECONDS, YOUTUBE_ID } from "@/lib/song-video";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -22,6 +23,12 @@ const setlistSongSchema = z.object({
   key: z.string().nullish(),
   notes: z.string().max(MAX_NOTES_LENGTH).nullish(),
   sectionOrder: sectionOrderSchema.nullish(),
+  video: z
+    .object({
+      youtubeId: z.string().regex(YOUTUBE_ID),
+      startSeconds: z.number().int().min(0).max(MAX_VIDEO_START_SECONDS),
+    })
+    .nullish(),
 });
 
 /** Lists an organization's setlists with their songs for one of its members. */
@@ -62,7 +69,7 @@ const updateSetlistFn = createServerFn({ method: "POST" })
   )
   .handler(({ context, data }) => updateSetlist(context.database, context.actor, data));
 
-/** Changes the key, notes or section order of one song in a setlist. */
+/** Changes the key, notes, section order or video of one song in a setlist. */
 const updateSetlistSongFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
@@ -70,7 +77,12 @@ const updateSetlistSongFn = createServerFn({ method: "POST" })
       z.object({
         setlistId: idSchema,
         setlistSongId: idSchema,
-        changes: setlistSongSchema.pick({ key: true, notes: true, sectionOrder: true }),
+        changes: setlistSongSchema.pick({
+          key: true,
+          notes: true,
+          sectionOrder: true,
+          video: true,
+        }),
       }),
     ),
   )

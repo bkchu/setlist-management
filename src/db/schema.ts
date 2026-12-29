@@ -118,6 +118,8 @@ const setlistSongs = pgTable(
     keySetAt: timestamp("key_set_at", { withTimezone: true }),
     notes: text("notes"),
     sectionOrder: jsonb("section_order").$type<StoredSection[]>(),
+    youtubeId: text("youtube_id"),
+    youtubeStartSeconds: integer("youtube_start_seconds"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

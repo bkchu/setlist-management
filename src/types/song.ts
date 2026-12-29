@@ -149,6 +149,12 @@ export interface KeyAuthor {
   previousKey?: string;
 }
 
+/** A YouTube video of a song, which may start partway through a longer one. */
+export interface SongVideo {
+  youtubeId: string;
+  startSeconds: number;
+}
+
 export interface SetlistSong
   extends Omit<Song, "id" | "createdAt" | "updatedAt"> {
   id: string;
@@ -158,6 +164,8 @@ export interface SetlistSong
   keyAuthor?: KeyAuthor;
   notes?: string;
   sectionOrder?: SectionOrder;
+  /** What the leader wants the team to listen to for this setlist. */
+  video?: SongVideo;
   song: Pick<
     Song,
     "id" | "title" | "artist" | "files" | "keyedFiles" | "defaultSectionOrder"

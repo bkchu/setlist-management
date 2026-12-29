@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { SetlistSongChanges } from "@/api/setlists/put";
+import { SongVideoField } from "@/components/setlists/song-video-field";
 import { FileSection } from "@/components/setlists/FileSection";
 import { useReadCharts } from "@/hooks/use-read-charts";
 import { useSongNotice } from "@/hooks/use-song-notice";
@@ -28,6 +29,7 @@ import {
   SetlistSong,
   SectionOrder,
 } from "@/types";
+import type { LastVideo } from "@/lib/song-video";
 import {
   Loader2Icon,
   StickyNoteIcon,
@@ -43,6 +45,8 @@ interface EditSongDialogProps {
   part?: "key" | "chart";
   /** Says when the song was last played in another key. */
   lastPlayed?: string;
+  /** The video each song had in an earlier setlist, by song id. */
+  lastVideos?: ReadonlyMap<string, LastVideo>;
   onOpenChange: (isOpen: boolean) => void;
   /** Gets only the fields that were edited; the dialog stays open when it rejects. */
   onSave: (setlistSongId: string, changes: SetlistSongChanges) => Promise<void>;
@@ -67,6 +71,10 @@ function getChanges(
     changes.sectionOrder = edited.sectionOrder;
   }
 
+  if (JSON.stringify(edited.video) !== JSON.stringify(opened.video)) {
+    changes.video = edited.video ?? null;
+  }
+
   return changes;
 }
 
@@ -74,6 +82,7 @@ export function EditSongDialog({
   editingSong,
   part,
   lastPlayed = "",
+  lastVideos,
   onOpenChange,
   onSave,
 }: EditSongDialogProps) {
@@ -245,6 +254,16 @@ export function EditSongDialog({
                   isWaiting={Boolean(notice?.wait) && !isKeyOnly}
                 />
               </div>
+            )}
+
+            {part ? null : (
+              <SongVideoField
+                key={editingSong.id}
+                video={editableSong.video}
+                onChange={(video) => setEditableSong((prev) => ({ ...prev, video }))}
+                songTitle={editingSong.song.title}
+                lastVideo={lastVideos?.get(editingSong.songId)}
+              />
             )}
 
             {isKeyOnly ? null : (

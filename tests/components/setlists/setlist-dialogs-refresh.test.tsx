@@ -133,6 +133,35 @@ describe("EditSongDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Change to G" }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith("entry-1", { key: "G" }));
   });
+
+  it.each([
+    ["the new video", undefined, { youtubeId: "dQw4w9WgXcQ", startSeconds: 1234 }],
+    ["that the video is gone", { youtubeId: "dQw4w9WgXcQ", startSeconds: 5 }, null],
+  ])("should save only %s when only the video was changed", async (_name, before, after) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <EditSongDialog
+          editingSong={{ ...setlistSong, video: before }}
+          onOpenChange={vi.fn()}
+          onSave={onSave}
+        />
+      </QueryClientProvider>,
+    );
+
+    if (after) {
+      fireEvent.change(screen.getByLabelText("YouTube link"), {
+        target: { value: "https://youtu.be/dQw4w9WgXcQ?t=1234" },
+      });
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith("entry-1", { video: after }));
+  });
 });
 
 describe("SetlistForm", () => {

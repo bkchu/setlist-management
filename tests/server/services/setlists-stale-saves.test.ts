@@ -7,6 +7,7 @@ import {
   updateSetlist,
   updateSetlistSong,
 } from "@/server/services/setlists";
+import type { SetlistSongChanges } from "@/server/services/setlists";
 import { createSong } from "@/server/services/songs";
 import { setStorageForTests } from "@/server/storage";
 import type { Setlist, Song } from "@/types";
@@ -61,6 +62,55 @@ describe("saves from a device holding an old copy of a setlist", () => {
 
   afterAll(() => {
     setStorageForTests(undefined);
+  });
+
+  it("should keep a song's video when an app that knows no videos saves the list", async () => {
+    const filled = await createFilledSetlist();
+    const video = { youtubeId: "dQw4w9WgXcQ", startSeconds: 1234 };
+    const linked = await updateSetlistSong(context.database, member, {
+      setlistId: filled.id,
+      setlistSongId: filled.songs[0].id,
+      changes: { video },
+    });
+    const reordered = await updateSetlist(context.database, member, {
+      setlistId: filled.id,
+      payload: {
+        expectedUpdatedAt: linked.updatedAt,
+        songs: linked.songs.map(({ id: entryId, songId, key }, index) => ({
+          id: entryId,
+          songId,
+          key,
+          order: 2 - index,
+        })),
+      },
+    });
+
+    expect(reordered.songs.map((song) => [song.songId, song.video])).toEqual([
+      [secondSong.id, undefined],
+      [firstSong.id, video],
+    ]);
+  });
+
+  it("should add a song with its video, leave the video when a note is saved, and take it away on null", async () => {
+    const filled = await createFilledSetlist();
+    const video = { youtubeId: "dQw4w9WgXcQ", startSeconds: 0 };
+    const added = await updateSetlist(context.database, member, {
+      setlistId: filled.id,
+      payload: {
+        expectedUpdatedAt: filled.updatedAt,
+        songs: [...filled.songs, { songId: thirdSong.id, order: 3, video }],
+      },
+    });
+    const change = (changes: SetlistSongChanges) =>
+      updateSetlistSong(context.database, member, {
+        setlistId: filled.id,
+        setlistSongId: added.songs[2].id,
+        changes,
+      });
+
+    expect(added.songs[2].video).toEqual(video);
+    expect((await change({ notes: "Slow" })).songs[2].video).toEqual(video);
+    expect((await change({ video: null })).songs[2].video).toBeUndefined();
   });
 
   it("should keep Wednesday's key change and added song when an old copy saves a note on Thursday", async () => {

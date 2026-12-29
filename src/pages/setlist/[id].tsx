@@ -3,12 +3,14 @@ import {
   useParams,
 } from "@tanstack/react-router";
 import { useGetSetlist } from "@/api/setlists/get";
+import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import {
   useUpdateSetlist,
   useUpdateSetlistSong,
   useUpdateSetlistSongs,
 } from "@/api/setlists/put";
 import type { SetlistSongChanges } from "@/api/setlists/put";
+import { useAuth } from "@/hooks/use-auth";
 import { useSongs } from "@/hooks/use-songs";
 import { useFileSlides } from "@/hooks/use-file-slides";
 import { useReadAhead, useReadCharts } from "@/hooks/use-read-charts";
@@ -18,6 +20,7 @@ import { toast } from "sonner";
 import { isUnread, listChartsToReadAhead, pickCharts } from "@/lib/chords/chart-key";
 import { describeOwnChart } from "@/lib/chords/chart-notice";
 import { isSameKey } from "@/lib/chords/chord";
+import { listLastVideos } from "@/lib/song-video";
 import { pluralize } from "@/lib/pluralize";
 import { formatDayWithYear } from "@/lib/dates";
 import { isPast, listKeyChanges } from "@/lib/setlist-keys";
@@ -32,6 +35,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import React from "react";
 import { AddSongDialog } from "@/components/setlists/AddSongDialog";
 import { EditSongDialog } from "@/components/setlists/EditSongDialog";
+import { SongVideoDialog } from "@/components/setlists/song-video-player";
 import { SetlistSongList } from "@/components/setlists/SetlistSongList";
 import { SetlistStatusStrip } from "@/components/setlists/SetlistStatusStrip";
 import { ChartChordEditor } from "@/components/charts/chords/chart-chord-editor";
@@ -208,6 +212,7 @@ export function SetlistPage() {
   const navigate = useNavigate();
 
   // State management
+  const { user } = useAuth();
   const [isEditingMetadata, setIsEditingMetadata] = useState(false);
   const [showAddSongModal, setShowAddSongModal] = useState(false);
   const [showCarousel, setShowCarousel] = useState(false);
@@ -216,6 +221,7 @@ export function SetlistPage() {
   /** Limits the song's dialog to one part; `returnSongId` is set by whoever leaves the viewer for it, so they come back to the same chart. */
   const [editScope, setEditScope] = useState<{ part: "key" | "chart"; returnSongId?: string }>();
   const [viewerSongId, setViewerSongId] = useState<string>();
+  const [watchedSong, setWatchedSong] = useState<SetlistSong>();
   const {
     teamKeys,
     droppedCapos,
@@ -686,6 +692,19 @@ export function SetlistPage() {
     [setlist?.songs]
   );
 
+  const videos = useMemo(
+    () =>
+      new Map(
+        setlist?.songs.flatMap(({ songId, video }) => (video ? [[songId, video] as const] : [])),
+      ),
+    [setlist?.songs]
+  );
+  const { data: teamSetlists } = useGetSetlistsByOrganization(user?.organizationId);
+  const lastVideos = useMemo(
+    () => listLastVideos(teamSetlists ?? [], setlist?.id),
+    [teamSetlists, setlist?.id]
+  );
+
   const setlistArray = useMemo(() => (setlist ? [setlist] : []), [setlist]);
 
   const emptySetlist = useMemo<Setlist>(
@@ -807,6 +826,7 @@ export function SetlistPage() {
           onPdfPageCountDiscovered={handlePdfPageCountDiscovered}
           setlistId={setlist.id}
           keys={viewerKeys}
+          videos={videos}
         />
       ) : null}
 
@@ -817,15 +837,19 @@ export function SetlistPage() {
         songsNotInSetlist={songsNotInSetlist}
         onSongAdded={handleAddNewSong}
         setlists={setlistArray}
+        lastVideos={lastVideos}
       />
 
       <EditSongDialog
         editingSong={editingSong}
         part={editScope?.part}
         lastPlayed={getLastPlayed(readiness, editingSong?.id)}
+        lastVideos={lastVideos}
         onOpenChange={handleCloseEditDialog}
         onSave={handleSaveSong}
       />
+
+      <SongVideoDialog song={watchedSong} onClose={() => setWatchedSong(undefined)} />
 
       {checked && checkedSlide ? (
         <ChartChordEditor
@@ -876,6 +900,7 @@ export function SetlistPage() {
                 onUndoKey={handleUndoTeamKey}
                 ownCharts={ownCharts}
                 onUseTeamKey={handleUseTeamKey}
+                onWatch={setWatchedSong}
                 onResolveBlocker={handleResolveBlocker}
                 onCheckChords={handleCheckChords}
               />

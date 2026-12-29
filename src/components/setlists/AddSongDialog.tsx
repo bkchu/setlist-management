@@ -15,6 +15,7 @@ import { useSongs } from "@/hooks/use-songs";
 import { toast } from "sonner";
 import { groupChartsByKey, pickCharts } from "@/lib/chords/chart-key";
 import { describeSongKey } from "@/lib/chords/chart-notice";
+import type { LastVideo } from "@/lib/song-video";
 import {
   Song,
   normalizeSectionOrder,
@@ -24,13 +25,14 @@ import {
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { SuggestedKeys } from "@/components/setlists/SuggestedKeys";
+import { SongVideoField } from "@/components/setlists/song-video-field";
 import { FileSection } from "@/components/setlists/FileSection";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SongForm } from "@/components/songs/song-form";
 import { useAuth } from "@/hooks/use-auth";
 import { useCreateSong } from "@/api/songs/post";
 import { SectionOrderEditor } from "@/components/songs/section-order-editor";
-import { SectionOrder } from "@/types/song";
+import type { SectionOrder, SongVideo } from "@/types/song";
 import { KeyPicker, listUploadedKeys } from "@/components/songs/key-picker";
 
 /** The key a newly picked song starts in: its default, else its only key with a chart, else none. */
@@ -58,6 +60,8 @@ interface AddSongDialogProps {
   /** Rejects, after telling the person why, when the song was not added. */
   onSongAdded: (newSong: SetlistSong) => Promise<void>;
   setlists: Setlist[];
+  /** The video each song had in an earlier setlist, by song id. */
+  lastVideos?: ReadonlyMap<string, LastVideo>;
 }
 
 export function AddSongDialog({
@@ -67,6 +71,7 @@ export function AddSongDialog({
   songsNotInSetlist,
   onSongAdded,
   setlists,
+  lastVideos,
 }: AddSongDialogProps) {
   const { songs } = useSongs();
   const { user } = useAuth();
@@ -77,10 +82,13 @@ export function AddSongDialog({
     key: "",
     notes: "",
     sectionOrder: [] as SectionOrder,
+    video: undefined as SongVideo | undefined,
   });
   const [selectedSongInModal, setSelectedSongInModal] = useState<Song | null>(
     null
   );
+  /** The link given on the "Create new" tab, whose form knows only the song's own fields. */
+  const [newSongVideo, setNewSongVideo] = useState<SongVideo>();
   const [showNotes, setShowNotes] = useState(false);
   const [activeTab, setActiveTab] = useState<"create" | "existing">("existing");
   // The list has the newest copy, with a chart that was just added or read.
@@ -99,7 +107,8 @@ export function AddSongDialog({
   };
 
   const resetState = () => {
-    setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [] });
+    setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [], video: undefined });
+    setNewSongVideo(undefined);
     setSelectedSongInModal(null);
     setShowNotes(false);
   };
@@ -141,6 +150,7 @@ export function AddSongDialog({
         key: addSongForm.key,
         notes: addSongForm.notes,
         sectionOrder: addSongForm.sectionOrder,
+        video: addSongForm.video,
         title: song.title,
         artist: song.artist,
         song,
@@ -154,7 +164,8 @@ export function AddSongDialog({
       }
 
       // Close and reset form before showing toast to reduce perceived complexity
-      setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [] });
+      setAddSongForm({ songId: "", key: "", notes: "", sectionOrder: [], video: undefined });
+    setNewSongVideo(undefined);
       setSelectedSongInModal(null);
       setShowNotes(false);
       onOpenChange(false);
@@ -226,6 +237,7 @@ export function AddSongDialog({
                       order: setlist.songs.length + 1,
                       key,
                       notes: "",
+                      video: newSongVideo,
                       title: created.title,
                       artist: created.artist,
                       song: {
@@ -247,11 +259,13 @@ export function AddSongDialog({
                         key,
                         notes: "",
                         sectionOrder: [],
+                        video: newSongVideo,
                       });
                       setActiveTab("existing");
                       return;
                     }
 
+                    setNewSongVideo(undefined);
                     onOpenChange(false);
                     toast.success(`${created.title} added in ${key}`);
                   } catch (error) {
@@ -259,7 +273,13 @@ export function AddSongDialog({
                     toast.error("Couldn't add the song. Try again.");
                   }
                 }}
-              />
+              >
+                <SongVideoField
+                  video={newSongVideo}
+                  onChange={setNewSongVideo}
+                  songTitle="this song"
+                />
+              </SongForm>
             )}
           </TabsContent>
 
@@ -284,6 +304,7 @@ export function AddSongDialog({
                       sectionOrder: normalizeSectionOrder(
                         selected?.defaultSectionOrder
                       ),
+                      video: undefined,
                     }));
                     setShowNotes(false);
                   }}
@@ -314,6 +335,13 @@ export function AddSongDialog({
                     selectedSong={selectedSong}
                     selectedKey={addSongForm.key}
                     onPickKey={handleKeyChange}
+                  />
+                  <SongVideoField
+                    key={selectedSong.id}
+                    video={addSongForm.video}
+                    onChange={(video) => setAddSongForm((prev) => ({ ...prev, video }))}
+                    songTitle={selectedSong.title}
+                    lastVideo={lastVideos?.get(selectedSong.id)}
                   />
                 </div>
               )}

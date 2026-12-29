@@ -22,6 +22,7 @@ export type {
   SongFile,
   KeyAuthor,
   SetlistSong,
+  SongVideo,
   KeyedSongFiles,
   MusicalKey,
   SectionOrder,

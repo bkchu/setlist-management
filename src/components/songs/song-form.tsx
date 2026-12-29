@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { Song, SongFile, KeyedSongFiles } from "@/types";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   FileIcon,
   Loader2Icon,
@@ -51,6 +52,8 @@ interface SongFormProps {
     meta?: { selectedKey: string }
   ) => Promise<unknown> | void;
   variant?: "dialog" | "inline";
+  /** More fields for the setlist the song goes into, shown under its key. */
+  children?: ReactNode;
 }
 
 /** Takes one chart out of the form, whichever key it is under. */
@@ -75,6 +78,7 @@ export function SongForm({
   song,
   onSubmit,
   variant = "dialog",
+  children,
 }: SongFormProps) {
   const { user } = useAuth();
   // Initialize form data with proper fallback logic
@@ -310,6 +314,8 @@ export function SongForm({
           <KeyPicker selectedKey={selectedKey} onSelect={setSelectedKey} />
         </div>
       ) : null}
+
+      {children}
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
