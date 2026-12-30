@@ -31,8 +31,15 @@ import {
 import type { Pixels } from "@/server/chart-colors";
 import { getChartReader } from "@/server/chart-reader";
 import type { PageFindings, PixelBox } from "@/server/chart-reader";
+import { getStorage } from "@/server/storage";
 import { AVAILABLE_KEYS } from "@/types";
-import type { ChartBox, ChartChord, ChartChordEdit, ChartReading } from "@/types/chart-reading";
+import type {
+  ChartBox,
+  ChartChord,
+  ChartChordEdit,
+  ChartReading,
+  ChartReadingStatus,
+} from "@/types/chart-reading";
 import { isUuid, listMemberOrganizationIds, requireRowMembership } from "./access";
 import type { Actor } from "./access";
 import {
@@ -45,11 +52,16 @@ import { ServiceError } from "./errors";
 
 type ReadingRow = typeof chartReadings.$inferSelect;
 type FileRow = { id: string; songId: string; musicalKey: string | null; organizationId: string };
-type PageInput = { songFileId: string; runId: string; page: number; jpeg: Uint8Array };
+type ChartRun = { songFileId: string; runId: string };
+type PageInput = ChartRun & { page: number; jpeg: Uint8Array };
+/** A page that is stored and waits to be read; `callId` is its row in the daily limit. */
+type ChartPageJob = ChartRun & { page: number; callId: string };
+type ChartProgress = { status: ChartReadingStatus; pagesRead: number[] };
 
 const CHART_NOT_FOUND = "Chart not found";
 const NOT_READ_YET = "This chart has not been read yet";
 const ALREADY_READ = "This chart is already being read, or has been";
+const READ_AGAIN = "This chart is already being read again";
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Past this size the model shrinks the image first, and every box it returns would be off.
 const MAX_IMAGE_EDGE = 2576;
@@ -341,7 +353,7 @@ async function fileLyricsPage(
 }
 
 /** Saves one page and, when it was the last one, works out the chart's key and status. */
-async function savePage(database: Database, input: PageInput, page: ChartPageReading) {
+async function savePage(database: Database, input: ChartRun, page: ChartPageReading) {
   await database.transaction(async (transaction) => {
     const row = await lockReading(transaction, input.songFileId);
 
@@ -399,6 +411,20 @@ async function savePage(database: Database, input: PageInput, page: ChartPageRea
   });
 }
 
+/** Marks a try as failed for the server itself, unless it is done or a newer one has started. */
+async function failChartRun(database: Database, { songFileId, runId }: ChartRun): Promise<void> {
+  await database
+    .update(chartReadings)
+    .set({ status: "failed", updatedAt: new Date() })
+    .where(
+      and(
+        eq(chartReadings.songFileId, songFileId),
+        eq(chartReadings.runId, runId),
+        eq(chartReadings.status, "reading"),
+      ),
+    );
+}
+
 /** Marks a chart's reading as failed so it can be tried again, unless a newer try has started. */
 async function failChartReading(
   database: Database,
@@ -411,16 +437,7 @@ async function failChartReading(
     return;
   }
 
-  await database
-    .update(chartReadings)
-    .set({ status: "failed", updatedAt: new Date() })
-    .where(
-      and(
-        eq(chartReadings.songFileId, file.id),
-        eq(chartReadings.runId, input.runId),
-        eq(chartReadings.status, "reading"),
-      ),
-    );
+  await failChartRun(database, { songFileId: file.id, runId: input.runId });
 }
 
 /** Decodes a sent page, throwing `invalid` when it is not a JPEG or is larger than the model takes unchanged. */
@@ -440,8 +457,17 @@ function parsePage(jpeg: Uint8Array): Pixels {
   return pixels;
 }
 
-/** Has Claude find the chords on one page of a chart and saves them; any member of the chart's organization may. */
-async function readChartPage(database: Database, actor: Actor, input: PageInput): Promise<void> {
+/** Returns where a page waits to be read, outside the folder members can upload to. */
+function getPagePath({ runId, page }: Pick<ChartPageJob, "runId" | "page">): string {
+  return `chart-pages/${runId}/${page}.jpg`;
+}
+
+/** Stores one page of a chart and returns the job that reads it, since reading can take longer than a request may; any member of the chart's organization may. */
+async function queueChartPage(
+  database: Database,
+  actor: Actor,
+  input: PageInput,
+): Promise<ChartPageJob> {
   const file = await requireFile(database, actor, input.songFileId);
   const reader = getChartReader();
   const [row] = await database
@@ -450,38 +476,91 @@ async function readChartPage(database: Database, actor: Actor, input: PageInput)
     .where(eq(chartReadings.songFileId, file.id));
 
   if (!reader || !row || row.runId !== input.runId || row.status !== "reading") {
-    throw new ServiceError("conflict", "This chart is already being read again");
+    throw new ServiceError("conflict", READ_AGAIN);
   }
 
   if (!Number.isInteger(input.page) || input.page < 1 || input.page > row.pageCount) {
     throw new ServiceError("invalid", "The chart has no such page");
   }
 
-  const pixels = parsePage(input.jpeg);
-
+  parsePage(input.jpeg);
   await requireAllowance(database, file.organizationId, 1);
 
   const [call] = await database
     .insert(chartReadingCalls)
     .values({ organizationId: file.organizationId, createdBy: actor.userId, model: reader.model })
     .returning({ id: chartReadingCalls.id });
+  const job = { songFileId: file.id, runId: input.runId, page: input.page, callId: call.id };
 
   try {
+    await getStorage().put(getPagePath(job), input.jpeg, "image/jpeg");
+  } catch (error) {
+    await failChartRun(database, job);
+    throw error;
+  }
+
+  return job;
+}
+
+/** Has Claude find the chords on a stored page and saves them; does nothing when the chart is no longer being read under this try. */
+async function readQueuedChartPage(database: Database, job: ChartPageJob): Promise<void> {
+  const [row] = await database
+    .select({ runId: chartReadings.runId, status: chartReadings.status })
+    .from(chartReadings)
+    .where(eq(chartReadings.songFileId, job.songFileId));
+  const path = getPagePath(job);
+
+  try {
+    if (row?.runId !== job.runId || row.status !== "reading") {
+      return;
+    }
+
+    const reader = getChartReader();
+
+    if (!reader) {
+      throw new Error("This server has no key for the chart reader");
+    }
+
+    const jpeg = await getStorage().read(path);
+    const pixels = parsePage(jpeg);
     const { findings, usage } = await reader.findChords({
       width: pixels.width,
       height: pixels.height,
-      jpeg: input.jpeg,
+      jpeg,
     });
 
     await database
       .update(chartReadingCalls)
       .set(usage)
-      .where(eq(chartReadingCalls.id, call.id));
-    await savePage(database, input, toPageReading(findings, input.page, pixels));
+      .where(eq(chartReadingCalls.id, job.callId));
+    await savePage(database, job, toPageReading(findings, job.page, pixels));
   } catch (error) {
-    await failChartReading(database, actor, input);
+    await failChartRun(database, job);
     throw error;
+  } finally {
+    await getStorage()
+      .remove([path])
+      .catch((error: unknown) => console.error("Could not remove a chart page", error));
   }
+}
+
+/** Tells how far a try has come, throwing `conflict` when a newer one took its place; any member of the chart's organization may ask. */
+async function getChartProgress(
+  database: Database,
+  actor: Actor,
+  input: ChartRun,
+): Promise<ChartProgress> {
+  const file = await requireFile(database, actor, input.songFileId);
+  const [row] = await database
+    .select()
+    .from(chartReadings)
+    .where(eq(chartReadings.songFileId, file.id));
+
+  if (!row || row.runId !== input.runId) {
+    throw new ServiceError("conflict", READ_AGAIN);
+  }
+
+  return { status: getReadingStatus(row), pagesRead: row.pages.map(({ page }) => page) };
 }
 
 /** Lists the readings of the given chart files with every chord, leaving out files the actor cannot see and files never read. */
@@ -752,8 +831,12 @@ async function setChartKey(
 export {
   editChartChords,
   failChartReading,
+  failChartRun,
+  getChartProgress,
   listChartReadings,
-  readChartPage,
+  queueChartPage,
+  readQueuedChartPage,
   setChartKey,
   startChartReading,
 };
+export type { ChartPageJob };

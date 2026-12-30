@@ -25,6 +25,7 @@ import { Route as AppSetlistIdRouteImport } from './routes/_app/setlist.$id'
 import { Route as AppSongIdRouteImport } from './routes/_app/song.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiFilesSplatRouteImport } from './routes/api/files/$'
+import { Route as ApiJobsChartPageRouteImport } from './routes/api/jobs/chart-page'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -105,6 +106,11 @@ const ApiFilesSplatRoute = ApiFilesSplatRouteImport.update({
   path: '/api/files/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiJobsChartPageRoute = ApiJobsChartPageRouteImport.update({
+  id: '/api/jobs/chart-page',
+  path: '/api/jobs/chart-page',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/song/$id': typeof AppSongIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$': typeof ApiFilesSplatRoute
+  '/api/jobs/chart-page': typeof ApiJobsChartPageRoute
 }
 export interface FileRoutesByTo {
   '/join': typeof JoinRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/song/$id': typeof AppSongIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$': typeof ApiFilesSplatRoute
+  '/api/jobs/chart-page': typeof ApiJobsChartPageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/_app/song/$id': typeof AppSongIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/files/$': typeof ApiFilesSplatRoute
+  '/api/jobs/chart-page': typeof ApiJobsChartPageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/song/$id'
     | '/api/auth/$'
     | '/api/files/$'
+    | '/api/jobs/chart-page'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/join'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/song/$id'
     | '/api/auth/$'
     | '/api/files/$'
+    | '/api/jobs/chart-page'
   id:
     | '__root__'
     | '/_app'
@@ -212,6 +223,7 @@ export interface FileRouteTypes {
     | '/_app/song/$id'
     | '/api/auth/$'
     | '/api/files/$'
+    | '/api/jobs/chart-page'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -225,6 +237,7 @@ export interface RootRouteChildren {
   LoginLinkRoute: typeof LoginLinkRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiFilesSplatRoute: typeof ApiFilesSplatRoute
+  ApiJobsChartPageRoute: typeof ApiJobsChartPageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -341,6 +354,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFilesSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/jobs/chart-page': {
+      id: '/api/jobs/chart-page'
+      path: '/api/jobs/chart-page'
+      fullPath: '/api/jobs/chart-page'
+      preLoaderRoute: typeof ApiJobsChartPageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -375,6 +395,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginLinkRoute: LoginLinkRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiFilesSplatRoute: ApiFilesSplatRoute,
+  ApiJobsChartPageRoute: ApiJobsChartPageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

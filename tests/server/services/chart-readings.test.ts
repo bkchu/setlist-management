@@ -10,8 +10,10 @@ import type { Actor } from "@/server/services/access";
 import {
   editChartChords,
   failChartReading,
+  getChartProgress,
   listChartReadings,
-  readChartPage,
+  queueChartPage,
+  readQueuedChartPage,
   setChartKey,
   startChartReading,
 } from "@/server/services/chart-readings";
@@ -60,9 +62,15 @@ function createFindings(overrides: Partial<PageFindings> = {}): PageFindings {
   };
 }
 
+/** Sends a page and reads it at once, the way the background job does later. */
+async function readChartPage(...input: Parameters<typeof queueChartPage>): Promise<void> {
+  await readQueuedChartPage(input[0], await queueChartPage(...input));
+}
+
 describe("chart readings", () => {
   const pageJpeg = createPageJpeg();
   const findChords = vi.fn();
+  const storage = createFakeStorage();
   let context: TestContext;
   let home: TestOrganization;
   let member: Actor;
@@ -70,7 +78,7 @@ describe("chart readings", () => {
 
   beforeAll(async () => {
     context = await createTestContext();
-    setStorageForTests(createFakeStorage().driver);
+    setStorageForTests(storage.driver);
     home = await createTestOrganization(context);
     member = await addTestMember(context, home.organizationId);
     outsider = await createActor(context, "Outsider");
@@ -561,6 +569,95 @@ describe("chart readings", () => {
     ).rejects.toMatchObject({ code: "conflict" });
     await readChart(file, createFindings());
     expect((await findReading(file)).status).toBe("ready");
+  });
+
+  it("should tell how far a chart has come and leave no page image behind", async () => {
+    const { file } = await createChart();
+    const { runId } = await startChartReading(context.database, member, {
+      songFileId: file.id,
+      pageCount: 2,
+    });
+    const run = { songFileId: file.id, runId };
+    const first = await queueChartPage(context.database, member, {
+      ...run,
+      page: 1,
+      jpeg: pageJpeg,
+    });
+
+    expect(findChords).not.toHaveBeenCalled();
+    expect(await getChartProgress(context.database, member, run)).toEqual({
+      status: "reading",
+      pagesRead: [],
+    });
+
+    await readQueuedChartPage(context.database, first);
+    expect(await getChartProgress(context.database, member, run)).toEqual({
+      status: "reading",
+      pagesRead: [1],
+    });
+    await expect(storage.driver.read(`chart-pages/${runId}/1.jpg`)).rejects.toThrow();
+
+    await readChartPage(context.database, member, { ...run, page: 2, jpeg: pageJpeg });
+    expect(await getChartProgress(context.database, member, run)).toEqual({
+      status: "ready",
+      pagesRead: [1, 2],
+    });
+    await expect(getChartProgress(context.database, outsider, run)).rejects.toMatchObject({
+      code: "not_found",
+    });
+    await expect(
+      getChartProgress(context.database, member, { ...run, runId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "conflict" });
+  });
+
+  it("should not pay for a page twice when its job runs again or its chart was given up", async () => {
+    const { file } = await createChart();
+    const { runId } = await startChartReading(context.database, member, {
+      songFileId: file.id,
+      pageCount: 1,
+    });
+    const run = { songFileId: file.id, runId };
+    const job = await queueChartPage(context.database, member, { ...run, page: 1, jpeg: pageJpeg });
+
+    await readQueuedChartPage(context.database, job);
+    await readQueuedChartPage(context.database, job);
+    expect(findChords).toHaveBeenCalledTimes(1);
+
+    const other = await createChart();
+    const started = await startChartReading(context.database, member, {
+      songFileId: other.file.id,
+      pageCount: 1,
+    });
+    const otherRun = { songFileId: other.file.id, runId: started.runId };
+    const given = await queueChartPage(context.database, member, {
+      ...otherRun,
+      page: 1,
+      jpeg: pageJpeg,
+    });
+
+    await failChartReading(context.database, member, otherRun);
+    await readQueuedChartPage(context.database, given);
+    expect(findChords).toHaveBeenCalledTimes(1);
+    expect((await findReading(other.file)).status).toBe("failed");
+  });
+
+  it("should mark the chart failed when its page can't be stored", async () => {
+    const { file } = await createChart();
+    const { runId } = await startChartReading(context.database, member, {
+      songFileId: file.id,
+      pageCount: 1,
+    });
+
+    vi.spyOn(storage.driver, "put").mockRejectedValueOnce(new Error("storage is down"));
+    await expect(
+      queueChartPage(context.database, member, {
+        songFileId: file.id,
+        runId,
+        page: 1,
+        jpeg: pageJpeg,
+      }),
+    ).rejects.toThrow("storage is down");
+    expect((await findReading(file)).status).toBe("failed");
   });
 
   it("should never read a finished chart again, so nobody's fixes are lost", async () => {

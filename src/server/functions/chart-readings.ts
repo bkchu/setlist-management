@@ -1,11 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { MAX_CHART_CHORDS_PER_PAGE, MAX_CHART_READINGS_PER_REQUEST } from "@/lib/limits";
+import { startChartPageJob } from "@/server/chart-page-job";
 import {
   editChartChords,
   failChartReading,
+  getChartProgress,
   listChartReadings,
-  readChartPage,
+  queueChartPage,
   setChartKey,
   startChartReading,
 } from "@/server/services/chart-readings";
@@ -73,18 +76,26 @@ const startChartReadingFn = createServerFn({ method: "POST" })
   )
   .handler(({ context, data }) => startChartReading(context.database, context.actor, data));
 
-/** Has Claude find the chords on one page, sent as a form because the page image is binary. */
-const readChartPageFn = createServerFn({ method: "POST" })
+/** Takes in one page and has Claude find its chords in the background, sent as a form because the page image is binary. */
+const sendChartPageFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((form: FormData) =>
     parsePageForm(Object.fromEntries(form) as unknown as Parameters<typeof parsePageForm>[0]),
   )
-  .handler(async ({ context, data: { image, ...data } }) =>
-    readChartPage(context.database, context.actor, {
+  .handler(async ({ context, data: { image, ...data } }) => {
+    const job = await queueChartPage(context.database, context.actor, {
       ...data,
       jpeg: new Uint8Array(await image.arrayBuffer()),
-    }),
-  );
+    });
+
+    await startChartPageJob(context.database, job, getRequestUrl().origin);
+  });
+
+/** Tells how far the reading of a chart has come. */
+const getChartProgressFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(parseInput(z.object({ songFileId: idSchema, runId: idSchema })))
+  .handler(({ context, data }) => getChartProgress(context.database, context.actor, data));
 
 /** Reports that a chart's pages could not be sent, so it can be tried again. */
 const failChartReadingFn = createServerFn({ method: "POST" })
@@ -126,8 +137,9 @@ const setChartKeyFn = createServerFn({ method: "POST" })
 export {
   editChartChordsFn,
   failChartReadingFn,
+  getChartProgressFn,
   listChartReadingsFn,
-  readChartPageFn,
+  sendChartPageFn,
   setChartKeyFn,
   startChartReadingFn,
 };

@@ -16,7 +16,12 @@ type PageFindings = {
   key: string;
   chords: FoundChord[];
 };
-type ReaderOptions = { client?: Anthropic; model?: string; effort?: "low" | "medium" | "high" };
+type ReaderOptions = {
+  client?: Anthropic;
+  model?: string;
+  effort?: "low" | "medium" | "high";
+  signal?: AbortSignal;
+};
 
 type ChartReader = {
   model: string;
@@ -33,8 +38,8 @@ const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 const MAJOR_KEYS = ["C", "Db", "C#", "D", "Eb", "E", "F", "F#", "Gb", "G", "Ab", "A", "Bb", "B"];
 const MINOR_KEYS = ["Cm", "C#m", "Dm", "Ebm", "D#m", "Em", "Fm", "F#m", "Gm", "Abm", "G#m", "Am", "Bbm", "Bm"];
 
-// Netlify stops a function after 60 seconds, so a slow answer has to fail before that to be reported.
-const REQUEST_TIMEOUT_MS = 50_000;
+// A reading without news for 5 minutes counts as failed, so a slow answer has to fail before that to be reported.
+const REQUEST_TIMEOUT_MS = 4 * 60 * 1000;
 
 let testReader: ChartReader | undefined;
 
@@ -101,36 +106,44 @@ const findingsSchema = z.object({
 /** Asks Claude where the chords are on one page. The page must already fit the model's image limit, or every box comes back shifted. */
 async function findChords(
   page: PageImage,
-  { client = new Anthropic(), model = DEFAULT_MODEL, effort = DEFAULT_EFFORT }: ReaderOptions = {},
+  {
+    client = new Anthropic(),
+    model = DEFAULT_MODEL,
+    effort = DEFAULT_EFFORT,
+    signal,
+  }: ReaderOptions = {},
 ): Promise<{ findings: PageFindings; message: Anthropic.Beta.BetaMessage }> {
   const message = await client.beta.messages
-    .stream({
-      model,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      system: INSTRUCTIONS,
-      output_config: { effort, format: { type: "json_schema", schema: FINDINGS_SCHEMA } },
-      // Haiku has no server-side fallback and rejects the parameter.
-      ...(model.includes("haiku") ? {} : { betas: [FALLBACK_BETA], fallbacks: "default" as const }),
-      messages: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "image",
-              source: {
-                type: "base64",
-                media_type: "image/jpeg",
-                data: Buffer.from(page.jpeg).toString("base64"),
+    .stream(
+      {
+        model,
+        max_tokens: MAX_OUTPUT_TOKENS,
+        system: INSTRUCTIONS,
+        output_config: { effort, format: { type: "json_schema", schema: FINDINGS_SCHEMA } },
+        // Haiku has no server-side fallback and rejects the parameter.
+        ...(model.includes("haiku") ? {} : { betas: [FALLBACK_BETA], fallbacks: "default" as const }),
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "image",
+                source: {
+                  type: "base64",
+                  media_type: "image/jpeg",
+                  data: Buffer.from(page.jpeg).toString("base64"),
+                },
               },
-            },
-            {
-              type: "text",
-              text: `This image is ${page.width} pixels wide and ${page.height} pixels tall. Find its chords.`,
-            },
-          ],
-        },
-      ],
-    })
+              {
+                type: "text",
+                text: `This image is ${page.width} pixels wide and ${page.height} pixels tall. Find its chords.`,
+              },
+            ],
+          },
+        ],
+      },
+      { signal },
+    )
     .finalMessage();
 
   if (message.stop_reason !== "end_turn") {
@@ -169,8 +182,12 @@ function getChartReader(): ChartReader | undefined {
   return {
     model: DEFAULT_MODEL,
     findChords: async (page) => {
-      const client = new Anthropic({ timeout: REQUEST_TIMEOUT_MS, maxRetries: 1 });
-      const { findings, message } = await findChords(page, { client });
+      const client = new Anthropic({ maxRetries: 1 });
+      const { findings, message } = await findChords(page, {
+        client,
+        // The client's own timeout ends once the answer starts, not once it is complete.
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
 
       return {
         findings,

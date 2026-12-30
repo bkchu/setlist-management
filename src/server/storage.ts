@@ -14,6 +14,7 @@ type StorageDriver = {
   getUploadUrl: (path: string, contentType: string) => Promise<string>;
   getDownloadUrl: (path: string, expiresInSeconds: number) => Promise<string>;
   put: (path: string, body: Uint8Array, contentType: string) => Promise<void>;
+  read: (path: string) => Promise<Uint8Array>;
   exists: (path: string) => Promise<boolean>;
   remove: (paths: string[]) => Promise<void>;
 };
@@ -59,6 +60,15 @@ function createS3Driver(): StorageDriver {
       await client.send(
         new PutObjectCommand({ Bucket: bucket, Key: path, Body: body, ContentType: contentType }),
       );
+    },
+    read: async (path) => {
+      const { Body } = await client.send(new GetObjectCommand({ Bucket: bucket, Key: path }));
+
+      if (!Body) {
+        throw new Error("The stored file is empty");
+      }
+
+      return Body.transformToByteArray();
     },
     exists: async (path) => {
       try {
@@ -161,6 +171,7 @@ function createLocalDriver(): StorageDriver {
     getDownloadUrl: async (path, expiresInSeconds) =>
       createLocalFileUrl(path, "GET", expiresInSeconds),
     put: (path, body) => writeLocalFile(path, body),
+    read: readLocalFile,
     exists: async (path) => {
       try {
         await access(resolveLocalPath(path));

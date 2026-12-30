@@ -11,7 +11,7 @@ vi.mock("@/lib/storage", () => ({ signSongFilePath: signPath }));
 vi.mock("@/server/functions/chart-readings", () => ({
   listChartReadingsFn: vi.fn(async () => []),
   startChartReadingFn: vi.fn(),
-  readChartPageFn: vi.fn(),
+  sendChartPageFn: vi.fn(),
   failChartReadingFn: vi.fn(),
 }));
 

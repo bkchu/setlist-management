@@ -3,9 +3,9 @@ import { useIsOnline } from "@/hooks/use-is-online";
 import { useReadingsInProgress } from "@/hooks/use-read-charts";
 import type { ChartNotice } from "@/lib/chords/chart-notice";
 
-const USUAL_SECONDS = 12;
+const USUAL_SECONDS = 25;
 const STEP_SECONDS = 3;
-const SLOW_AFTER_SECONDS = 18;
+const SLOW_AFTER_SECONDS = 35;
 
 /** Words how much longer a wait takes, in steps large enough to read. */
 function describeWait(wait: NonNullable<ChartNotice["wait"]>, secondsPassed: number): string {

@@ -4,7 +4,8 @@ import { ServerFnError } from "@/lib/server-fn-error";
 import { signSongFilePath } from "@/lib/storage";
 import {
   failChartReadingFn,
-  readChartPageFn,
+  getChartProgressFn,
+  sendChartPageFn,
   startChartReadingFn,
 } from "@/server/functions/chart-readings";
 import type { SongFile } from "@/types";
@@ -17,6 +18,9 @@ type ReadableChart = Pick<SongFile, "id" | "name" | "path"> & {
 const SIGNED_URL_SECONDS = 60 * 60;
 const BUSY_WAIT_MS = 10_000;
 const MAX_BUSY_WAITS = 30;
+const PROGRESS_INTERVAL_MS = 2000;
+// The server counts a page without an answer as failed after 5 minutes.
+const MAX_PAGE_WAIT_MS = 5 * 60 * 1000;
 
 let waiting: Array<{ chartId: string; start: () => void }> = [];
 let runningCount = 0;
@@ -95,6 +99,34 @@ function isBusyError(error: unknown): boolean {
   return error instanceof ServerFnError && error.code === "busy";
 }
 
+/** Waits until a page that was sent is read, rejecting when it can't be; a lost connection only delays the news, because the server keeps reading. */
+async function waitForPage(run: { songFileId: string; runId: string }, page: number): Promise<void> {
+  const deadline = Date.now() + MAX_PAGE_WAIT_MS;
+
+  // Checked after asking, because an iPad that slept past the deadline may wake to a finished chart.
+  do {
+    await new Promise((resolve) => setTimeout(resolve, PROGRESS_INTERVAL_MS));
+
+    const progress = await getChartProgressFn({ data: run }).catch((error: unknown) => {
+      if (error instanceof ServerFnError && error.code !== "internal") {
+        throw error;
+      }
+
+      return undefined;
+    });
+
+    if (progress?.status === "failed") {
+      break;
+    }
+
+    if (progress && (progress.status !== "reading" || progress.pagesRead.includes(page))) {
+      return;
+    }
+  } while (Date.now() < deadline);
+
+  throw new Error("The page could not be read");
+}
+
 /** Draws every page of a chart and has the server find its chords, rejecting when any page fails; the chart then counts as failed and can be read again. */
 async function readOnce(
   chart: ReadableChart,
@@ -121,7 +153,8 @@ async function readOnce(
         form.set("runId", runId);
         form.set("page", String(page));
         form.set("image", await renderPage(page));
-        await readChartPageFn({ data: form });
+        await sendChartPageFn({ data: form });
+        await waitForPage({ songFileId: chart.id, runId }, page);
       }
     } catch (error) {
       await failChartReadingFn({ data: { songFileId: chart.id, runId } }).catch(() => undefined);

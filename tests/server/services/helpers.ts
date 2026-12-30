@@ -19,6 +19,7 @@ let userCount = 0;
 /** An in-memory storage driver that records every call instead of touching disk or R2. */
 function createFakeStorage(): { driver: StorageDriver; calls: StorageCalls } {
   const calls: StorageCalls = { uploads: [], downloads: [], removed: [] };
+  const stored = new Map<string, Uint8Array>();
   const driver: StorageDriver = {
     getUploadUrl: async (path, contentType) => {
       calls.uploads.push({ path, contentType });
@@ -30,10 +31,22 @@ function createFakeStorage(): { driver: StorageDriver; calls: StorageCalls } {
 
       return `https://storage.test/download/${path}?expires=${expiresInSeconds}`;
     },
-    put: async () => {},
+    put: async (path, body) => {
+      stored.set(path, body);
+    },
+    read: async (path) => {
+      const body = stored.get(path);
+
+      if (!body) {
+        throw new Error(`Nothing is stored at ${path}`);
+      }
+
+      return body;
+    },
     exists: async () => false,
     remove: async (paths) => {
       calls.removed.push(paths);
+      paths.forEach((path) => stored.delete(path));
     },
   };
 

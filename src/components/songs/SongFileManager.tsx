@@ -453,7 +453,7 @@ export function SongFileManager({ song, onFilesChange }: SongFileManagerProps) {
 
     if (!shownKey) {
       return isFinding
-        ? "Finding its key, about 12 seconds."
+        ? "Finding its key. This can take a minute."
         : "Tap a key to see the chart in it.";
     }
 

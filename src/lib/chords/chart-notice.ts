@@ -176,7 +176,7 @@ function getChartNotice({
       Boolean(musicalKey && ownFret) && getCapoFret(musicalKey ?? "", askedKey) === ownFret;
 
     return {
-      text: `Changing ${change}, about 12 seconds.`,
+      text: `Changing ${change}, about 25 seconds.`,
       actions: [],
       wait: {
         key: askedKey,

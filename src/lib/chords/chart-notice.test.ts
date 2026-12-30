@@ -117,7 +117,7 @@ describe("getChartNotice while a chart changes", () => {
   it("should name the key when the whole team waits for it", () => {
     const notice = getChartNotice({ chart: makeChart(), askedKey: "A", isReading: true });
 
-    expect(notice?.text).toBe("Changing the chart to A, about 12 seconds.");
+    expect(notice?.text).toBe("Changing the chart to A, about 25 seconds.");
     expect(notice?.wait).toMatchObject({ key: "A", meanwhile: undefined });
   });
 
@@ -129,7 +129,7 @@ describe("getChartNotice while a chart changes", () => {
       ownFret: 3,
     });
 
-    expect(notice?.text).toBe("Changing your chart to capo 3 (E shapes), about 12 seconds.");
+    expect(notice?.text).toBe("Changing your chart to capo 3 (E shapes), about 25 seconds.");
     expect(notice?.wait?.meanwhile).toBe("Until then, play without a capo.");
   });
 

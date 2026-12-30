@@ -34,33 +34,33 @@ describe("useTimedNotice", () => {
       { wrapper, initialProps: { notice: waiting, chartId: "first" } },
     );
 
-    expect(result.current?.text).toBe("Changing to E, about 12 seconds.");
+    expect(result.current?.text).toBe("Changing to E, about 25 seconds.");
     act(() => void vi.advanceTimersByTime(7000));
-    expect(result.current?.text).toBe("Changing to E, about 6 seconds.");
-    act(() => void vi.advanceTimersByTime(6000));
+    expect(result.current?.text).toBe("Changing to E, about 19 seconds.");
+    act(() => void vi.advanceTimersByTime(21_000));
     expect(result.current?.text).toBe("Changing to E, almost there.");
-    act(() => void vi.advanceTimersByTime(7000));
+    act(() => void vi.advanceTimersByTime(9000));
     expect(result.current?.text).toBe("Still changing.");
 
     const other = { ...waiting, wait: { ...waiting.wait!, key: "F" } };
 
     rerender({ notice: other, chartId: "first" });
-    expect(result.current?.text).toBe("Changing to E, about 12 seconds.");
-    act(() => void vi.advanceTimersByTime(20_000));
+    expect(result.current?.text).toBe("Changing to E, about 25 seconds.");
+    act(() => void vi.advanceTimersByTime(37_000));
     expect(result.current?.text).toBe("Still changing.");
     rerender({ notice: other, chartId: "second" });
-    expect(result.current?.text).toBe("Changing to E, about 12 seconds.");
+    expect(result.current?.text).toBe("Changing to E, about 25 seconds.");
   });
 
   it("should not start over when the reading ends a moment before its chords arrive", async () => {
     const { result } = renderHook(() => useTimedNotice(waiting, "third"), { wrapper });
     const mutation = client.getMutationCache().build(client, {
       mutationKey: readChartMutationKey,
-      mutationFn: () => new Promise((resolve) => window.setTimeout(resolve, 13_000)),
+      mutationFn: () => new Promise((resolve) => window.setTimeout(resolve, 28_000)),
     });
 
     act(() => void mutation.execute({ id: "third" }));
-    await act(() => vi.advanceTimersByTimeAsync(12_500));
+    await act(() => vi.advanceTimersByTimeAsync(27_500));
     expect(result.current?.text).toBe("Changing to E, almost there.");
     await act(() => vi.advanceTimersByTimeAsync(1500));
     expect(result.current?.text).toBe("Changing to E, almost there.");
