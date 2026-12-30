@@ -28,6 +28,8 @@ interface SetlistFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   setlist?: Setlist;
+  /** What a new setlist's name starts as. */
+  initialName?: string;
   onSubmit: (setlist: Partial<Setlist>) => Promise<void> | void;
 }
 
@@ -43,14 +45,15 @@ export function SetlistForm({
   open,
   onOpenChange,
   setlist,
+  initialName = "",
   onSubmit,
 }: SetlistFormProps) {
   const initialize = useCallback(() => {
     return {
-      name: setlist?.name || "",
+      name: setlist?.name || initialName,
       date: setlist?.date ? new Date(setlist.date) : nextSunday(new Date()),
     };
-  }, [setlist]);
+  }, [setlist, initialName]);
 
   const [openedWith, setOpenedWith] = useState(initialize);
   const [name, setName] = useState(initialize().name);

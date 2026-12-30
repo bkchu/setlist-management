@@ -103,7 +103,7 @@ export function SongSearchCombobox({
     return songs.find((song) => song.id === value)?.title;
   }, [songs, value]);
   const results = React.useMemo(
-    () => searchSongs(songs, query).songs,
+    () => searchSongs(songs, query).entries,
     [songs, query]
   );
 

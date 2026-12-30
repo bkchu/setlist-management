@@ -80,7 +80,7 @@ export default function Setlists() {
       headerChildren={
         <Button
           aria-label="New setlist"
-          onClick={() => navigate({ to: ".", state: { openNew: true } })}
+          onClick={() => navigate({ to: ".", search: true, state: { openNew: true } })}
         >
           <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span className="hidden sm:inline">New setlist</span>

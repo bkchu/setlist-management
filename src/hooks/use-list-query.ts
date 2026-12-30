@@ -5,8 +5,8 @@ import { toSearchString } from "@/lib/search-params";
 /** Safari refuses more than 100 history changes in a short time, so typing can't write the address on every key. */
 const SAVE_DELAY_MS = 250;
 
-/** Keeps the song search in the page address, so going back from a song brings the results back. */
-function useSongQuery() {
+/** Keeps a list's search in the page address, so going back from a row brings the results back. */
+function useListQuery() {
   const navigate = useNavigate();
   const savedQuery = useSearch({
     strict: false,
@@ -48,4 +48,4 @@ function useSongQuery() {
   return { query, setQuery, saveQuery };
 }
 
-export { useSongQuery };
+export { useListQuery };

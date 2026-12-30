@@ -52,8 +52,8 @@ declare module "@tanstack/react-router" {
 
   interface HistoryState {
     openNew?: boolean;
-    /** The song was opened from the Songs page, which is one step back. */
-    fromSongs?: boolean;
+    /** The page was opened from the list its back link leads to, which is one step back. */
+    fromList?: boolean;
   }
 }
 

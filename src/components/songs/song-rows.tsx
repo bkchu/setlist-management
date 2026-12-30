@@ -1,8 +1,8 @@
 import { memo } from "react";
-import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { MoreHorizontal, StarIcon } from "lucide-react";
 import { toast } from "sonner";
+import { MatchedText } from "@/components/list-search/matched-text";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSettings } from "@/hooks/use-settings";
 import { groupChartsByKey, listCharts } from "@/lib/chords/chart-key";
-import { splitByMatch } from "@/lib/song-search";
+import { splitByMatch } from "@/lib/text-search";
 import { cn } from "@/lib/utils";
 import { AVAILABLE_KEYS } from "@/types";
 import type { Song } from "@/types";
@@ -24,21 +24,6 @@ interface SongRowsProps {
   query: string;
   onEdit: (song: Song) => void;
   onDelete: (song: Song) => void;
-}
-
-/** Text with the letters that match the search kept bright and the rest dimmed; plain when none match. */
-function MatchedText({ text, query }: { text: string; query: string }): ReactNode {
-  const parts = splitByMatch(text, query);
-
-  if (!parts.some((part) => part.isMatch)) {
-    return text;
-  }
-
-  return parts.map((part, index) => (
-    <span key={index} className={part.isMatch ? "text-fg" : "text-fg-muted"}>
-      {part.text}
-    </span>
-  ));
 }
 
 /** Says which keys a song has charts in, or what is missing. */
@@ -112,8 +97,8 @@ function SongRowList({ songs, query, onEdit, onDelete }: SongRowsProps) {
         <Link
           to="/song/$id"
           params={{ id: song.id }}
-          state={{ fromSongs: true }}
-          data-song-link
+          state={{ fromList: true }}
+          data-row-link
           className="min-w-0 flex-1 scroll-mt-24 py-3 pl-2 outline-hidden"
         >
           <div className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">

@@ -22,6 +22,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useSongs } from "@/hooks/use-songs";
 import { filterPaletteEntries } from "@/lib/palette-filter";
+import { searchSetlists } from "@/lib/setlist-search";
 import { searchSongs } from "@/lib/song-search";
 import type { StaticRoutePath } from "@/lib/route-paths";
 import { format } from "date-fns";
@@ -162,18 +163,12 @@ function CommandPalette() {
   );
 
   const setlistEntries = React.useMemo(
-    () =>
-      filterPaletteEntries(setlists, {
-        query,
-        getSearchText: (setlist) =>
-          `${setlist.name} ${format(new Date(setlist.date), "EEE MMM d yyyy")}`,
-        limit: MAX_SETLIST_RESULTS,
-      }),
+    () => searchSetlists(setlists, query).entries.slice(0, MAX_SETLIST_RESULTS),
     [setlists, query]
   );
 
   const songEntries = React.useMemo(
-    () => searchSongs(songs, query).songs.slice(0, MAX_SONG_RESULTS),
+    () => searchSongs(songs, query).entries.slice(0, MAX_SONG_RESULTS),
     [songs, query]
   );
 

@@ -1,5 +1,5 @@
-import type { MouseEventHandler } from "react";
-import { Link, type LinkProps } from "@tanstack/react-router";
+import type { MouseEvent } from "react";
+import { Link, useLocation, useRouter, type LinkProps } from "@tanstack/react-router";
 import { ChevronLeftIcon, SearchIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ interface HeaderProps {
   children?: React.ReactNode;
   searchBar?: React.ReactNode;
   /** Parent page of a detail page, shown as a back link beside the title. */
-  back?: LinkProps & { label: string; onClick?: MouseEventHandler<HTMLAnchorElement> };
+  back?: LinkProps & { label: string };
   /** Home only: where the sidebar is hidden, show the logo and app name in place of the title. */
   brand?: boolean;
   className?: string;
@@ -31,6 +31,23 @@ const Header = ({
   brand = false,
   className,
 }: HeaderProps) => {
+  const router = useRouter();
+  const isOpenedFromList = useLocation({
+    select: (location) => Boolean(location.state.fromList),
+  });
+
+  // One step back returns to the same search and place in the list; the plain link would open the list at the top.
+  const handleBack = (eventArgs: MouseEvent) => {
+    const opensNewTab = eventArgs.metaKey || eventArgs.ctrlKey || eventArgs.shiftKey;
+
+    if (!isOpenedFromList || opensNewTab) {
+      return;
+    }
+
+    eventArgs.preventDefault();
+    router.history.back();
+  };
+
   const openCommandPalette = () => {
     // Re-fire the same shortcut the palette listens for
     const eventArgs = new KeyboardEvent("keydown", {
@@ -54,6 +71,7 @@ const Header = ({
         {back ? (
           <Link
             {...back}
+            onClick={handleBack}
             aria-label={`Back to ${back.label}`}
             className="-ml-2 inline-flex h-8 w-8 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-md text-fg-muted transition-colors duration-fast ease-out-quart hover:text-fg"
           >

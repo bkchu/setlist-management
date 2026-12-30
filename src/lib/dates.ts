@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, format, isSameDay } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, isSameDay, isToday, isTomorrow, isYesterday } from 'date-fns';
 import type { CountdownLabel } from '@/types/setlist-readiness';
 
 function formatSetlistCountdown(
@@ -37,4 +37,21 @@ function formatDayWithYear(date: Date, pattern: string, now: Date = new Date()):
   return format(date, withYear);
 }
 
-export { formatDayWithYear, formatSetlistCountdown };
+/** Names a day next to today, or returns null for any other day. */
+function formatRelativeDay(date: Date): string | null {
+  if (isToday(date)) {
+    return 'Today';
+  }
+
+  if (isTomorrow(date)) {
+    return 'Tomorrow';
+  }
+
+  if (isYesterday(date)) {
+    return 'Yesterday';
+  }
+
+  return null;
+}
+
+export { formatDayWithYear, formatRelativeDay, formatSetlistCountdown };

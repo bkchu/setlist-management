@@ -5,27 +5,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_TITLE_LENGTH } from "@/lib/limits";
 
-interface SongSearchFieldProps {
+interface ListSearchFieldProps {
   query: string;
   onQueryChange: (query: string) => void;
   /** The person left the field, so what they typed is final for now. */
   onCommit: (query: string) => void;
   /** Enter or the down arrow: move on to the results. */
   onMoveToResults: () => void;
-  songCount: number;
-  /** Songs that match, or null when there is nothing to count. */
+  /** What the list holds, such as "songs". */
+  noun: string;
+  totalCount: number;
+  /** Rows that match, or null when there is nothing to count. */
   matchCount: number | null;
 }
 
-/** Search box that narrows the song list under it. */
-function SongSearchField({
+/** Search box that narrows the list under it. */
+function ListSearchField({
   query,
   onQueryChange,
   onCommit,
   onMoveToResults,
-  songCount,
+  noun,
+  totalCount,
   matchCount,
-}: SongSearchFieldProps) {
+}: ListSearchFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleKeyDown = (eventArgs: KeyboardEvent<HTMLInputElement>) => {
@@ -66,8 +69,8 @@ function SongSearchField({
         ref={inputRef}
         type="search"
         enterKeyHint="search"
-        aria-label="Search songs"
-        placeholder={songCount > 0 ? `Search ${songCount} songs` : "Search songs"}
+        aria-label={`Search ${noun}`}
+        placeholder={totalCount > 0 ? `Search ${totalCount} ${noun}` : `Search ${noun}`}
         value={query}
         maxLength={MAX_TITLE_LENGTH}
         autoComplete="off"
@@ -85,7 +88,7 @@ function SongSearchField({
               aria-hidden
               className="pointer-events-none text-mono tabular-nums text-fg-muted"
             >
-              {matchCount} of {songCount}
+              {matchCount} of {totalCount}
             </span>
           )}
           <Button
@@ -103,4 +106,4 @@ function SongSearchField({
   );
 }
 
-export { SongSearchField };
+export { ListSearchField };

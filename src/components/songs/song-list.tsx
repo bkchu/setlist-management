@@ -1,8 +1,9 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Loader2, Plus, Trash2Icon } from "lucide-react";
 import type { SongChanges } from "@/api/songs/put";
+import { ListSearchBar } from "@/components/list-search/list-search-bar";
+import { NoMatchRow } from "@/components/list-search/no-match-row";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,12 +16,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSongQuery } from "@/hooks/use-song-query";
+import { useListSearch } from "@/hooks/use-list-search";
 import { searchSongs } from "@/lib/song-search";
 import type { Song } from "@/types";
 import { SongForm } from "./song-form";
 import { SongRows } from "./song-rows";
-import { SongSearchField } from "./song-search-field";
 
 interface SongListProps {
   songs: Song[];
@@ -44,31 +44,12 @@ export function SongList({
   const [isDeleting, setIsDeleting] = useState(false);
   const [newSongTitle, setNewSongTitle] = useState("");
 
-  const { query, setQuery, saveQuery } = useSongQuery();
-  const shownQuery = useDeferredValue(query).trim();
-  const { songs: shownSongs, isClosestOnly } = useMemo(
+  const search = useListSearch();
+  const { shownQuery } = search;
+  const { entries: shownSongs, isClosestOnly } = useMemo(
     () => searchSongs(songs, shownQuery),
     [songs, shownQuery]
   );
-  const searchBarRef = useRef<HTMLDivElement>(null);
-  const resultsRef = useRef<HTMLDivElement>(null);
-  const scrolledForRef = useRef(shownQuery);
-
-  // Someone who searches from far down the list would otherwise be left past the end of the results.
-  useEffect(() => {
-    if (scrolledForRef.current === shownQuery) {
-      return;
-    }
-
-    scrolledForRef.current = shownQuery;
-
-    const resultsTop = resultsRef.current?.getBoundingClientRect().top ?? 0;
-    const barBottom = searchBarRef.current?.getBoundingClientRect().bottom ?? 0;
-
-    if (resultsTop < barBottom) {
-      window.scrollBy(0, resultsTop - barBottom);
-    }
-  }, [shownQuery]);
 
   const shouldOpenNew = useLocation({
     select: (location) => Boolean(location.state.openNew),
@@ -122,53 +103,18 @@ export function SongList({
     setShowAddForm(true);
   };
 
-  const handleMoveToResults = () => {
-    resultsRef.current?.querySelector<HTMLElement>("[data-song-link]")?.focus();
-  };
-
-  const handleListKeyDown = (eventArgs: KeyboardEvent<HTMLUListElement>) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[eventArgs.key];
-    const links = [
-      ...eventArgs.currentTarget.querySelectorAll<HTMLElement>("[data-song-link]"),
-    ];
-    const focusedIndex = links.findIndex((link) => link === eventArgs.target);
-
-    if (!step || focusedIndex === -1) {
-      return;
-    }
-
-    eventArgs.preventDefault();
-
-    if (focusedIndex + step < 0) {
-      searchBarRef.current?.querySelector("input")?.focus();
-    } else {
-      links[focusedIndex + step]?.focus();
-    }
-  };
-
   const hasNoSongs = !isLoading && songs.length === 0;
 
   return (
     <div>
       {hasNoSongs ? null : (
-        <div
-          ref={searchBarRef}
-          className="sticky top-0 z-10 -mt-4 border-b border-hairline bg-surface-base py-4"
-        >
-          <SongSearchField
-            query={query}
-            onQueryChange={setQuery}
-            onCommit={saveQuery}
-            onMoveToResults={handleMoveToResults}
-            songCount={songs.length}
-            matchCount={isLoading || isClosestOnly ? null : shownSongs.length}
-          />
-          <p role="status" className="sr-only">
-            {shownQuery && !isLoading
-              ? `${isClosestOnly ? 0 : shownSongs.length} of ${songs.length} songs match`
-              : ""}
-          </p>
-        </div>
+        <ListSearchBar
+          search={search}
+          noun="songs"
+          totalCount={songs.length}
+          matchCount={isClosestOnly ? 0 : shownSongs.length}
+          isLoading={isLoading}
+        />
       )}
 
       {isLoading ? (
@@ -201,22 +147,17 @@ export function SongList({
         </div>
       ) : null}
 
-      <div ref={resultsRef}>
+      <div ref={search.resultsRef}>
         {!isLoading && isClosestOnly ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-hairline px-2 py-4">
-            <p className="min-w-0 text-body text-fg-muted wrap-break-word">
-              No song matches <span className="text-fg">{shownQuery}</span>.
-              {shownSongs.length === 1 ? " This one comes close." : ""}
-              {shownSongs.length > 1 ? " These come close." : ""}
-            </p>
-            <Button variant="outline" onClick={handleAddSearched}>
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
-              Add as a new song
-            </Button>
-          </div>
+          <NoMatchRow
+            query={shownQuery}
+            noun="song"
+            closestCount={shownSongs.length}
+            onAdd={handleAddSearched}
+          />
         ) : null}
 
-        <ul onKeyDown={handleListKeyDown}>
+        <ul onKeyDown={search.handleListKeyDown}>
           <SongRows
             songs={shownSongs}
             query={isClosestOnly ? "" : shownQuery}
