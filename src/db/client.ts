@@ -18,6 +18,10 @@ async function createDatabase(): Promise<Database> {
       max: Number(process.env.DATABASE_POOL_MAX ?? 3),
     });
 
+    // Without a listener, Node stops the whole server when the database closes a connection nobody is using.
+    // Only the message is logged, because the error also holds the connection's password.
+    pool.on("error", (error) => console.error("Idle database connection closed:", error.message));
+
     return drizzle(pool, { schema }) as unknown as Database;
   }
 
