@@ -16,6 +16,8 @@ interface SongContextProps {
   updateSong: (id: string, changes: SongChanges) => Promise<Song>;
   deleteSong: (id: string) => Promise<void>;
   isLoading: boolean;
+  /** The list is here; without it, no songs may also mean that it is on its way or could not be loaded. */
+  hasLoaded: boolean;
   error: string | null;
 }
 
@@ -36,6 +38,7 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
     ? (songsError as unknown as Error)?.message ?? "Failed to load songs"
     : null;
   const isLoading = songsLoading;
+  const hasLoaded = songsData !== undefined;
 
   const addSong = useCallback(
     async (songData: Partial<Song>): Promise<Song> => {
@@ -89,9 +92,10 @@ export function SongProvider({ children }: { children: React.ReactNode }) {
       updateSong,
       deleteSong,
       isLoading,
+      hasLoaded,
       error,
     }),
-    [songs, addSong, updateSong, deleteSong, isLoading, error]
+    [songs, addSong, updateSong, deleteSong, isLoading, hasLoaded, error]
   );
 
   return (

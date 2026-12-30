@@ -9,7 +9,7 @@ interface ListSearchFieldProps {
   query: string;
   onQueryChange: (query: string) => void;
   /** The person left the field, so what they typed is final for now. */
-  onCommit: (query: string) => void;
+  onCommit?: (query: string) => void;
   /** Enter or the down arrow: move on to the results. */
   onMoveToResults: () => void;
   /** What the list holds, such as "songs". */
@@ -17,6 +17,7 @@ interface ListSearchFieldProps {
   totalCount: number;
   /** Rows that match, or null when there is nothing to count. */
   matchCount: number | null;
+  autoFocus?: boolean;
 }
 
 /** Search box that narrows the list under it. */
@@ -28,6 +29,7 @@ function ListSearchField({
   noun,
   totalCount,
   matchCount,
+  autoFocus,
 }: ListSearchFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -73,12 +75,13 @@ function ListSearchField({
         placeholder={totalCount > 0 ? `Search ${totalCount} ${noun}` : `Search ${noun}`}
         value={query}
         maxLength={MAX_TITLE_LENGTH}
+        autoFocus={autoFocus}
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
         className="pl-9 pr-28 touch:pl-10 touch:pr-32 [&::-webkit-search-cancel-button]:hidden"
         onChange={(eventArgs) => onQueryChange(eventArgs.target.value)}
-        onBlur={() => onCommit(query)}
+        onBlur={() => onCommit?.(query)}
         onKeyDown={handleKeyDown}
       />
       {query ? (

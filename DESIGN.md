@@ -293,6 +293,16 @@ The search on a page that lists things narrows that list. It never opens a secon
 - **Keyboard:** Enter or the down arrow moves to the first row, arrows move between rows, Escape clears.
 - **Back:** the search is in the page address, so going back from a row returns to the same results and the same place.
 
+### Picking a song
+
+Adding a song to a setlist starts with the search, never with a choice between a song there is and a new one. Built from `song-picker.tsx`, with the same field, matches and keys as a list search.
+
+- **Every song shows up.** One that is already in the setlist says "In this setlist" and can't be picked. Leaving it out reads as "we don't have it", and people then add it again.
+- **A row tells songs apart:** title and artist, then when it was last played, in which key, and which charts it has.
+- **Create comes after the results** and takes the typed words as the title. While a title is typed, songs that may be the same one are listed under it, ready to use instead. It never blocks: two songs can share a name.
+- **The key it was last played in is picked already.** Setlists still to come don't count as played.
+- **Held at the top of the screen,** so the keyboard covers the end of the list and not the search.
+
 ### Cards (used sparingly)
 
 - **Shape:** 8px radius (`rounded.lg`). 20px internal padding. `bg-elevated` background, no border, no shadow at rest.

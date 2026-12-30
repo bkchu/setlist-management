@@ -390,12 +390,6 @@ export function SetlistPage() {
 
   useReadAhead(useMemo(() => listUnreadForSetlist(setlist), [setlist]));
 
-  const songsNotInSetlist = useMemo(
-    () =>
-      songs.filter((song) => !setlist?.songs.some((s) => s.songId === song.id)),
-    [songs, setlist]
-  );
-
   // Create a stable reference to setlist.songs for callbacks
   const setlistSongsJson = useMemo(
     () => JSON.stringify(setlist?.songs ?? []),
@@ -783,8 +777,6 @@ export function SetlistPage() {
     [teamSetlists, setlist?.id]
   );
 
-  const setlistArray = useMemo(() => (setlist ? [setlist] : []), [setlist]);
-
   const emptySetlist = useMemo<Setlist>(
     () => ({ id: '', name: '', date: new Date().toISOString(), songs: [], createdAt: '', updatedAt: '' }),
     []
@@ -913,9 +905,7 @@ export function SetlistPage() {
         isOpen={showAddSongModal}
         onOpenChange={setShowAddSongModal}
         setlist={setlist}
-        songsNotInSetlist={songsNotInSetlist}
         onSongAdded={handleAddNewSong}
-        setlists={setlistArray}
         lastVideos={lastVideos}
         lastNotes={lastNotes}
       />

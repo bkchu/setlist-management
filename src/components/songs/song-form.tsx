@@ -5,6 +5,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { listCharts } from "@/lib/chords/chart-key";
 import { KeyPicker } from "@/components/songs/key-picker";
+import { SimilarSongs } from "@/components/songs/similar-songs";
+import type { SongLibrary } from "@/components/songs/similar-songs";
 import {
   Drawer,
   DrawerContent,
@@ -49,6 +51,8 @@ interface SongFormProps {
   song?: Song;
   /** What a new song's title starts as. */
   initialTitle?: string;
+  /** The songs there already are, so that a new one is not a second copy of one of them. */
+  library?: SongLibrary;
   onSubmit: (
     song: SongFormData,
     meta?: { selectedKey: string }
@@ -79,6 +83,7 @@ export function SongForm({
   onOpenChange,
   song,
   initialTitle = "",
+  library,
   onSubmit,
   variant = "dialog",
   children,
@@ -269,6 +274,10 @@ export function SongForm({
           required
         />
       </div>
+
+      {library && !song && !isSubmitting && (open || variant === "inline") ? (
+        <SimilarSongs title={formData.title ?? ""} library={library} />
+      ) : null}
 
       {/* Artist field */}
       <div className="flex flex-col gap-1.5 sm:gap-2">

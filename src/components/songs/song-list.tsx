@@ -103,6 +103,11 @@ export function SongList({
     setShowAddForm(true);
   };
 
+  const handleOpenSimilar = (song: Song) => {
+    handleCloseForm();
+    navigate({ to: "/song/$id", params: { id: song.id }, state: { fromList: true } });
+  };
+
   const hasNoSongs = !isLoading && songs.length === 0;
 
   return (
@@ -176,6 +181,7 @@ export function SongList({
         }}
         song={editingSong ?? undefined}
         initialTitle={newSongTitle}
+        library={{ songs, hint: "Pick it to open it.", onPick: handleOpenSimilar }}
         onSubmit={editingSong ? handleEditSubmit : handleAddSubmit}
       />
 

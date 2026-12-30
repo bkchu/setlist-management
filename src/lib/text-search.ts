@@ -39,8 +39,9 @@ function normalize(text: string): string {
     .toLowerCase();
 }
 
-function listQueryWords(query: string): string[] {
-  return normalize(query).split(" ").filter(Boolean);
+/** Splits text into the plain words that searching compares. */
+function listWords(text: string): string[] {
+  return normalize(text).split(" ").filter(Boolean);
 }
 
 function hasEveryWord(text: string, words: string[]): boolean {
@@ -81,7 +82,7 @@ function searchByWords<Entry>(
   query: string,
   { getName, getDetails = () => "", keepsOrder = false }: SearchOptions<Entry>
 ): SearchResult<Entry> {
-  const words = listQueryWords(query);
+  const words = listWords(query);
 
   if (words.length === 0) {
     return { entries: [...entries], isClosestOnly: false };
@@ -124,7 +125,7 @@ function measurePrefix(word: string, length: number): number {
 
 /** Splits text into the parts that match the query and the parts that don't; "6" also marks the "06" of a written date. */
 function splitByMatch(text: string, query: string): TextPart[] {
-  const queryWords = listQueryWords(query).map((word) => word.replace(LEADING_ZEROS, ""));
+  const queryWords = listWords(query).map((word) => word.replace(LEADING_ZEROS, ""));
   const parts: TextPart[] = [];
   let shownUpTo = 0;
 
@@ -152,5 +153,5 @@ function splitByMatch(text: string, query: string): TextPart[] {
   );
 }
 
-export { searchByWords, splitByMatch };
+export { listWords, searchByWords, splitByMatch };
 export type { SearchResult };

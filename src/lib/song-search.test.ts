@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchSongs } from './song-search';
+import { findSimilarSongs, searchSongs } from './song-search';
 
 const SONGS = [
   { title: 'There is none like you', artist: '' },
@@ -68,4 +68,38 @@ describe('searchSongs', () => {
 
     expect(searchSongs(songs, 'goodnss').entries).toHaveLength(5);
   });
+});
+
+describe('findSimilarSongs', () => {
+  const library = [
+    'Glory Glory to the lamb C',
+    'Glory Glory to the Lamb',
+    'Holy Spirit',
+    'Holy Holy Holy',
+    'Holy Forever',
+    'Joy',
+    'Waymaker',
+    'Thank You Song',
+  ].map((title) => ({ title }));
+
+  function findSimilarTitles(title: string): string[] {
+    return findSimilarSongs(library, title).map((song) => song.title);
+  }
+
+  it.each([
+    ['glory glory to the lamb', ['Glory Glory to the Lamb', 'Glory Glory to the lamb C']],
+    ['Holy Spirit You Are Welcome', ['Holy Spirit']],
+    ['Way Maker', ['Waymaker']],
+    ['Thank you song pg2', ['Thank You Song']],
+    ['joy', ['Joy']],
+  ])('should find the song that "%s" may be a copy of', (title, similar) => {
+    expect(findSimilarTitles(title)).toEqual(similar);
+  });
+
+  it.each(['', '!?', 'Holy', 'Joyful Noise', 'Firm Foundation', 'Holy Ground', 'So Holy Holy'])(
+    'should not warn about "%s"',
+    (title) => {
+      expect(findSimilarTitles(title)).toEqual([]);
+    }
+  );
 });
