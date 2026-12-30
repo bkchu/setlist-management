@@ -328,7 +328,7 @@ The iPad is the primary device. The sizes above are the mouse layout; touch gets
 - **Icons:** 18px inside text buttons and fields, 20px in icon-only buttons and navigation. 14px is the mouse size.
 - **Hover:** hover styles apply only with a mouse (`hoverOnlyWhenSupported`). Nothing is hidden behind hover on touch; on iPad Safari a hover-revealed control costs the first tap.
 - **Inputs:** 16px text on touch. iPhone Safari zooms the page on focus below that.
-- **Check:** `harness/touch-audit.mjs` in the wiki lists any tappable control under 44px at iPad and iPhone sizes. It should report zero.
+- **Check:** the touch audit script in the wiki (setlist-management, harness folder) lists any tappable control under 44px at iPad and iPhone sizes. It should report zero.
 
 ### Brand mark ("Set in Lines", December 2026)
 

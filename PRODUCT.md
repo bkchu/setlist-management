@@ -1,9 +1,5 @@
 # Product
 
-## Register
-
-product
-
 ## Users
 
 Worship teams: one leader building setlists (laptop, midweek), multiple band members checking assigned songs (phone or tablet during rehearsal). Not a performance-time display tool — a coordination and planning tool used in calm, focused conditions.
