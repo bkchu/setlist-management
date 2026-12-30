@@ -1,3 +1,4 @@
+import type { MouseEventHandler } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronLeftIcon, SearchIcon } from "lucide-react";
 
@@ -11,7 +12,7 @@ interface HeaderProps {
   children?: React.ReactNode;
   searchBar?: React.ReactNode;
   /** Parent page of a detail page, shown as a back link beside the title. */
-  back?: LinkProps & { label: string };
+  back?: LinkProps & { label: string; onClick?: MouseEventHandler<HTMLAnchorElement> };
   /** Home only: where the sidebar is hidden, show the logo and app name in place of the title. */
   brand?: boolean;
   className?: string;
@@ -43,7 +44,7 @@ const Header = ({
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 flex min-h-14 touch:min-h-16 py-1.5 w-full items-center justify-between gap-2 sm:gap-4",
+        "relative z-20 flex min-h-14 touch:min-h-16 py-1.5 w-full items-center justify-between gap-2 sm:gap-4",
         "border-b border-hairline bg-surface-base",
         "px-4 sm:px-6",
         className

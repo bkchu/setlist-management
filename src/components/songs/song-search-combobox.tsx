@@ -1,6 +1,4 @@
 import * as React from "react";
-import { matchSorter } from "match-sorter";
-import { useNavigate } from "@tanstack/react-router";
 import {
   Command,
   CommandInput,
@@ -23,6 +21,7 @@ import {
 } from "@/components/ui/drawer";
 import { SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { searchSongs } from "@/lib/song-search";
 import { cn } from "@/lib/utils";
 
 import { Song } from "@/types";
@@ -39,7 +38,7 @@ const triggerClasses = cn(
 
 interface SongSearchComboboxProps {
   songs: Song[];
-  onSelect?: (songId: string) => void;
+  onSelect: (songId: string) => void;
   placeholder?: string;
   value?: string; // Controlled component value
 }
@@ -48,14 +47,13 @@ export function SongSearchCombobox({
   songs,
   onSelect,
   placeholder = "Search songs...",
-  value: controlledValue,
+  value,
 }: SongSearchComboboxProps) {
-  const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
-  const [internalValue, setInternalValue] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [isMobile, setIsMobile] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
+  const listRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -81,39 +79,40 @@ export function SongSearchCombobox({
     }
   }, [isMobile, open]);
 
-  const value = controlledValue !== undefined ? controlledValue : internalValue;
+  // The list keeps its scroll position when its rows change, which hides the best matches above the top.
+  React.useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+  }, [query]);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+
+    if (!nextOpen) {
+      setQuery("");
+    }
+  };
 
   const handleSelect = (songId: string) => {
-    if (onSelect) {
-      onSelect(songId);
-    } else {
-      setInternalValue(songId);
-      navigate({ to: "/song/$id", params: { id: songId } });
-    }
-    setOpen(false);
+    onSelect(songId);
+    handleOpenChange(false);
   };
 
   const selectedSongTitle = React.useMemo(() => {
     return songs.find((song) => song.id === value)?.title;
   }, [songs, value]);
-  const mobileResults: Song[] = React.useMemo(() => {
-    if (!isMobile) return [];
-    if (!query) return songs.slice(0, 50);
-    return matchSorter(songs, query, { keys: ["title", "artist"] }).slice(
-      0,
-      50
-    );
-  }, [isMobile, songs, query]);
+  const results = React.useMemo(
+    () => searchSongs(songs, query).songs,
+    [songs, query]
+  );
 
   // Mobile: Drawer-based searchable selector for better tap targets and full-screen experience
   if (isMobile) {
     return (
       <Drawer
         open={open}
-        onOpenChange={(o) => {
-          setOpen(o);
-          if (!o) setQuery("");
-        }}
+        onOpenChange={handleOpenChange}
         shouldScaleBackground={false}
       >
         <DrawerTrigger asChild>
@@ -152,14 +151,14 @@ export function SongSearchCombobox({
               inputMode="search"
               enterKeyHint="search"
             />
-            <div className="h-[50dvh] overflow-y-auto -mx-1 pr-1">
-              {mobileResults.length === 0 ? (
+            <div ref={listRef} className="h-[50dvh] overflow-y-auto -mx-1 pr-1">
+              {results.length === 0 ? (
                 <div className="py-6 text-center text-sm text-muted-foreground">
                   No results found.
                 </div>
               ) : (
                 <div className="space-y-1">
-                  {mobileResults.map((song) => (
+                  {results.map((song) => (
                     <button
                       key={song.id}
                       onClick={() => {
@@ -188,7 +187,7 @@ export function SongSearchCombobox({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal={false}>
+    <Popover open={open} onOpenChange={handleOpenChange} modal={false}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -213,19 +212,24 @@ export function SongSearchCombobox({
       <PopoverContent
         className="w-(--radix-popover-trigger-width) p-0 z-100 pointer-events-auto"
         align="start"
-        onInteractOutside={(e) => e.preventDefault()}
+        // A dialog around this pulls focus back to itself, which must not close the list.
+        onFocusOutside={(eventArgs) => eventArgs.preventDefault()}
         onEscapeKeyDown={(e) => e.stopPropagation()}
       >
-        <Command>
-          <CommandInput placeholder="Search by title or artist..." autoFocus />
-          <CommandList>
+        <Command shouldFilter={false}>
+          <CommandInput
+            placeholder="Search by title or artist..."
+            autoFocus
+            value={query}
+            onValueChange={setQuery}
+          />
+          <CommandList ref={listRef}>
             <CommandEmpty>No results found.</CommandEmpty>
             <CommandGroup>
-              {songs.map((song) => (
+              {results.map((song) => (
                 <CommandItem
                   key={song.id}
-                  // value is used for filtering; include title and artist for better matches
-                  value={`${song.title} ${song.artist || ""}`}
+                  value={song.id}
                   onSelect={() => handleSelect(song.id)}
                 >
                   <div className="flex flex-col">

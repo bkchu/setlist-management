@@ -22,6 +22,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useSongs } from "@/hooks/use-songs";
 import { filterPaletteEntries } from "@/lib/palette-filter";
+import { searchSongs } from "@/lib/song-search";
 import type { StaticRoutePath } from "@/lib/route-paths";
 import { format } from "date-fns";
 
@@ -172,12 +173,7 @@ function CommandPalette() {
   );
 
   const songEntries = React.useMemo(
-    () =>
-      filterPaletteEntries(songs, {
-        query,
-        getSearchText: (song) => `${song.title} ${song.artist || ""}`,
-        limit: MAX_SONG_RESULTS,
-      }),
+    () => searchSongs(songs, query).songs.slice(0, MAX_SONG_RESULTS),
     [songs, query]
   );
 

@@ -280,6 +280,17 @@ The primary repeating component for setlists, songs, and most list views.
 - **Active / selected:** Background `bg-elevated` + title text color `accent`. A 1px solid `accent` left edge (full-height, 1px wide — *this is the only sanctioned vertical accent stripe in the system and it is exactly 1px*).
 - **Action affordances:** Right-aligned ghost icon buttons. With a mouse they appear at row hover via opacity, not via mount. On touch they are always visible.
 
+### List search
+
+The search on a page that lists things narrows that list. It never opens a second list over it. Songs works this way; `song-search-field.tsx` is the reference.
+
+- **Field:** the input style, full width of the list, search icon on the left. At rest the placeholder says how much there is: "Search 122 songs". While searching, the right end shows "8 of 122" in Mono and a clear button.
+- **Position:** stays at the top while the list scrolls, on `bg-base`, with the list's own top hairline under it. No shadow.
+- **Matches:** the typed letters keep `fg-default` and the rest of the name drops to `fg-muted`. Never the accent: eight honey words on one page break the One Voice Rule.
+- **No match:** one row says so and offers to add what was typed. The closest names follow, if there are any.
+- **Keyboard:** Enter or the down arrow moves to the first row, arrows move between rows, Escape clears.
+- **Back:** the search is in the page address, so going back from a row returns to the same results and the same place.
+
 ### Cards (used sparingly)
 
 - **Shape:** 8px radius (`rounded.lg`). 20px internal padding. `bg-elevated` background, no border, no shadow at rest.

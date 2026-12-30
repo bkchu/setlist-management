@@ -1,6 +1,8 @@
 import {
+  useLocation,
   useNavigate,
   useParams,
+  useRouter,
 } from "@tanstack/react-router";
 import { useGetSetlistsByOrganization } from "@/api/setlists/list";
 import { useGetSong } from "@/api/songs/get";
@@ -11,6 +13,7 @@ import { listLastVideos } from "@/lib/song-video";
 import { useAuth } from "@/hooks/use-auth";
 import { useDeleteSong } from "@/api/songs/delete";
 import { useState, useEffect, useMemo } from "react";
+import type { MouseEvent } from "react";
 import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -48,6 +51,10 @@ import {
 export default function SongPage() {
   const { id } = useParams({ strict: false });
   const navigate = useNavigate();
+  const router = useRouter();
+  const isOpenedFromSongs = useLocation({
+    select: (location) => Boolean(location.state.fromSongs),
+  });
   const { data: song, isLoading: isSongLoading } = useGetSong({ songId: id });
   const { user } = useAuth();
   const { data: teamSetlists } = useGetSetlistsByOrganization(user?.organizationId);
@@ -86,6 +93,18 @@ export default function SongPage() {
       });
     }
   }, [song, isSongLoading, navigate]);
+
+  // One step back returns to the same search and place in the list; the plain link would open the list at the top.
+  const handleBack = (eventArgs: MouseEvent) => {
+    const opensNewTab = eventArgs.metaKey || eventArgs.ctrlKey || eventArgs.shiftKey;
+
+    if (!isOpenedFromSongs || opensNewTab) {
+      return;
+    }
+
+    eventArgs.preventDefault();
+    router.history.back();
+  };
 
   // Rejections reach the form, which says what failed and stays open.
   const handleEditSong = async (changes: SongChanges) => {
@@ -181,7 +200,7 @@ export default function SongPage() {
       <Header
         title={song.title}
         subtitle={song.artist || undefined}
-        back={{ to: "/songs", label: "Songs" }}
+        back={{ to: "/songs", label: "Songs", onClick: handleBack }}
       >
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

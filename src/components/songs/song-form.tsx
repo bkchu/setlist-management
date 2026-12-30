@@ -47,6 +47,8 @@ interface SongFormProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   song?: Song;
+  /** What a new song's title starts as. */
+  initialTitle?: string;
   onSubmit: (
     song: SongFormData,
     meta?: { selectedKey: string }
@@ -76,6 +78,7 @@ export function SongForm({
   open,
   onOpenChange,
   song,
+  initialTitle = "",
   onSubmit,
   variant = "dialog",
   children,
@@ -84,7 +87,7 @@ export function SongForm({
   // Initialize form data with proper fallback logic
   const initializeFormData = useCallback(() => {
     const baseData = {
-      title: song?.title || "",
+      title: song?.title || initialTitle,
       artist: song?.artist || "",
       notes: song?.notes || "",
       files: song?.files || [],
@@ -105,7 +108,7 @@ export function SongForm({
       ...baseData,
       keyedFiles,
     };
-  }, [song]);
+  }, [song, initialTitle]);
 
   const [formData, setFormData] = useState<Partial<Song>>(initializeFormData());
   const [openedWith, setOpenedWith] = useState<Partial<Song>>(formData);

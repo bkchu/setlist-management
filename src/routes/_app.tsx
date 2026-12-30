@@ -30,7 +30,7 @@ function AppShell() {
         <Sidebar />
       </div>
       <div className="flex-1 flex flex-col min-h-0 min-w-0 md:ml-[72px] lg:ml-60">
-        <div className="flex-1 overflow-auto pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
+        <div className="flex-1 overflow-x-clip pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-0">
           <Outlet />
         </div>
       </div>
